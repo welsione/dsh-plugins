@@ -1,0 +1,89 @@
+# Keeps this repository's DSH plugins compatible with new DeepSeek Harness
+# releases. Detection covers the npm dist-tags latest, next and alpha; for every
+# new release an agent (DSH headless) audits the target upgrade guides and
+# migrates plugin code when needed; npm test + isolated runtime validation gate
+# the automatic squash-merge into main.
+#
+# Repository prerequisites (see README "DSH 自动升级"):
+#   - Actions secret DEEPSEEK_API_KEY for the DSH headless migration agent
+#   - repository setting "Allow GitHub Actions to create and approve pull requests"
+#     (or let the workflow fall back to a direct push after green checks)
+name: DSH Upgrade
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: 'Exact @deepseek-ai/dsh version to force (empty = auto-detect on all channels)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Only detect and report target versions'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: dsh-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install repository dependencies
+        run: npm ci
+
+      - name: Install pnpm (required by dsh plugin)
+        run: npm install -g pnpm@10
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Show tool versions
+        run: |
+          node --version
+          npm --version
+          pnpm --version
+          git --version
+          gh --version | head -1
+
+      - name: Detect and upgrade DSH
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          TARGET_VERSION: ${{ github.event.inputs.target_version || '' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${TARGET_VERSION:-}" ]; then
+            args+=(--target "$TARGET_VERSION")
+          fi
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          node scripts/dsh-upgrade/run.mjs "${args[@]}"

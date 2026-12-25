@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "channels": [
+    "latest",
+    "next",
+    "alpha"
+  ],
+  "processed": [
+    "0.3.0-rc.4",
+    "0.3.0-rc.5"
+  ],
+  "agentDshVersion": "0.3.0-rc.5"
+}

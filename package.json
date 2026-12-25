@@ -9,12 +9,20 @@
     "plugins/*"
   ],
   "scripts": {
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:upgrade",
+    "test:upgrade": "node --test scripts/dsh-upgrade/*.test.mjs",
     "test:antigravity": "npm test --workspace dsh-subagent-antigravity",
     "smoke:antigravity": "npm run smoke --workspace dsh-subagent-antigravity",
-    "pack:antigravity": "npm pack --workspace dsh-subagent-antigravity"
+    "pack:antigravity": "npm pack --workspace dsh-subagent-antigravity",
+    "dsh-upgrade:detect": "node scripts/dsh-upgrade/detect.mjs",
+    "dsh-upgrade:prepare": "node scripts/dsh-upgrade/prepare.mjs",
+    "dsh-upgrade:validate": "node scripts/dsh-upgrade/validate.mjs",
+    "dsh-upgrade:run": "node scripts/dsh-upgrade/run.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0"
+  },
+  "devDependencies": {
+    "semver": "^7.8.6"
   }
 }

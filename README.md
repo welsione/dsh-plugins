@@ -77,6 +77,42 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 
 插件之间不要共享可变运行时状态；跨插件能力通过 DSH service / hook / slot 组合。
 
+## DSH 自动升级 Auto-upgrade
+
+仓库自带 GitHub Actions 能力：自动发现 DeepSeek Harness（DSH）新版本，审计/升级 `plugins/*` 下的插件，验证全绿后自动合并到 `main`。
+
+### 工作方式
+
+- **入口**：[`.github/workflows/dsh-upgrade.yml`](.github/workflows/dsh-upgrade.yml)，每 6 小时定时检查，也可 `workflow_dispatch` 手动触发（`target_version` 强制重试指定版本，`dry_run` 只探测）。
+- **跟踪通道**：[`scripts/dsh-upgrade/state.json`](scripts/dsh-upgrade/state.json) 的 `channels`（默认 `latest`、`next`、`alpha` 全部通道），取 npm `@deepseek-ai/dsh` 的 dist-tags。
+- **每个新版本的处理**（[`scripts/dsh-upgrade/run.mjs`](scripts/dsh-upgrade/run.mjs)）：
+  1. [`prepare.mjs`](scripts/dsh-upgrade/prepare.mjs) 确定性更新各插件 `engines.dsh` 区间（如 `>=0.4.0-alpha.1 <0.5.0-0`）；
+  2. 把目标版本 DSH 安装到临时 npm prefix；
+  3. 用 `state.json` 的 `agentDshVersion`（已知可用版本）运行 `dsh --profile headless` 升级代理：读目标版本 `docs/upgrade-guide/`、对照新包源码审计并迁移插件代码（每次新版本都会过一遍；无需改动时只报告）；
+  4. 合并门禁：根目录 `npm test` + [`validate.mjs`](scripts/dsh-upgrade/validate.mjs)（隔离 `DSH_HOME` 中 `npm pack` → `dsh plugin add` → `--dump-config` 层检查 → web profile 启动冒烟，使用目标 DSH CLI）；
+  5. 全绿：更新 `state.json`（`processed` 增加该版本，并把 `agentDshVersion` 推进到已验证版本）→ 分支提交 → 开 PR → squash 合并到 `main`（若 token 不能建 PR，回退为绿后直接推送 `main`）。失败：不合并，开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`；该 issue 关闭前跳过这个版本避免重复消耗，修好后关闭 issue 或手动 `workflow_dispatch` 填 `target_version` 重试。
+
+### 仓库前置条件
+
+- Actions secret **`DEEPSEEK_API_KEY`**（升级代理调用模型用）：
+  ```bash
+  gh secret set DEEPSEEK_API_KEY --repo welsione/dsh-plugins
+  ```
+- 仓库 Settings → Actions → General 勾选 **Allow GitHub Actions to create and approve pull requests**（API `can_approve_pull_request_reviews=true`；已在本仓库启用）；否则 workflow 会回退为测试全绿后直接推送 `main`。
+- 推送 `.github/workflows/` 需要 `workflow` scope。
+- 工作流在 Node 24 上执行，并会 `npm install -g pnpm@10` 供 `dsh plugin` 使用。
+
+### 本地执行
+
+```bash
+npm run dsh-upgrade:detect                     # 查看通道 / 已处理 / 待处理版本
+npm run dsh-upgrade:run -- --dry-run           # 只探测，不改文件
+node scripts/dsh-upgrade/validate.mjs --dsh dsh --boot-seconds 10   # 针对当前 dsh 版本做隔离运行验证
+node scripts/dsh-upgrade/prepare.mjs --version 0.4.0-alpha.1        # 只做 engines.dsh 确定性更新（会改文件）
+```
+
+> `state.json` 是人工可编辑的状态文件：`processed` 里的版本不会再自动处理；想重新验证某版本，用 `workflow_dispatch` 的 `target_version`（绕过 processed 与该版本 issue 的阻塞）。`agentDshVersion` 是升级代理自身运行的 DSH CLI 版本，成功升级后自动前移。
+
 ## 版本与发布 Release
 
 - 每个插件独立 SemVer；在 `CHANGELOG.md` 记录变更。
