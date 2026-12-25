@@ -3,38 +3,54 @@
 </p>
 
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="dsh-plugins：把编码子智能体接入 DeepSeek Harness。左侧为 dsh-plugins 标题，右侧为 DSH prompt 节点连接 Antigravity 与斜杠命令两个插件">
+  <img src="./assets/readme/hero.svg" width="100%" alt="dsh-plugins：一个仓库管理多种 DeepSeek Harness 插件。左侧标题与“子智能体、模型路由与多模态，一站接入 DSH”，右侧为 DSH prompt 中枢连接多类插件图标与更多加号">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/DSH-Plugin%20Monorepo-4D6BFE?style=flat-square" alt="DSH Plugin Monorepo">
+  <img src="https://img.shields.io/badge/DSH-Plugin%20Collection-4D6BFE?style=flat-square" alt="DSH Plugin Collection">
   <img src="https://img.shields.io/badge/Node-%5E22.19%20%7C%20%3E%3D24-1B1F24?style=flat-square" alt="Node ^22.19 or >=24">
   <img src="https://img.shields.io/badge/License-MIT-4D6BFE?style=flat-square" alt="MIT License">
 </p>
 
 # dsh-plugins
 
-**给 DeepSeek Harness（DSH）扩展编码子智能体能力。** 一个仓库管理多个可独立安装的 DSH 插件：用 `subagent_antigravity` 把任务委派给 Google Antigravity CLI（`agy`），或用 `/codex`、`/antigravity` 斜杠命令直接指定子智能体。
+**DeepSeek Harness（DSH）的插件集合。** 一个仓库持续收录可独立安装的 DSH 插件：从编码子智能体、斜杠命令，到模型路由、多模态桥接与更多类型，统一测试、统一跟随 DSH 升级。
 
 ## 插件 Plugins
 
-| 插件 | 版本 | 能力 |
-|---|---|---|
-| <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
-| <img src="plugins/dsh-subagent-commands/icon.svg" width="28" height="28" align="center"> [dsh-subagent-commands](plugins/dsh-subagent-commands/README.zh.md) | `0.1.0` | 提供 `/codex <任务>` 与 `/antigravity <任务>`，把任务直接交给对应子智能体 |
+### 已收录
 
-每个插件都是可独立安装的 Cordis bundle；兼容性、配置、权限、卸载与故障排查见各插件 README（English 版在各自的 `README.md`）。
+| 插件 | 版本 | 类型 | 能力 |
+|---|---|---|---|
+| <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 子智能体 | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
+| <img src="plugins/dsh-subagent-commands/icon.svg" width="28" height="28" align="center"> [dsh-subagent-commands](plugins/dsh-subagent-commands/README.zh.md) | `0.1.0` | 斜杠命令 | 提供 `/codex <任务>` 与 `/antigravity <任务>`，把任务直接交给对应子智能体 |
+
+### 计划合入
+
+| 插件 | 类型 | 能力 | 当前所在 |
+|---|---|---|---|
+| **dsh-model-router**（`@welsione/dsh-model-router`） | 模型路由 | 一个逻辑 ModelID 汇聚多家供应商候选链：首 token 前故障转移与冷却、三档候选链、设置面板管理 | [welsione/dsh-model-router](https://github.com/welsione/dsh-model-router) |
+| **dsh-mmx-bridge** | 多模态桥接 | 一个 `mmx_bridge` 工具覆盖 MiniMax 全模态：看图、画图、视频、语音、音乐、翻唱、搜索、查额度 | [welsione/dsh-mmx-bridge](https://github.com/welsione/dsh-mmx-bridge) |
+
+每个插件都是可独立安装的 Cordis bundle，兼容性、配置、权限、卸载与故障排查见各自 README（English 版在各插件的 `README.md`）。未来还会有更多类型的 DSH 插件持续合入；`plugins/*` 下的每个插件都会自动纳入 `npm test` 与 DSH 自动升级流程。
 
 ## 快速开始 Quick start
 
-准备 DSH、Node.js（`^22.19.0` 或 `>=24.0.0`）与 npm。在仓库根目录执行（以 `desktop` profile 为例）：
+准备 DSH、Node.js（`^22.19.0` 或 `>=24.0.0`）与 npm。插件都从仓库根目录打包安装，`<包名>` 即 `plugins/` 下的目录名：
+
+```bash
+npm pack --workspace <包名>
+dsh plugin --profile desktop add ./<包名>-<版本>.tgz
+```
+
+当前已收录插件的快捷命令（以 `desktop` profile 为例）：
 
 ```bash
 npm run pack:antigravity && dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 npm run pack:commands    && dsh plugin --profile desktop add ./dsh-subagent-commands-0.1.0.tgz
 ```
 
-- `/antigravity` 需要先安装上面的 Antigravity 子智能体插件；`/codex` 需要已安装并启用官方 Codex 子智能体插件。
+- `/antigravity` 需要先安装上面的 Antigravity 子智能体插件；`/codex` 需要已安装并启用官方 Codex 子智能体插件；其它插件的依赖与配置见各自 README。
 - 默认配置允许 Antigravity 自主改文件、执行命令，请在可信工作区使用（[权限与数据](plugins/dsh-subagent-antigravity/README.zh.md#权限与数据-permissions--data)）。
 - 也可以在 DSH Desktop 的 **插件 → 添加插件** 里选择插件目录。
 
@@ -51,7 +67,7 @@ npm run pack:commands    && dsh plugin --profile desktop add ./dsh-subagent-comm
   <img src="./assets/readme/flow.svg" width="100%" alt="DSH 自动升级流程：release → detect → migrate → gates → merge">
 </p>
 
-[DSH Upgrade](.github/workflows/dsh-upgrade.yml) 每 6 小时检查一次 `@deepseek-ai/dsh` 的 `latest`、`next`、`alpha` 通道；发现新版本后更新 `engines.dsh`，由 DSH headless 升级代理读升级指南并迁移插件，通过 `npm test` 与隔离环境验证后自动开 PR 并合并到 `main`；失败会开 issue 暂停该版本重试。
+[DSH Upgrade](.github/workflows/dsh-upgrade.yml) 每 6 小时检查一次 `@deepseek-ai/dsh` 的 `latest`、`next`、`alpha` 通道，对 `plugins/*` 下所有插件（包括未来合入的新插件）自动执行：发现新版本后更新 `engines.dsh`，由 DSH headless 升级代理读升级指南并迁移插件，通过 `npm test` 与隔离环境验证后自动开 PR 并合并到 `main`；失败会开 issue 暂停该版本重试。
 
 升级记录：[`state.json`](scripts/dsh-upgrade/state.json) 的 `processed` · [Actions 运行日志](https://github.com/welsione/dsh-plugins/actions/workflows/dsh-upgrade.yml) · [升级 PR](https://github.com/welsione/dsh-plugins/pulls?q=is%3Apr+%22support+DSH%22) · [失败 Issues](https://github.com/welsione/dsh-plugins/issues?q=is%3Aissue+%22dsh-upgrade%22) · 插件变更日志 [Antigravity](plugins/dsh-subagent-antigravity/CHANGELOG.md) / [Commands](plugins/dsh-subagent-commands/CHANGELOG.md)
 
@@ -75,5 +91,6 @@ npm run pack:commands       # 产出 dsh-subagent-commands-0.1.0.tgz
 
 - `dsh-subagent-antigravity`：上游 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0 的 MIT 修复版；[独立 fork](https://github.com/welsione/dsh-subagent-antigravity) 用于保留上游关系与提交 PR，新功能与修复以本仓库为准。
 - `dsh-subagent-commands`：本仓库新增。
+- `dsh-model-router`、`dsh-mmx-bridge` 等计划合入的插件同样采用 MIT，合入后保留各自的 `LICENSE` 与署名。
 
 根仓库采用 [MIT License](LICENSE)。各插件目录保留自己的 `LICENSE` 与上游署名；第三方名称与商标归其权利人所有。

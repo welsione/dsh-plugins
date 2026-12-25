@@ -1,6 +1,6 @@
 # 插件开发与贡献指南
 
-本仓库用 npm workspaces 管理多个 DeepSeek Harness（DSH）插件。每个插件位于 `plugins/<npm 包名>/`，是一个可独立安装的 Cordis bundle；本文件记录仓库约定、新增插件规范与提交前检查。
+本仓库用 npm workspaces 管理一组 DeepSeek Harness（DSH）插件，类型不限：子智能体、斜杠命令、模型路由、多模态桥接、Web UI 等。每个插件位于 `plugins/<npm 包名>/`，是一个可独立安装的 Cordis bundle；本文件记录仓库约定、新增插件规范与提交前检查。
 
 ## 仓库结构
 
@@ -17,8 +17,11 @@
 │   └── dsh-upgrade.yml          # DSH 自动升级工作流
 └── plugins/
     ├── dsh-subagent-antigravity/   # Antigravity 子智能体（工具）
-    └── dsh-subagent-commands/      # /codex、/antigravity 斜杠命令
+    ├── dsh-subagent-commands/      # /codex、/antigravity 斜杠命令
+    └── ...                         # 更多类型插件持续合入（如 dsh-model-router、dsh-mmx-bridge）
 ```
+
+当前已收录两个插件；`dsh-model-router`（模型路由）与 `dsh-mmx-bridge`（多模态桥接）等计划合入，未来还会持续加入更多插件。自动升级与隔离验证按 `plugins/*` 动态发现，新增插件无需改动这些脚本。
 
 每个插件目录一般包含：`package.json`（`dsh.bundle.patch` / `files` / `engines.dsh`）、`cordis.patch.yml`、`lib/` 运行时实现、`test/` 单测、`locale/`、`icon.svg`、双语 `README.md` / `README.zh.md`、`CHANGELOG.md`、`LICENSE`。
 
