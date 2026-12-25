@@ -5,7 +5,9 @@
 # the automatic squash-merge into main.
 #
 # Repository prerequisites (see README "DSH 自动升级"):
-#   - Actions secret DEEPSEEK_API_KEY for the DSH headless migration agent
+#   - Actions secrets for OpenCode Go API keys: OPENCODE_GO_API_KEY_1..4
+#     (or OPENCODE_GO_API_KEY / OPENCODE_GO_API_KEYS); the agent tries keys in
+#     rotation and falls over on quota/rate-limit failures
 #   - repository setting "Allow GitHub Actions to create and approve pull requests"
 #     (or let the workflow fall back to a direct push after green checks)
 name: DSH Upgrade
@@ -74,7 +76,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          OPENCODE_GO_API_KEYS: ${{ secrets.OPENCODE_GO_API_KEYS }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          OPENCODE_GO_API_KEY_1: ${{ secrets.OPENCODE_GO_API_KEY_1 }}
+          OPENCODE_GO_API_KEY_2: ${{ secrets.OPENCODE_GO_API_KEY_2 }}
+          OPENCODE_GO_API_KEY_3: ${{ secrets.OPENCODE_GO_API_KEY_3 }}
+          OPENCODE_GO_API_KEY_4: ${{ secrets.OPENCODE_GO_API_KEY_4 }}
           TARGET_VERSION: ${{ github.event.inputs.target_version || '' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: |

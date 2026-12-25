@@ -196,6 +196,53 @@ export function selectPendingVersions(state, packument, { target, skip = [] } = 
   return [...pending].sort(compareVersions)
 }
 
+/**
+ * Collect OpenCode Go API keys from the environment without logging them.
+ * Accepted forms: OPENCODE_GO_API_KEY, OPENCODE_GO_API_KEY_1..N, and
+ * OPENCODE_GO_API_KEYS (newline/comma/space separated).
+ */
+export function collectOpenCodeGoKeys(env = process.env) {
+  const keys = []
+  const add = (value) => {
+    if (typeof value !== 'string') return
+    for (const part of value.split(/[\s,]+/)) {
+      const trimmed = part.trim()
+      if (trimmed) keys.push(trimmed)
+    }
+  }
+  const names = Object.keys(env)
+    .filter((name) => name === 'OPENCODE_GO_API_KEY' || /^OPENCODE_GO_API_KEY_\d+$/.test(name))
+    .sort((a, b) => {
+      const an = Number(a.split('_').pop())
+      const bn = Number(b.split('_').pop())
+      if (Number.isFinite(an) && Number.isFinite(bn)) return an - bn
+      return a.localeCompare(b)
+    })
+  for (const name of names) add(env[name])
+  add(env.OPENCODE_GO_API_KEYS)
+  return [...new Set(keys)]
+}
+
+/** Whether an agent failure looks like an API key / quota / rate-limit failure. */
+export function looksLikeKeyFailure(text) {
+  const value = String(text ?? '')
+  return (
+    /\b(?:HTTP|status(?:\s+code)?|code|error)\s*[:=]?\s*(401|402|403|429)\b/i.test(value) ||
+    /\b(?:INVALID_REQUEST|QUOTA|UNAUTHORIZED|FORBIDDEN|PAYMENT_REQUIRED|RATE_LIMIT)\b[^\d\n]{0,4}(401|402|403|429)\b/i.test(value) ||
+    /\b(401|402|403|429)\b[^\n]{0,20}(?:unauthori[sz]ed|forbidden|too many requests|payment required|limit)/i.test(value) ||
+    /invalid.?api.?key|api.?key.{0,24}(invalid|expired|revoked)|unauthori[sz]ed|quota|rate.?limit|too many requests|usage limit|limit is used up|limit reached|balance is empty|insufficient/i.test(value)
+  )
+}
+
+/** Replace known secret values in text before it is logged or posted to an issue. */
+export function redactSecrets(text, secrets = []) {
+  let output = String(text ?? '')
+  for (const secret of secrets) {
+    if (typeof secret === 'string' && secret.length >= 6) output = output.split(secret).join('<redacted-key>')
+  }
+  return output
+}
+
 /** Parse `--flag value` / `--flag=value` / boolean flags for the small CLI scripts. */
 export function parseCliArgs(argv, spec) {
   const options = {}

@@ -1,0 +1,34 @@
+# DSH patch overlay used only by the GitHub Actions upgrade agent
+# (`.github/workflows/dsh-upgrade.yml`).
+#
+# The operator's desktop DSH reaches OpenCode Go through a local Magpie
+# gateway (http://127.0.0.1:3425/v1), which is not reachable from a
+# GitHub-hosted runner. This overlay points the headless agent directly at
+# OpenCode Go's OpenAI-compatible endpoint instead. The bearer key comes from
+# the launch environment via OPENCODE_GO_API_KEY; the runner injects one key
+# from the OPENCODE_GO_API_KEY* Actions secrets for each agent attempt.
+- id: llm-pi-ai
+  config:
+    providers:
+      opencode-go:
+        displayName: OpenCode Go
+        apiKeyEnv: OPENCODE_GO_API_KEY
+        api: openai-completions
+        baseURL: https://opencode.ai/inference/go/openai/v1
+        models:
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash · OpenCode Go
+            contextWindow: 1000000
+            input: [text, image]
+            reasoningEfforts:
+              "off": none
+              low: low
+              high: high
+              max: max
+        streamIdleTimeoutMs: 600000
+        defaultMaxTokens: 384000
+- id: agent-default-model
+  config:
+    provider: opencode-go
+    model: deepseek-v4.1-flash
+    reasoningEffort: max

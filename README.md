@@ -88,16 +88,21 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 - **每个新版本的处理**（[`scripts/dsh-upgrade/run.mjs`](scripts/dsh-upgrade/run.mjs)）：
   1. [`prepare.mjs`](scripts/dsh-upgrade/prepare.mjs) 确定性更新各插件 `engines.dsh` 区间（如 `>=0.4.0-alpha.1 <0.5.0-0`）；
   2. 把目标版本 DSH 安装到临时 npm prefix；
-  3. 用 `state.json` 的 `agentDshVersion`（已知可用版本）运行 `dsh --profile headless` 升级代理：读目标版本 `docs/upgrade-guide/`、对照新包源码审计并迁移插件代码（每次新版本都会过一遍；无需改动时只报告）；
+  3. 用 `state.json` 的 `agentDshVersion`（固定的已验证 DSH CLI 版本，不随升级自动前移）运行 `dsh --profile headless --patch scripts/dsh-upgrade/opencode-go.patch.yml` 升级代理：模型请求**直连 OpenCode Go**（`https://opencode.ai/inference/go/openai/v1`，模型 `deepseek-v4.1-flash`，不依赖本机 Magpie 网关），读目标版本 `docs/upgrade-guide/`、对照新包源码审计并迁移插件代码（每次新版本都会过一遍；无需改动时只报告）；
   4. 合并门禁：根目录 `npm test` + [`validate.mjs`](scripts/dsh-upgrade/validate.mjs)（隔离 `DSH_HOME` 中 `npm pack` → `dsh plugin add` → `--dump-config` 层检查 → web profile 启动冒烟，使用目标 DSH CLI）；
-  5. 全绿：更新 `state.json`（`processed` 增加该版本，并把 `agentDshVersion` 推进到已验证版本）→ 分支提交 → 开 PR → squash 合并到 `main`（若 token 不能建 PR，回退为绿后直接推送 `main`）。失败：不合并，开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`；该 issue 关闭前跳过这个版本避免重复消耗，修好后关闭 issue 或手动 `workflow_dispatch` 填 `target_version` 重试。
+  5. 全绿：更新 `state.json`（`processed` 增加该版本）→ 分支提交 → 开 PR → squash 合并到 `main`（若 token 不能建 PR，回退为绿后直接推送 `main`）。失败：不合并，开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`；该 issue 关闭前跳过这个版本避免重复消耗，修好后关闭 issue 或手动 `workflow_dispatch` 填 `target_version` 重试。
+- **OpenCode Go 多 Key 轮换**：代理从 `OPENCODE_GO_API_KEY*` secrets 读取 keys；每次尝试只把一个 key 注入子进程环境（`OPENCODE_GO_API_KEY`），按 run id 计算起始游标依次尝试；遇到 401/402/403/429、quota / rate-limit / usage limit 等 key 相关失败自动切下一个 key，非 key 原因失败不重试。日志与 issue 只出现 key 序号，并对 key 值做脱敏。
 
 ### 仓库前置条件
 
-- Actions secret **`DEEPSEEK_API_KEY`**（升级代理调用模型用）：
+- 至少配置一个 **OpenCode Go API key** 的 Actions secret（推荐 4 个都配）：
   ```bash
-  gh secret set DEEPSEEK_API_KEY --repo welsione/dsh-plugins
+  gh secret set OPENCODE_GO_API_KEY_1 --repo welsione/dsh-plugins
+  gh secret set OPENCODE_GO_API_KEY_2 --repo welsione/dsh-plugins
+  gh secret set OPENCODE_GO_API_KEY_3 --repo welsione/dsh-plugins
+  gh secret set OPENCODE_GO_API_KEY_4 --repo welsione/dsh-plugins
   ```
+  也支持只设一个 `OPENCODE_GO_API_KEY`，或用 `OPENCODE_GO_API_KEYS` 放多个 key（换行 / 逗号 / 空格分隔）。不需要 `DEEPSEEK_API_KEY`。
 - 仓库 Settings → Actions → General 勾选 **Allow GitHub Actions to create and approve pull requests**（API `can_approve_pull_request_reviews=true`；已在本仓库启用）；否则 workflow 会回退为测试全绿后直接推送 `main`。
 - 推送 `.github/workflows/` 需要 `workflow` scope。
 - 工作流在 Node 24 上执行，并会 `npm install -g pnpm@10` 供 `dsh plugin` 使用。
@@ -111,7 +116,15 @@ node scripts/dsh-upgrade/validate.mjs --dsh dsh --boot-seconds 10   # 针对当�
 node scripts/dsh-upgrade/prepare.mjs --version 0.4.0-alpha.1        # 只做 engines.dsh 确定性更新（会改文件）
 ```
 
-> `state.json` 是人工可编辑的状态文件：`processed` 里的版本不会再自动处理；想重新验证某版本，用 `workflow_dispatch` 的 `target_version`（绕过 processed 与该版本 issue 的阻塞）。`agentDshVersion` 是升级代理自身运行的 DSH CLI 版本，成功升级后自动前移。
+本地手动试升级代理的 OpenCode Go 配置（先在本机 `export OPENCODE_GO_API_KEY=...`）：
+
+```bash
+dsh --profile headless --patch scripts/dsh-upgrade/opencode-go.patch.yml \
+  --permission-mode danger-full-access --approval-policy never \
+  "Reply with exactly this single word and nothing else: PONG"
+```
+
+> `state.json` 是人工可编辑的状态文件：`processed` 里的版本不会再自动处理；想重新验证某版本，用 `workflow_dispatch` 的 `target_version`（绕过 processed 与该版本 issue 的阻塞）。`agentDshVersion` 是升级代理自身运行的 DSH CLI 版本，固定不自动前移；确需更换时手动改它（先用上面的本地命令确认新的 `--patch` 仍兼容）。
 
 ## 版本与发布 Release
 

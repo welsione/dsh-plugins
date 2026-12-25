@@ -11,9 +11,12 @@
  *   1. deterministic engines.dsh bump (prepare.mjs)
  *   2. install that exact DSH version into a throwaway npm prefix
  *   3. run the DSH headless migration agent (known-good `agentDshVersion` from
- *      state.json, DEEPSEEK_API_KEY required) so every new release is audited
- *      against its upgrade guides; the agent may edit plugins/** only and may
- *      make no code changes when the plugins are already compatible
+ *      state.json) so every new release is audited against its upgrade guides.
+ *      The agent's model requests go directly to OpenCode Go through
+ *      `scripts/dsh-upgrade/opencode-go.patch.yml`; its API keys come from the
+ *      OPENCODE_GO_API_KEY* environment (one or more GitHub Actions secrets)
+ *      and are rotated on key/quota failures. The agent may edit plugins/** only
+ *      and may make no code changes when the plugins are already compatible
  *   4. run the repo tests + validate.mjs against the target CLI (isolated
  *      DSH_HOME); green is the merge gate
  *   5. on green: record the version in state.json, commit on a branch, open a
@@ -25,8 +28,8 @@
  *   --dry-run           detect and print only; do not install or modify anything
  *
  * Environment: GITHUB_REPOSITORY (or gh repo view), GH_TOKEN/GITHUB_TOKEN for
- * gh CLI in Actions, DEEPSEEK_API_KEY for the migration agent, optional
- * GITHUB_RUN_URL only via standard GITHUB_* variables.
+ * gh CLI in Actions, OPENCODE_GO_API_KEY_1..N / OPENCODE_GO_API_KEYS for the
+ * migration agent, optional GITHUB_RUN_URL only via standard GITHUB_* variables.
  */
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -37,13 +40,16 @@ import {
   DSH_PACKAGE,
   ISSUE_PREFIX,
   REPO_ROOT,
+  collectOpenCodeGoKeys,
   discoverPlugins,
   exec,
   fetchPackument,
   isMain,
   log,
+  looksLikeKeyFailure,
   parseCliArgs,
   readState,
+  redactSecrets,
   resolveChannelVersions,
   resolveExecutable,
   selectPendingVersions,
@@ -53,7 +59,9 @@ import {
 import { prepareVersion } from './prepare.mjs'
 
 const BRANCH_PREFIX = 'dsh-upgrade/'
+const OPENCODE_GO_PATCH = path.join(REPO_ROOT, 'scripts', 'dsh-upgrade', 'opencode-go.patch.yml')
 let installedAgentVersion = null
+let agentKeyCursor = null
 
 function git(args, options = {}) {
   return exec('git', args, { cwd: REPO_ROOT, ...options })
@@ -236,28 +244,59 @@ function buildAgentPrompt({ version, baseline, target, plugins, repoRoot }) {
   ].join('\n')
 }
 
-function runAgent(prompt) {
-  // Least privilege: the agent edits the workspace and runs tests; it has no
-  // reason to hold GitHub or Actions runtime tokens.
+function runAgentAttempt(prompt, apiKey) {
+  // Least privilege: the agent edits the workspace and runs tests; it gets one
+  // OpenCode Go key for this attempt and no GitHub / Actions runtime tokens.
   const agentEnv = { ...process.env }
-  for (const key of [
-    'GH_TOKEN',
-    'GITHUB_TOKEN',
-    'ACTIONS_RUNTIME_TOKEN',
-    'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
-    'ACTIONS_ID_TOKEN_REQUEST_URL',
-    'ACTIONS_RESULTS_URL',
-    'ACTIONS_CACHE_URL',
-  ]) {
-    delete agentEnv[key]
+  for (const name of Object.keys(agentEnv)) {
+    if (
+      /^OPENCODE_GO_API_KEY(_\d+)?$/.test(name) ||
+      name === 'OPENCODE_GO_API_KEYS' ||
+      name === 'DEEPSEEK_API_KEY' ||
+      ['GH_TOKEN', 'GITHUB_TOKEN', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_RESULTS_URL', 'ACTIONS_CACHE_URL'].includes(name)
+    ) {
+      delete agentEnv[name]
+    }
   }
-  return exec('dsh', ['--profile', 'headless', '--permission-mode', 'danger-full-access', '--approval-policy', 'never', '-'], {
+  agentEnv.OPENCODE_GO_API_KEY = apiKey
+  return exec('dsh', ['--profile', 'headless', '--patch', OPENCODE_GO_PATCH, '--permission-mode', 'danger-full-access', '--approval-policy', 'never', '-'], {
     cwd: REPO_ROOT,
     env: agentEnv,
     input: prompt,
     timeout: 45 * 60 * 1000,
     maxBuffer: 128 * 1024 * 1024,
   })
+}
+
+function runAgentWithRotation(prompt, keys = collectOpenCodeGoKeys()) {
+  if (keys.length === 0) throw new Error('no OpenCode Go API key is configured')
+  if (agentKeyCursor === null) {
+    const seed = Number.parseInt(process.env.GITHUB_RUN_ID || '', 10)
+    agentKeyCursor = Number.isFinite(seed) ? seed % keys.length : 0
+  }
+  let last = null
+  const start = agentKeyCursor
+  for (let offset = 0; offset < keys.length; offset += 1) {
+    const index = (start + offset) % keys.length
+    log(`running upgrade agent with OpenCode Go key #${index + 1}/${keys.length}`)
+    const result = runAgentAttempt(prompt, keys[index])
+    last = {
+      ...result,
+      stdout: redactSecrets(result.stdout, keys),
+      stderr: redactSecrets(result.stderr, keys),
+    }
+    if (last.ok) {
+      agentKeyCursor = index
+      return last
+    }
+    if (!looksLikeKeyFailure(`${last.stdout}\n${last.stderr}`)) {
+      log(`agent attempt with key #${index + 1} failed for a non-key reason; not rotating`)
+      return last
+    }
+    log(`agent attempt with key #${index + 1} hit a key/quota/rate-limit failure; trying the next key`)
+  }
+  agentKeyCursor = (start + 1) % keys.length
+  return last
 }
 
 function runChecks(version, target) {
@@ -301,7 +340,6 @@ function restoreDisallowedPaths() {
 function updateStateAfterSuccess(version) {
   const state = readState()
   if (!state.processed.includes(version)) state.processed.push(version)
-  if (semver.valid(state.agentDshVersion) && semver.gt(version, state.agentDshVersion)) state.agentDshVersion = version
   writeState(state)
 }
 
@@ -363,7 +401,7 @@ async function commitAndOpenMergePr({ version, branch, repo, agentUsed, prep, ch
     '',
     `- 目标版本：\`${version}\`（npm 通道：${channelsText || '(manual target)'}）`,
     `- 确定性升级：${prepText}`,
-    `- 升级代理（DSH headless）：${agentUsed ? '已运行（审计目标版本升级指南并迁移插件；无需改动时只报告）' : '未运行'}`,
+    `- 升级代理（DSH headless + OpenCode Go 多 key 轮换）：${agentUsed ? '已运行（审计目标版本升级指南并迁移插件；无需改动时只报告）' : '未运行'}`,
     `- 验证：\`npm test\` 通过；隔离 \`DSH_HOME\` 下以目标 DSH 完成 \`dsh plugin add\`、\`--dump-config\` 层检查与 web profile 启动冒烟`,
     `- 变更文件：${changedFiles.map((file) => `\`${file}\``).join(', ')}`,
     runUrl ? `- 运行记录：${runUrl}` : '',
@@ -418,9 +456,10 @@ async function processVersion(version, { repo, agentRunnerVersion, channels, run
 
     target = installTargetDsh(version)
 
-    log(`invoking the DSH headless upgrade agent for DSH ${version} (runner ${agentRunnerVersion})`)
-    if (!process.env.DEEPSEEK_API_KEY) {
-      throw new Error('DEEPSEEK_API_KEY is not configured; cannot run the DSH headless upgrade agent. Add the repository secret and re-run (no failure issue was filed, so the next run retries this version).')
+    const agentKeys = collectOpenCodeGoKeys()
+    log(`invoking the DSH headless upgrade agent for DSH ${version} (runner ${agentRunnerVersion}, provider OpenCode Go, ${agentKeys.length} key(s))`)
+    if (agentKeys.length === 0) {
+      throw new Error('No OpenCode Go API key is configured; cannot run the DSH headless upgrade agent. Add repository Actions secrets OPENCODE_GO_API_KEY_1..4 (or OPENCODE_GO_API_KEY / OPENCODE_GO_API_KEYS) and re-run (no failure issue was filed, so the next run retries this version).')
     }
     ensureAgentDsh(agentRunnerVersion)
     const plugins = discoverPlugins(REPO_ROOT).map((plugin) => plugin.name)
@@ -433,7 +472,7 @@ async function processVersion(version, { repo, agentRunnerVersion, channels, run
     })
     const headBefore = requireOk(git(['rev-parse', 'HEAD']), 'git rev-parse HEAD').stdout.trim()
     const startedAt = Date.now()
-    const agent = runAgent(prompt)
+    const agent = runAgentWithRotation(prompt, agentKeys)
     log(`upgrade agent finished in ${Math.round((Date.now() - startedAt) / 1000)}s (exit ${agent.status}${agent.signal ? `, signal ${agent.signal}` : ''})`)
     if (agent.stdout) log(`agent final answer:\n${tail(agent.stdout, 40, 3000)}`)
     if (!agent.ok) log(`agent stderr:\n${tail(agent.stderr, 40, 3000)}`)

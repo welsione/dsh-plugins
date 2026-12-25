@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  collectOpenCodeGoKeys,
+  looksLikeKeyFailure,
   parseCliArgs,
+  redactSecrets,
   resolveChannelVersions,
   selectPendingVersions,
   tail,
@@ -151,4 +154,41 @@ test('parseCliArgs handles kebab-case flags, lists and booleans', () => {
   assert.equal(options.target, '0.4.0-alpha.1')
   assert.deepEqual(options.skip, ['a', 'b', 'c'])
   assert.equal(options.githubOutput, true)
+})
+
+test('collectOpenCodeGoKeys reads single, numbered and grouped env vars in order', () => {
+  const keys = collectOpenCodeGoKeys({
+    OPENCODE_GO_API_KEY_2: 'key-two',
+    OPENCODE_GO_API_KEY_1: 'key-one',
+    OPENCODE_GO_API_KEY: 'key-single',
+    OPENCODE_GO_API_KEYS: 'key-a,key-b\nkey-c',
+    DEEPSEEK_API_KEY: 'ignored',
+  })
+  assert.deepEqual(keys, ['key-single', 'key-one', 'key-two', 'key-a', 'key-b', 'key-c'])
+  assert.deepEqual(collectOpenCodeGoKeys({}), [])
+  assert.deepEqual(collectOpenCodeGoKeys({ OPENCODE_GO_API_KEY: 'same', OPENCODE_GO_API_KEYS: 'same, other' }), ['same', 'other'])
+})
+
+test('looksLikeKeyFailure recognizes quota, balance and auth failures only', () => {
+  assert.equal(looksLikeKeyFailure('dsh: INVALID_REQUEST: 402: {"message":"Your OpenCode Go limit is used up. ... balance is empty."}'), true)
+  assert.equal(looksLikeKeyFailure('dsh: QUOTA: 429: OpenCode Go usage limit reached (monthly, resets in 15d)'), true)
+  assert.equal(looksLikeKeyFailure('Error: rate limit exceeded'), true)
+  assert.equal(looksLikeKeyFailure('401 Unauthorized: invalid api key'), true)
+  assert.equal(looksLikeKeyFailure('Error: Cannot find module ./missing.js'), false)
+  assert.equal(looksLikeKeyFailure('AssertionError: expected 402 to equal 403'), false)
+  assert.equal(looksLikeKeyFailure(''), false)
+})
+
+test('redactSecrets removes known key values before logging', () => {
+  assert.equal(redactSecrets('token sk-abc123456 rejected', ['sk-abc123456']), 'token <redacted-key> rejected')
+  assert.equal(redactSecrets('short abc kept', ['abc']), 'short abc kept')
+  assert.equal(redactSecrets('no secrets here', ['sk-abc123456']), 'no secrets here')
+})
+
+test('OpenCode Go patch targets the direct API, model and env key', () => {
+  const patch = readFileSync(new URL('./opencode-go.patch.yml', import.meta.url), 'utf8')
+  assert.match(patch, /baseURL: https:\/\/opencode\.ai\/inference\/go\/openai\/v1/)
+  assert.match(patch, /apiKeyEnv: OPENCODE_GO_API_KEY/)
+  assert.match(patch, /model: deepseek-v4\.1-flash/)
+  assert.doesNotMatch(patch, /sk-[A-Za-z0-9]{8,}|oc_[A-Za-z0-9_-]{8,}/)
 })
