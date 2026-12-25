@@ -1,5 +1,5 @@
 /**
- * One-shot Antigravity child lifecycle on the DSH 0.3 subagent seam.
+ * One-shot Antigravity child lifecycle on the DSH 0.4 subagent seam.
  *
  * Each delegation spawns a fresh `agy --print --output-format stream-json`
  * process in the parent workspace, reads its NDJSON event stream, and settles
@@ -8,7 +8,7 @@
  * through the result as fixed, safe diagnostics instead of rejecting.
  *
  * The seam helpers (`assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`)
- * come from the host's `@deepseek-ai/dsh-subagent` 0.3 package: they give the
+ * mirror the host's `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1 package: they give the
  * same cancellation, never-rejecting result, and idempotent teardown semantics
  * as the official out-of-process providers (Codex / Claude Code).
  *

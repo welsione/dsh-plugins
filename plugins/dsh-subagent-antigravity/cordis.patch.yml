@@ -1,4 +1,4 @@
-# Profile layer of dsh-subagent-antigravity (DSH 0.3).
+# Profile layer of dsh-subagent-antigravity (DSH 0.4).
 #
 # One provider row (this package) and one model-facing delegation tool row.
 # The shape matches the official Codex subagent bundle, so enabling or

@@ -1,9 +1,10 @@
 /**
- * Minimal copies of the DSH 0.3 subagent seam helpers this provider uses.
+ * Minimal copies of the DSH 0.4 subagent seam helpers this provider uses.
  *
- * Adapted from `@deepseek-ai/dsh-subagent` 0.3.0-rc.5 (MIT, DeepSeek AI):
+ * Adapted from `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1 (MIT, DeepSeek AI):
  * `NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, and
- * `subprocessRunHandle`. Keeping them local makes the plugin self-contained
+ * `subprocessRunHandle`, plus the local `SubagentError` shape thrown by
+ * `assertUsableCwd`. Keeping them local makes the plugin self-contained
  * (only `@deepseek-ai/schemastery` is a runtime dependency) and unit-testable
  * outside a DSH host, while preserving the same seam semantics as the official
  * out-of-process providers.
@@ -14,13 +15,77 @@
 import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 
-/** Capability advertisement of an out-of-process backend: none. */
+/** Maximum UTF-8 size of `SubagentResult.diagnostic` (4096 bytes). */
+const MAX_SUBAGENT_DIAGNOSTIC_BYTES = 4_096
+const DIAGNOSTIC_TRUNCATION_SUFFIX = '\n[diagnostic truncated]'
+const utf8Encoder = new TextEncoder()
+const utf8Decoder = new TextDecoder()
+
+/**
+ * Typed failure for the subagent seam. Mirrors the `SubagentError` contract
+ * from `@deepseek-ai/dsh-subagent` without adding a runtime dependency.
+ */
+export class SubagentError extends Error {
+  /**
+   * @param {string} message - reason and next step for the caller.
+   * @param {string} code - failure class.
+   * @param {ErrorOptions} [options] - standard `cause` chaining.
+   */
+  constructor(message, code, options) {
+    super(message, options)
+    this.name = 'SubagentError'
+    this.code = code
+  }
+}
+
+/**
+ * Capability advertisement of an out-of-process backend: none.
+ * DSH 0.4 removed the `outputSchema` capability from the seam.
+ */
 export const NO_START_CAPABILITIES = Object.freeze({
   agentOptions: false,
   agentPreset: false,
-  outputSchema: false,
   depthLimit: false,
 })
+
+/**
+ * Limit provider-authored failure detail without splitting a UTF-8 sequence.
+ * @param {string} diagnostic - safe diagnostic text produced by the provider.
+ * @returns {string} the original text, or a visibly truncated value within the limit.
+ */
+function limitSubagentDiagnostic(diagnostic) {
+  const bytes = utf8Encoder.encode(diagnostic)
+  if (bytes.byteLength <= MAX_SUBAGENT_DIAGNOSTIC_BYTES) return diagnostic
+
+  const suffixBytes = utf8Encoder.encode(DIAGNOSTIC_TRUNCATION_SUFFIX).byteLength
+  let prefixBytes = MAX_SUBAGENT_DIAGNOSTIC_BYTES - suffixBytes
+  while ((bytes[prefixBytes] & 0b1100_0000) === 0b1000_0000) {
+    prefixBytes -= 1
+  }
+  return utf8Decoder.decode(bytes.subarray(0, prefixBytes)) + DIAGNOSTIC_TRUNCATION_SUFFIX
+}
+
+/** Enforce the byte limit on a provider-returned diagnostic. */
+function normalizeSubagentDiagnostic(result) {
+  return result.diagnostic === undefined
+    ? result
+    : { ...result, diagnostic: limitSubagentDiagnostic(result.diagnostic) }
+}
+
+/**
+ * Whether `path` names an existing directory the harness can enter.
+ * @param {string} path - candidate directory.
+ * @returns {boolean} true when it is an enterable directory.
+ */
+function isEnterableDirectory(path) {
+  try {
+    if (!statSync(path).isDirectory()) return false
+    accessSync(path, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Assert `cwd` can host the child: it is absolute and an enterable directory.
@@ -28,19 +93,15 @@ export const NO_START_CAPABILITIES = Object.freeze({
  * @param {string} label - which source supplied the value.
  * @param {unknown} cwd - candidate directory.
  * @returns {string} the validated directory.
+ * @throws {SubagentError} `INVALID_CWD` when `cwd` is relative or not enterable.
  */
 export function assertUsableCwd(prefix, label, cwd) {
   if (typeof cwd !== 'string' || !isAbsolute(cwd)) {
-    throw new Error(`${prefix}: ${label} must be an absolute path: ${String(cwd)}`)
+    throw new SubagentError(`${prefix}: ${label} must be an absolute path: ${String(cwd)}`, 'INVALID_CWD')
   }
-  let directory = false
-  try {
-    directory = statSync(cwd).isDirectory()
-    if (directory) accessSync(cwd, constants.X_OK)
-  } catch {
-    directory = false
+  if (!isEnterableDirectory(cwd)) {
+    throw new SubagentError(`${prefix}: ${label} is not an accessible directory: ${cwd}`, 'INVALID_CWD')
   }
-  if (!directory) throw new Error(`${prefix}: ${label} is not an accessible directory: ${cwd}`)
   return cwd
 }
 
@@ -49,7 +110,8 @@ export function assertUsableCwd(prefix, label, cwd) {
  * rejects after publication. A normally completed or rejected attempt resolves
  * as `aborted` when cancellation already settled locally; another rejection is
  * flattened to `stopReason: 'error'` through the contained diagnostic sink.
- * The abort listener is removed on every path.
+ * Provider-returned diagnostics use the same 4096-byte limit. The abort
+ * listener is removed on every path.
  *
  * @param {{
  *   attempt: () => Promise<object>,
@@ -65,7 +127,9 @@ export function assertUsableCwd(prefix, label, cwd) {
 export async function settleRunResult(parts) {
   try {
     const result = await parts.attempt()
-    return parts.cancelled() ? { output: parts.collectOutput(), stopReason: 'aborted' } : result
+    return parts.cancelled()
+      ? { output: parts.collectOutput(), stopReason: 'aborted' }
+      : normalizeSubagentDiagnostic(result)
   } catch (error) {
     if (parts.cancelled()) return { output: parts.collectOutput(), stopReason: 'aborted' }
     try {
@@ -74,9 +138,10 @@ export async function settleRunResult(parts) {
       /* the diagnostic sink cannot reject the run result */
     }
     const collected = parts.collectDiagnostic?.()
+    const diagnostic = collected === undefined ? undefined : limitSubagentDiagnostic(collected)
     return {
       output: parts.collectOutput(),
-      ...collected === undefined ? {} : { diagnostic: collected },
+      ...diagnostic === undefined ? {} : { diagnostic },
       stopReason: 'error',
     }
   } finally {

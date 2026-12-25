@@ -1,12 +1,12 @@
 # dsh-subagent-antigravity
 
-Give DeepSeek Harness 0.3 an **Antigravity subagent**: the parent model calls `subagent_antigravity`
+Give DeepSeek Harness 0.4 an **Antigravity subagent**: the parent model calls `subagent_antigravity`
 and a fresh Google Antigravity CLI (`agy`) process works in the parent workspace with its own tools,
 then returns only its final answer.
 
-This is a **0.2.0 compatibility fix** of
-[PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0
-for DSH `0.3.0-rc.4` / `0.3.0-rc.5`.
+This is the **0.2.0 line** of
+[PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0,
+updated for DSH `0.4.0-alpha.1` (`engines.dsh`: `>=0.4.0-alpha.1 <0.5.0-0`).
 It lives at `plugins/dsh-subagent-antigravity` in
 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity),
 the monorepo that manages our DSH plugins.
@@ -21,23 +21,27 @@ the monorepo that manages our DSH plugins.
 - **No model is hard-coded by default**: the CLI chooses its own selected model. The old default
   `gemini-4-argon-medium` no longer exists in `agy` 1.6.4, so every 0.1.0 delegation failed with
   `product-error` there. Run `agy models` to see the live list (e.g. `gemini-4-neon-high`).
-- Why 0.1.0 did not work on DSH 0.3 and what 0.2.0 changes:
-  - its `engines.dsh` rejected `0.3.x` at install time; the range is now `>=0.3.0-rc.4 <0.4.0-0`;
+- Compatibility fixes in the 0.2.0 line:
+  - `engines.dsh` accepts the DSH 0.4 minor line (`>=0.4.0-alpha.1 <0.5.0-0`); older manifests were
+    rejected at install time by the plugin manager;
   - the stale model default was removed (`model: ''` omits `--model`);
-  - cancellation and disposal follow the 0.3 out-of-process seam: `dispose()` settles as `aborted`,
+  - cancellation and disposal follow the DSH 0.4 out-of-process seam: `dispose()` settles as `aborted`,
     timeout/process exits produce safe diagnostics, and teardown waits for the managed range;
+  - local seam helpers mirror `@deepseek-ai/dsh-subagent` `0.4.0-alpha.1`: `NO_START_CAPABILITIES` no
+    longer advertises the removed `outputSchema` capability, `assertUsableCwd` raises a `SubagentError`
+    with code `INVALID_CWD`, and diagnostics are capped at 4096 UTF-8 bytes;
   - configuration is strictly validated with Schemastery (enums, types, timer bounds).
 
 ## Compatibility
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: headless end-to-end `subagent_antigravity` call passed; `0.3.0-rc.4`: loads |
+| DeepSeek Harness | `0.4.0-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`); previous baseline `0.3.0-rc.5`: headless end-to-end `subagent_antigravity` call passed |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |
 
-DSH 0.2.x is not supported (it requires the 0.3 out-of-process subagent seam).
+DSH 0.2.x and 0.3.x are not accepted by this build's `engines.dsh` (it targets the DSH 0.4 out-of-process subagent seam).
 
 ## Installation & uninstall
 
@@ -154,11 +158,13 @@ npm run smoke -w dsh-subagent-antigravity     # real agy smoke; expects PONG
 - `lib/config.js` — Schemastery config and argv construction
 - `lib/resolve.js` — locate the `agy` executable
 - `lib/run.js` — NDJSON parsing, terminal mapping, timeout/cancellation/teardown
-- `lib/seam.js` — minimal local copies of `@deepseek-ai/dsh-subagent` 0.3.0-rc.5 seam helpers
+- `lib/seam.js` — minimal local copies of `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1 seam helpers
 - `cordis.patch.yml` — inserts the provider row and the `subagent_antigravity` tool row
 
-Verification on 2026-12-25: an isolated DSH `0.3.0-rc.5` headless profile loaded the bundle and a parent
-model called `subagent_antigravity` once, receiving `PONG`; real `agy` 1.6.4 smoke passed; 36/36 unit tests passed.
+Verification against DSH `0.4.0-alpha.1`: `npm test` passes (46/46 unit tests) and
+`node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` passes pack, install,
+bundle registration, `--dump-config` layer and web profile boot smoke. The earlier DSH `0.3.0-rc.5`
+headless end-to-end check and real `agy` 1.6.4 smoke remain the last live-CLI runs.
 
 ## License & security
 

@@ -1,5 +1,5 @@
 /**
- * Antigravity subagent provider for DeepSeek Harness 0.3.
+ * Antigravity subagent provider for DeepSeek Harness 0.4.
  *
  * Registers one `ctx.subagents` provider that runs the official Google
  * Antigravity CLI (`agy --print --output-format stream-json`) as a fresh
