@@ -8,14 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
-- DSH 0.4 compatibility: `engines.dsh` now accepts `>=0.4.0-alpha.1 <0.5.0-0` (updated by the repository upgrade flow).
+- DSH compatibility: `engines.dsh` accepts both validation-matrix lines, `>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`, preserving the 0.3.0-rc.5 baseline alongside the 0.4.0-alpha.1 line.
 - Updated local seam helpers (`lib/seam.js`) to match `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1: `NO_START_CAPABILITIES` no longer advertises the removed `outputSchema` capability, `assertUsableCwd` throws a `SubagentError` with code `INVALID_CWD`, and returned/collected diagnostics are normalized to the 4096-byte UTF-8 limit without splitting multi-byte characters.
+- The 0.3.0-rc.5 seam accepts the same capability advertisement and treats the omitted `outputSchema` flag as unsupported, so no version branch is required.
 - Updated documentation and comments for DSH 0.4.0-alpha.1. `cordis.patch.yml` keeps `maxDepth: provider-managed`, still supported by `@deepseek-ai/dsh-tool-subagent`.
 
 ### Verified
 
 - `npm test` — 46/46 unit tests passing.
-- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.3.0-rc.5 --dsh <0.3.0-rc.5 CLI> --only dsh-subagent-antigravity` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <0.4.0-alpha.1 CLI> --only dsh-subagent-antigravity` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
 
 ## [0.2.0] - 2026-12-25
 
