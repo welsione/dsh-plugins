@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- 合入 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins) monorepo 的 `plugins/dsh-model-router`；`engines.dsh` 更新为 `>=0.1.5-rc.2 <0.2.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（在 DSH 0.1.5-rc.2 / 0.3.0-rc.5 / 0.4.0-alpha.1 上通过隔离安装、层加载与 web profile 启动冒烟）；仓库元数据指向 monorepo 子目录，移除旧的 DSH peer 依赖声明，补充图标。
+- 合入 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins) monorepo 的 `plugins/dsh-model-router`；`engines.dsh` 更新为 `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（在 DSH 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 上通过隔离安装、层加载与 web profile 启动冒烟）；仓库元数据指向 monorepo 子目录，移除旧的 DSH peer 依赖声明，补充图标。
 
 ## 0.0.10 (2026-09-11)
 

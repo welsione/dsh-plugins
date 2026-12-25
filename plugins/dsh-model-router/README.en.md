@@ -49,7 +49,7 @@ Right: the "统一模型路由" settings panel — candidate chains per plan wit
 
 ## Compatibility
 
-- Current `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`; verified in this repository's isolated pack / install / config-layer / web-profile boot smoke against DSH `0.1.5-rc.2`, `0.3.0-rc.5` and `0.4.0-alpha.1` · Node.js ≥ 22 (React 18/19) · compatible with the `settings.installSection` API introduced in 0.1.2.
+- Current `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`; verified in this repository's isolated pack / install / config-layer / web-profile boot smoke against DSH `0.1.5-rc.2`, `0.2.2-rc.5`, `0.3.0-rc.5` and `0.4.0-alpha.1` · Node.js ≥ 22 (React 18/19) · compatible with the `settings.installSection` API introduced in 0.1.2.
 
 ## Install / Uninstall
 
