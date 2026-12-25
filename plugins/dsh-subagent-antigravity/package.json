@@ -1,0 +1,70 @@
+{
+  "name": "dsh-subagent-antigravity",
+  "version": "0.2.0",
+  "displayName": "Antigravity 子智能体",
+  "description": "Run Google Antigravity CLI (agy) as a one-shot coding subagent in DeepSeek Harness 0.3: a subagent_antigravity delegation tool that keeps Antigravity's own login, models, and tools inside the parent workspace.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./config": "./lib/config.js",
+    "./resolve": "./lib/resolve.js",
+    "./run": "./lib/run.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
+    "smoke": "node scripts/smoke.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "antigravity",
+    "google-antigravity",
+    "agy",
+    "subagent",
+    "delegation",
+    "coding-agent",
+    "cli"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "manifestVersion": 1
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.20.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-subagent-antigravity"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "author": "PipeDream941"
+}

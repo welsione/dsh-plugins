@@ -1,0 +1,20 @@
+# Profile layer of dsh-subagent-antigravity (DSH 0.3).
+#
+# One provider row (this package) and one model-facing delegation tool row.
+# The shape matches the official Codex subagent bundle, so enabling or
+# disabling this layer registers or removes `subagent_antigravity` the same way
+# it does for the official backends. @deepseek-ai/dsh-tool-subagent is bundled
+# with DSH; the bundle does not need to ship its own copy.
+#
+# Override the provider's config by row id in the profile's cordis.patch.yml:
+#   - id: subagent-antigravity
+#     config: { model: gemini-4-neon-high, timeoutMs: 900000 }
+- insert:
+    - id: subagent-antigravity
+      name: 'dsh-subagent-antigravity'
+    - id: tool-subagent-antigravity
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: antigravity
+        toolName: subagent_antigravity
+        maxDepth: provider-managed
