@@ -108,6 +108,26 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 - 推送 `.github/workflows/` 需要 `workflow` scope。
 - 工作流在 Node 24 上执行，并会 `npm install -g pnpm@10` 供 `dsh plugin` 使用。
 
+### 把 PR / Issue 操作者改成自定义身份（可选，GitHub App）
+
+不配时流程使用 `GITHUB_TOKEN`：PR/Issue 操作者显示 `github-actions[bot]`，但 Git 提交作者已经是 `Deepseek Harness`。若要让 PR / Issue / 合并操作者也显示为自定义名称，需要创建一个 GitHub App 并安装到本仓库：
+
+1. GitHub **Settings → Developer settings → GitHub Apps → New GitHub App**：
+   - **GitHub App name**：`Deepseek Harness`（slug 被占用时 GitHub 会自动加后缀，PR 上显示为 `<slug>[bot]`）
+   - **Homepage URL**：`https://github.com/welsione/dsh-plugins`
+   - **Webhook**：取消勾选 Active
+   - **Repository permissions**：`Contents: Read and write`、`Pull requests: Read and write`、`Issues: Read and write`
+   - 创建后在 **Install App** 里安装到 `welsione/dsh-plugins`（或自己的账号下选择 Only select repositories → 本仓库）
+2. 把 App 的 **Client ID** 写入仓库 Variable：
+   ```bash
+   gh variable set DSH_UPGRADE_APP_CLIENT_ID --repo welsione/dsh-plugins --body <Client ID>
+   ```
+3. 在该 App 页面生成 **Private key**（`.pem` 文件），写入仓库 Secret：
+   ```bash
+   gh secret set DSH_UPGRADE_APP_PRIVATE_KEY --repo welsione/dsh-plugins < app.private-key.pem
+   ```
+4. 两项都配置好后，下一次运行会通过 `actions/create-github-app-token@v3` 自动换取只含 `contents` / `pull-requests` / `issues` 写权限的短时 token，PR / Issue / 合并操作者显示为 `<slug>[bot]`，提交作者仍是 `Deepseek Harness`。缺少任意一项时自动回退 `GITHUB_TOKEN`，不影响现有功能。
+
 ### 本地执行
 
 ```bash

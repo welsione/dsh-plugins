@@ -10,6 +10,12 @@
 #     rotation and falls over on quota/rate-limit failures
 #   - repository setting "Allow GitHub Actions to create and approve pull requests"
 #     (or let the workflow fall back to a direct push after green checks)
+#   - optional custom actor: GitHub App Client ID in repository variable
+#     DSH_UPGRADE_APP_CLIENT_ID and its private key in secret
+#     DSH_UPGRADE_APP_PRIVATE_KEY. When both are present, PRs/issues/merges are
+#     performed as the App (<slug>[bot]); otherwise GITHUB_TOKEN is used and they
+#     show as github-actions[bot]. Git commits are always authored as
+#     "Deepseek Harness" regardless of the token.
 name: DSH Upgrade
 
 on:
@@ -42,10 +48,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Check GitHub App identity
+        id: identity
+        env:
+          APP_CLIENT_ID: ${{ vars.DSH_UPGRADE_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.DSH_UPGRADE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "${APP_CLIENT_ID:-}" ] && [ -n "${APP_PRIVATE_KEY:-}" ]; then
+            echo "use_app=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub App identity configured; PR/issues will be created as the App bot"
+          else
+            echo "use_app=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::DSH_UPGRADE_APP_CLIENT_ID / DSH_UPGRADE_APP_PRIVATE_KEY not set; falling back to GITHUB_TOKEN (actor github-actions[bot])"
+          fi
+
+      - name: Mint GitHub App token
+        id: app-token
+        if: steps.identity.outputs.use_app == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DSH_UPGRADE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DSH_UPGRADE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token || github.token }}
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
@@ -74,8 +106,8 @@ jobs:
 
       - name: Detect and upgrade DSH
         env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
           OPENCODE_GO_API_KEYS: ${{ secrets.OPENCODE_GO_API_KEYS }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           OPENCODE_GO_API_KEY_1: ${{ secrets.OPENCODE_GO_API_KEY_1 }}
