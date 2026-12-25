@@ -22,17 +22,20 @@ gh workflow run dsh-upgrade.yml --repo welsione/dsh-plugins --ref main -f target
 
 由 [`scripts/dsh-upgrade/run.mjs`](../scripts/dsh-upgrade/run.mjs) 驱动，按版本从旧到新依次处理：
 
-1. **更新兼容区间**：如果插件的 `engines.dsh` 不接受目标版本，[`prepare.mjs`](../scripts/dsh-upgrade/prepare.mjs) 将其改为 `>=<target> <下一个兼容边界>`（DSH 0.x 取下一个 minor，例如目标 `0.4.0-alpha.1` 得到 `>=0.4.0-alpha.1 <0.5.0-0`）。
-2. **安装目标版本**：把目标版本 DSH 安装到临时 npm prefix，用它做后续验证；同时把 `agentDshVersion` 指定的 DSH CLI 安装为升级代理运行器。
+1. **维护兼容矩阵（不丢旧版本）**：每个插件已支持的 DSH 区间登记在 [`scripts/dsh-upgrade/compat.json`](../scripts/dsh-upgrade/compat.json)（每个区间包含 `range` 与已验证的代表版本 `verified`）。如果目标版本不在任何已登记区间内，[`prepare.mjs`](../scripts/dsh-upgrade/prepare.mjs) 只**追加**目标版本所在的新兼容线 `>=<target> <下一个兼容边界>`（DSH 0.x 取下一个 minor，例如目标 `0.4.0-alpha.1` 得到 `>=0.4.0-alpha.1 <0.5.0-0`），旧区间保持不变；`engines.dsh` 写成所有已登记区间的并集（如 `>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`）。
+   - 新加入的插件如果不在 `compat.json` 中，会先按其现有 `engines.dsh` 的每个 OR 区间、取 npm 上该区间的最低/最高已发布版本作为初始验证代表。
+   - 每次验证的矩阵 = 每个区间已验证的最低/最新版本代表（每区间最多两个）+ 本次目标版本。
+2. **安装矩阵中的全部 DSH 版本**：把验证矩阵里的每个 DSH 版本都安装到临时 npm prefix，后续各组合验证与升级代理都使用这些 CLI；同时把 `agentDshVersion` 指定的 DSH CLI 安装为升级代理运行器。
 3. **升级代理**：用 `dsh --profile headless --patch scripts/dsh-upgrade/opencode-go.patch.yml` 运行 DSH headless。代理：
    - 阅读目标版本 `docs/upgrade-guide/` 与 `@deepseek-ai/*` 包源码/README；
+   - 按验证矩阵要求**同时兼容旧版本与新版本**（不能为了新版本只保留新版本区间；必要时通过版本兼容层实现）；
    - 审计并修改 `plugins/**`（根 `README.md` 确有必要时也可改；`.github/`、`scripts/`、根 `package.json` / `package-lock.json` 若被改动会被回滚）；
    - 每个新版本都会过一遍；无需改动时只报告，不改插件文件。
 4. **合并门禁**：
    - 根目录 `npm test`（全部 workspace 插件测试 + `scripts/dsh-upgrade/*.test.mjs`）；
-   - [`validate.mjs`](../scripts/dsh-upgrade/validate.mjs)：在一次性 `DSH_HOME` 中 `npm pack` → `dsh plugin --profile web add` → 检查 `dsh.profile.bundles` → `--dump-config` 层检查 → web profile 启动冒烟（启动后稳定存活 `bootSeconds`）。
-5. **全绿落库**：`state.json` 的 `processed` 加入该版本 → 分支提交 `chore(dsh): support DSH <version>` → 开 PR → squash 合并到 `main`。如果 token 不能建 PR，会在测试全绿后回退为直接推送 `main`。
-6. **失败兜底**：不合并，自动开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`，附失败诊断与运行链接；该 issue 打开期间定时检测会跳过这个版本，避免重复消耗。修复后关闭 issue，或用 `target_version` 手动重试。
+   - [`validate.mjs`](../scripts/dsh-upgrade/validate.mjs) 对**每个插件 × 矩阵中的每个 DSH 版本**逐一验证：在一次性 `DSH_HOME` 中 `npm pack` → `dsh plugin --profile web add` → 检查 `dsh.profile.bundles` → `--dump-config` 层检查 → web profile 启动冒烟（启动后稳定存活 `bootSeconds`）。所有组合都必须通过。
+5. **全绿落库**：`state.json` 的 `processed` 加入该版本；把目标版本记入 `compat.json` 中接受它的区间（`verified` 保留该区间最低与最新代表），并重新将 `engines.dsh` 写成全部已验证区间的并集 → 分支提交 `chore(dsh): support DSH <version>` → 开 PR（正文附验证矩阵）→ squash 合并到 `main`。如果 token 不能建 PR，会在测试全绿后回退为直接推送 `main`。
+6. **失败兜底**：任何组合（新目标或旧版本）验证失败都不合并，自动开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`，附失败组合、诊断与运行链接；**不会自动删掉旧版本区间**。确需放弃某个已登记区间时，人工从 `compat.json` 删除对应 `entries` 并提交。该 issue 打开期间定时检测会跳过这个版本，避免重复消耗。修复后关闭 issue，或用 `target_version` 手动重试。
 
 > 如果只是缺少 OpenCode Go key secret 导致代理无法启动，工作流会直接失败并在日志中报错，不创建 issue；配置好 secret 后下一次运行会重试。
 
@@ -49,6 +52,7 @@ gh workflow run dsh-upgrade.yml --repo welsione/dsh-plugins --ref main -f target
 | 想看什么 | 位置 |
 |---|---|
 | 已处理哪些 DSH 版本 | [`state.json`](../scripts/dsh-upgrade/state.json) 的 `processed` |
+| 各插件声明并验证支持哪些 DSH 区间 | [`compat.json`](../scripts/dsh-upgrade/compat.json) 的 `entries`（`engines.dsh` 是其区间并集） |
 | 每次运行结果与 Summary | [DSH Upgrade Actions](https://github.com/welsione/dsh-plugins/actions/workflows/dsh-upgrade.yml)（运行详情页的 Summary 与步骤日志） |
 | 实际改了哪些文件 | [升级 PR](https://github.com/welsione/dsh-plugins/pulls?q=is%3Apr+%22support+DSH%22) 与 [提交历史](https://github.com/welsione/dsh-plugins/commits/main/) |
 | 哪些版本升级失败/被阻塞 | [升级相关 Issues](https://github.com/welsione/dsh-plugins/issues?q=is%3Aissue+%22dsh-upgrade%22) |
@@ -125,7 +129,7 @@ gh secret set OPENCODE_GO_API_KEY_4 --repo welsione/dsh-plugins
 npm run dsh-upgrade:detect                     # 查看通道 / 已处理 / 待处理版本
 npm run dsh-upgrade:run -- --dry-run           # 只探测，不改文件
 node scripts/dsh-upgrade/validate.mjs --dsh dsh --boot-seconds 10   # 针对当前 dsh 版本做隔离运行验证
-node scripts/dsh-upgrade/prepare.mjs --version 0.4.0-alpha.1        # 只做 engines.dsh 确定性更新（会改文件）
+node scripts/dsh-upgrade/prepare.mjs --version 0.4.0-alpha.1        # 按 compat.json 并集更新 engines.dsh 并打印验证矩阵（会改文件）
 ```
 
 注意：`prepare.mjs` 会修改插件 `package.json`；完整 `run.mjs` 会创建分支、提交、推送并在成功时切回 `main`。请只在干净的专用工作区运行它（只做探测用 `--dry-run` 即可）。

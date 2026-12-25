@@ -14,6 +14,14 @@ import {
   writeState,
 } from './lib.mjs'
 import { engineRangeForTarget, prepareVersion, rangeAccepts } from './prepare.mjs'
+import {
+  COMPAT_PATH,
+  candidateVersionsForEntries,
+  finalizeCompat,
+  readCompat,
+  seedEntriesFromRange,
+  splitRanges,
+} from './compat.mjs'
 
 const PACKUMENT = {
   'dist-tags': { latest: '0.3.0-rc.4', next: '0.3.0-rc.5', alpha: '0.4.0-alpha.1' },
@@ -94,12 +102,22 @@ test('prepareVersion opens engines.dsh only where the target is not accepted', (
     mkdirSync(path.join(root, 'plugins', 'not-a-plugin'), { recursive: true })
     writeFileSync(path.join(root, 'plugins', 'not-a-plugin', 'package.json'), '{"name":"not-a-plugin"}\n')
 
-    const result = prepareVersion({ targetVersion: '0.4.0-alpha.1', repoRoot: root })
+    const result = prepareVersion({
+      targetVersion: '0.4.0-alpha.1',
+      repoRoot: root,
+      compat: { schemaVersion: 1, plugins: {} },
+      packument: PACKUMENT,
+    })
     assert.deepEqual(result.plugins, ['plugin-a', 'plugin-b', 'plugin-c'])
     assert.deepEqual(result.changes.map((change) => change.plugin), ['plugin-a', 'plugin-c'])
+    assert.deepEqual(result.candidates, {
+      'plugin-a': ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1'],
+      'plugin-b': ['0.4.0-alpha.1'],
+      'plugin-c': ['0.4.0-alpha.1'],
+    })
 
     const a = JSON.parse(readFileSync(path.join(root, 'plugins', 'plugin-a', 'package.json'), 'utf8'))
-    assert.equal(a.engines.dsh, '>=0.4.0-alpha.1 <0.5.0-0')
+    assert.equal(a.engines.dsh, '>=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0')
     assert.equal(a.engines.node, '>=22')
     assert.equal(a.version, '1.0.0')
     const b = JSON.parse(readFileSync(path.join(root, 'plugins', 'plugin-b', 'package.json'), 'utf8'))
@@ -107,11 +125,91 @@ test('prepareVersion opens engines.dsh only where the target is not accepted', (
     const c = JSON.parse(readFileSync(path.join(root, 'plugins', 'plugin-c', 'package.json'), 'utf8'))
     assert.equal(c.engines.dsh, '>=0.4.0-alpha.1 <0.5.0-0')
 
-    const again = prepareVersion({ targetVersion: '0.4.0-alpha.1', repoRoot: root })
+    const finalized = finalizeCompat(result.compat, '0.4.0-alpha.1', result.plugins)
+    assert.deepEqual(finalized.plugins['plugin-a'].entries, [
+      { range: '>=0.3.0-rc.4 <0.4.0-0', verified: ['0.3.0-rc.4', '0.3.0-rc.5'] },
+      { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] },
+    ])
+    assert.deepEqual(finalized.plugins['plugin-b'].entries, [
+      { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] },
+    ])
+
+    const again = prepareVersion({
+      targetVersion: '0.4.0-alpha.1',
+      repoRoot: root,
+      compat: finalized,
+      packument: PACKUMENT,
+    })
     assert.deepEqual(again.changes, [])
+    assert.ok(again.candidates['plugin-a'].includes('0.3.0-rc.5'))
+    assert.ok(again.candidates['plugin-a'].includes('0.4.0-alpha.1'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('splitRanges keeps every OR clause', () => {
+  assert.deepEqual(
+    splitRanges('>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0'),
+    ['>=0.3.0-rc.5 <0.4.0-0', '>=0.4.0-alpha.1 <0.5.0-0'],
+  )
+  assert.deepEqual(splitRanges(''), [])
+  assert.deepEqual(splitRanges(undefined), [])
+})
+
+test('seedEntriesFromRange records the lowest and highest published version per clause', () => {
+  const entries = seedEntriesFromRange(
+    '>=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0',
+    PACKUMENT,
+  )
+  assert.deepEqual(entries, [
+    { range: '>=0.3.0-rc.4 <0.4.0-0', verified: ['0.3.0-rc.4', '0.3.0-rc.5'] },
+    { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] },
+  ])
+})
+
+test('candidateVersionsForEntries validates each recorded line plus the target', () => {
+  const entries = [
+    { range: '>=0.3.0-rc.5 <0.4.0-0', verified: ['0.3.0-rc.5'] },
+    { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] },
+  ]
+  assert.deepEqual(candidateVersionsForEntries(entries, '0.4.0-alpha.1'), ['0.3.0-rc.5', '0.4.0-alpha.1'])
+  assert.deepEqual(candidateVersionsForEntries(entries, '0.4.0-alpha.2'), ['0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2'])
+  assert.deepEqual(
+    candidateVersionsForEntries([{ range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1', '0.4.0-alpha.2'] }], '0.4.0-alpha.3'),
+    ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3'],
+  )
+})
+
+test('finalizeCompat keeps old lines, records the target and prunes to floor + latest', () => {
+  const compat = {
+    schemaVersion: 1,
+    plugins: {
+      plugin: {
+        entries: [
+          { range: '>=0.3.0-rc.5 <0.4.0-0', verified: ['0.3.0-rc.5'] },
+          { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] },
+          { range: '>=9.0.0 <10.0.0-0', verified: [] },
+        ],
+      },
+      removed: { entries: [{ range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1'] }] },
+    },
+  }
+  const first = finalizeCompat(compat, '0.4.0-alpha.2', ['plugin'])
+  assert.deepEqual(first.plugins.plugin.entries, [
+    { range: '>=0.3.0-rc.5 <0.4.0-0', verified: ['0.3.0-rc.5'] },
+    { range: '>=0.4.0-alpha.1 <0.5.0-0', verified: ['0.4.0-alpha.1', '0.4.0-alpha.2'] },
+  ])
+  const second = finalizeCompat(first, '0.4.0-alpha.3', ['plugin'])
+  assert.deepEqual(second.plugins.plugin.entries[1].verified, ['0.4.0-alpha.1', '0.4.0-alpha.3'])
+})
+
+test('repository compat.json records both DSH 0.3 and 0.4 lines for antigravity', () => {
+  const compat = readCompat(COMPAT_PATH)
+  const entries = compat.plugins['dsh-subagent-antigravity'].entries
+  assert.ok(entries.length >= 2)
+  assert.ok(entries.some((entry) => rangeAccepts(entry.range, '0.3.0-rc.5')))
+  assert.ok(entries.some((entry) => rangeAccepts(entry.range, '0.4.0-alpha.1')))
 })
 
 test('writeState sorts processed versions, deduplicates and keeps only canonical fields', () => {
