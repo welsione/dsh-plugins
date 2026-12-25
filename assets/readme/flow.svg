@@ -50,8 +50,8 @@
 
   <!-- 4. gates -->
   <rect x="725" y="86" width="196" height="148" rx="14" fill="#FAFBFC" stroke="#E5E8EB" stroke-width="1"/>
-  <path d="M823 120 V140 C823 151 836 157 845 160 C854 157 867 151 867 140 V120 Z" fill="none" stroke="#4D6BFE" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M814 137 L822 145 L836 130" fill="none" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M795 118 H851 V142 C851 158 839 170 823 180 C807 170 795 158 795 142 Z" fill="none" stroke="#4D6BFE" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M807 148 L818 159 L839 136" fill="none" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="823" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">gates</text>
 
   <path d="M927 152 L936 160 L927 168" fill="none" stroke="#B8C0CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
