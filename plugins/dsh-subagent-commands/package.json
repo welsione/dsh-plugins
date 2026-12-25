@@ -1,0 +1,71 @@
+{
+  "name": "dsh-subagent-commands",
+  "version": "0.1.0",
+  "displayName": "Subagent slash commands",
+  "description": "Explicit /codex and /antigravity slash commands for DeepSeek Harness: hand a one-shot task directly to the matching subagent provider.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
+    "pack:check": "npm pack --dry-run"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "subagent",
+    "slash-command",
+    "codex",
+    "antigravity"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    },
+    "manifestVersion": 1
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.20.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-subagent-commands"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-commands#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  }
+}

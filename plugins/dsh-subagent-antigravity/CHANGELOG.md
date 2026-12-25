@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- `engines.dsh` now also accepts DSH `0.3.0-rc.5` (`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`) so the desktop profile keeps loading after the 0.4 compatibility update.
+
 ### Changed
 
 - DSH 0.4 compatibility: `engines.dsh` now accepts `>=0.4.0-alpha.1 <0.5.0-0` (updated by the repository upgrade flow).

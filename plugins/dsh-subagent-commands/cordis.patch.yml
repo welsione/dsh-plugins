@@ -1,0 +1,12 @@
+# Profile layer of dsh-subagent-commands.
+#
+# Registers the global slash commands /codex and /antigravity. They call the
+# subagent provider named by `codexProvider` / `antigravityProvider` directly
+# through the public ctx.subagents service; the provider plugins stay unchanged.
+#
+# Override the provider names by row id in the profile's cordis.patch.yml:
+#   - id: subagent-commands
+#     config: { codexProvider: codex, antigravityProvider: antigravity }
+- insert:
+    - id: subagent-commands
+      name: 'dsh-subagent-commands'

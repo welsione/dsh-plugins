@@ -5,7 +5,7 @@
 只把最终答案带回父会话。
 
 本仓库是 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity)
-0.1.0 的 **0.2.0 系列**，当前适配 DSH `0.4.0-alpha.1`（`engines.dsh`：`>=0.4.0-alpha.1 <0.5.0-0`）。
+0.1.0 的 **0.2.0 系列**，同时支持 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.1` 起的 0.4 版本线（`engines.dsh`：`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`）。
 它位于 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity)
 的 `plugins/dsh-subagent-antigravity`，该仓库统一管理我们的多个 DSH 插件。
 
@@ -19,7 +19,7 @@
 - **默认不指定模型**：沿用 Antigravity CLI 自己当前选中的模型。`agy` 的模型清单变化很快，
   0.1.0 里写死的 `gemini-4-argon-medium` 在 `agy` 1.6.4 中已经不存在，会导致每次委派 `product-error`。
 - 本 0.2.0 系列的兼容性修复：
-  - `engines.dsh` 接受 DSH 0.4 小版本线（`>=0.4.0-alpha.1 <0.5.0-0`）；旧版 manifest 会被插件管理器直接拒绝；
+  - `engines.dsh` 同时接受 DSH 0.3.0-rc.5 与 0.4 小版本线（`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`）；旧版 manifest 会被插件管理器直接拒绝；
   - 默认模型失效 → 现在 `model: ''`，不传 `--model`；
   - 取消/释放语义遵循 DSH 0.4 的 out-of-process seam：`dispose()` 会以 `aborted` 结算、超时与进程退出都有安全诊断；
   - 本地 seam 辅助函数对齐 `@deepseek-ai/dsh-subagent` `0.4.0-alpha.1`：`NO_START_CAPABILITIES` 不再声明已移除的 `outputSchema` 能力，`assertUsableCwd` 抛出带 `INVALID_CWD` 的 `SubagentError`，诊断按 4096 UTF-8 字节截断；
@@ -29,12 +29,12 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.4.0-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`）；此前基线 `0.3.0-rc.5`：headless 端到端 `subagent_antigravity` 调用通过 |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`） |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |
 
-不兼容 DSH 0.2.x / 0.3.x（本构建的 `engines.dsh` 要求 DSH 0.4，使用 DSH 0.4 的 out-of-process subagent seam）。
+不兼容 DSH 0.2.x（`engines.dsh` 的下界是 `0.3.0-rc.5`）。
 
 ## 安装与卸载 Installation & Uninstall
 
@@ -158,8 +158,8 @@ npm run smoke -w dsh-subagent-antigravity   # 真实 agy 冒烟：期望 PONG
 
 对 DSH `0.4.0-alpha.1` 的验证：`npm test` 通过（46/46 单测），
 `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` 的打包、安装、
-bundle 注册、`--dump-config` 层与 web profile 启动冒烟均通过。此前 DSH `0.3.0-rc.5`
-headless 端到端与真实 `agy` 1.6.4 smoke 是最近一次真实 CLI 验证记录。
+bundle 注册、`--dump-config` 层与 web profile 启动冒烟均通过。DSH `0.3.0-rc.5` 下，
+desktop profile 的 `/antigravity` 斜杠命令端到端返回真实 `agy` 1.6.4 的答复也通过。
 
 ## 许可证与安全 License & security
 

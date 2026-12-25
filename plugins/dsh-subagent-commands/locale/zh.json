@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "子智能体斜杠命令",
+    "description": "用 /codex 与 /antigravity 显式调用已安装的 Codex 或 Antigravity 子智能体。"
+  }
+}

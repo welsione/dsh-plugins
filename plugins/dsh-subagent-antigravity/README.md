@@ -6,7 +6,7 @@ then returns only its final answer.
 
 This is the **0.2.0 line** of
 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0,
-updated for DSH `0.4.0-alpha.1` (`engines.dsh`: `>=0.4.0-alpha.1 <0.5.0-0`).
+built for both DSH `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` (`engines.dsh`: `>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`).
 It lives at `plugins/dsh-subagent-antigravity` in
 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity),
 the monorepo that manages our DSH plugins.
@@ -22,7 +22,8 @@ the monorepo that manages our DSH plugins.
   `gemini-4-argon-medium` no longer exists in `agy` 1.6.4, so every 0.1.0 delegation failed with
   `product-error` there. Run `agy models` to see the live list (e.g. `gemini-4-neon-high`).
 - Compatibility fixes in the 0.2.0 line:
-  - `engines.dsh` accepts the DSH 0.4 minor line (`>=0.4.0-alpha.1 <0.5.0-0`); older manifests were
+  - `engines.dsh` accepts both DSH 0.3.0-rc.5 and the 0.4 minor line
+    (`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`); older manifests were
     rejected at install time by the plugin manager;
   - the stale model default was removed (`model: ''` omits `--model`);
   - cancellation and disposal follow the DSH 0.4 out-of-process seam: `dispose()` settles as `aborted`,
@@ -36,12 +37,12 @@ the monorepo that manages our DSH plugins.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.4.0-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`); previous baseline `0.3.0-rc.5`: headless end-to-end `subagent_antigravity` call passed |
+| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`) |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |
 
-DSH 0.2.x and 0.3.x are not accepted by this build's `engines.dsh` (it targets the DSH 0.4 out-of-process subagent seam).
+DSH 0.2.x is not accepted by this build's `engines.dsh` (the lower bound is `0.3.0-rc.5`).
 
 ## Installation & uninstall
 
@@ -163,8 +164,8 @@ npm run smoke -w dsh-subagent-antigravity     # real agy smoke; expects PONG
 
 Verification against DSH `0.4.0-alpha.1`: `npm test` passes (46/46 unit tests) and
 `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` passes pack, install,
-bundle registration, `--dump-config` layer and web profile boot smoke. The earlier DSH `0.3.0-rc.5`
-headless end-to-end check and real `agy` 1.6.4 smoke remain the last live-CLI runs.
+bundle registration, `--dump-config` layer and web profile boot smoke. On DSH `0.3.0-rc.5` the desktop
+profile `/antigravity` slash command also returned a real `agy` 1.6.4 answer end-to-end.
 
 ## License & security
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Subagent slash commands",
+    "description": "Explicitly start the installed Codex or Antigravity subagent with /codex or /antigravity."
+  }
+}
