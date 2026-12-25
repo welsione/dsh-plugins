@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">dsh-plugins logo</title>
+  <desc id="desc">Deep blue rounded tile with a white prompt hub connected to three plugin nodes.</desc>
+  <defs>
+    <linearGradient id="logo-bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#logo-bg)"/>
+  <circle cx="76" cy="70" r="92" fill="#FFFFFF" opacity="0.05"/>
+  <g stroke="#93C5FD" stroke-width="7" stroke-linecap="round" opacity="0.65">
+    <line x1="128" y1="128" x2="182" y2="84"/>
+    <line x1="128" y1="128" x2="186" y2="178"/>
+    <line x1="128" y1="128" x2="82" y2="180"/>
+  </g>
+  <circle cx="182" cy="84" r="13" fill="#7DD3FC"/>
+  <circle cx="186" cy="178" r="11" fill="#A5B4FC"/>
+  <circle cx="82" cy="180" r="10" fill="#93C5FD"/>
+  <circle cx="128" cy="128" r="34" fill="#FFFFFF"/>
+  <polyline points="116,118 130,128 116,138" fill="none" stroke="#1D4ED8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="138" y1="139" x2="150" y2="139" stroke="#1D4ED8" stroke-width="7" stroke-linecap="round"/>
+</svg>
