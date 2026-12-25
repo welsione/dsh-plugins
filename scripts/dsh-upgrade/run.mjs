@@ -434,6 +434,15 @@ async function commitAndOpenMergePr({ version, branch, repo, agentUsed, prep, ch
   requireOk(git(['add', '-A']), 'git add -A')
   const commit = git(['commit', '-m', title])
   if (!commit.ok) throw new Error(`git commit failed:\n${tail(commit.stdout || commit.stderr, 20, 2000)}`)
+  requireOk(git(['fetch', 'origin', 'main']), 'git fetch origin main')
+  if (!git(['merge-base', '--is-ancestor', 'origin/main', 'HEAD']).ok) {
+    log('origin/main advanced during the upgrade; rebasing the upgrade commit onto latest main')
+    const rebase = git(['rebase', 'origin/main'])
+    if (!rebase.ok) {
+      git(['rebase', '--abort'])
+      throw new Error(`cannot rebase the upgrade commit onto latest origin/main (conflict); no branch was pushed:\n${tail(rebase.stderr || rebase.stdout, 30, 3000)}`)
+    }
+  }
   const headSha = requireOk(git(['rev-parse', 'HEAD']), 'git rev-parse HEAD').stdout.trim()
   requireOk(git(['push', '-u', 'origin', `HEAD:refs/heads/${branch}`]), 'git push')
 
