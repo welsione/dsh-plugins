@@ -1,0 +1,71 @@
+{
+  "name": "@welsione/dsh-model-router",
+  "version": "0.0.10",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Unified ModelID routing for DeepSeek Harness: one logical model id over multiple providers, first-token failover with cooldown, health-aware ranking, fallback reasoning efforts, purpose-based simple/complex task split, per-tier reasoning effort, and a settings-page management panel.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "test:reasoning": "node test-model-reasoning.mjs",
+    "prepack": "npm test"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.1.5-rc.2 <0.2.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "model-router",
+    "model-routing",
+    "failover",
+    "reasoning-effort",
+    "llm"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-model-router"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-model-router#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.20.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  }
+}

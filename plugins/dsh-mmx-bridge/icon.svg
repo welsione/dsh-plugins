@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="dsh-mmx-bridge: multimodal media bridge">
+  <defs>
+    <linearGradient id="mmx-bg" x1="10" y1="8" x2="86" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF4D5E"/>
+      <stop offset="1" stop-color="#FF8A3D"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="22" fill="url(#mmx-bg)"/>
+  <path d="M36 28 C36 24.7 39.6 22.7 42.4 24.4 L68.2 44.4 C70.6 46.1 70.6 49.9 68.2 51.6 L42.4 71.6 C39.6 73.3 36 71.3 36 68 Z" fill="#FFFFFF"/>
+  <circle cx="72" cy="25" r="7" fill="#7DD3FC"/>
+  <path d="M20 76 H43" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+</svg>

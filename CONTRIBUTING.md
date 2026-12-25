@@ -18,10 +18,12 @@
 └── plugins/
     ├── dsh-subagent-antigravity/   # Antigravity 子智能体（工具）
     ├── dsh-subagent-commands/      # /codex、/antigravity 斜杠命令
-    └── ...                         # 更多类型插件持续合入（如 dsh-model-router、dsh-mmx-bridge）
+    ├── dsh-model-router/           # 统一模型路由（@welsione/dsh-model-router）
+    ├── dsh-mmx-bridge/             # MiniMax 多模态桥接（dsh-mmx-bridge）
+    └── ...                         # 更多类型插件持续合入
 ```
 
-当前已收录两个插件；`dsh-model-router`（模型路由）与 `dsh-mmx-bridge`（多模态桥接）等计划合入，未来还会持续加入更多插件。自动升级与隔离验证按 `plugins/*` 动态发现，新增插件无需改动这些脚本。
+当前已收录四个插件（子智能体、斜杠命令、模型路由、多模态桥接），未来还会持续加入更多类型插件。自动升级与隔离验证按 `plugins/*` 动态发现，新增插件无需改动这些脚本。
 
 每个插件目录一般包含：`package.json`（`dsh.bundle.patch` / `files` / `engines.dsh`）、`cordis.patch.yml`、`lib/` 运行时实现、`test/` 单测、`locale/`、`icon.svg`、双语 `README.md` / `README.zh.md`、`CHANGELOG.md`、`LICENSE`。
 

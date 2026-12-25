@@ -32,6 +32,50 @@
           ]
         }
       ]
+    },
+    "@welsione/dsh-model-router": {
+      "entries": [
+        {
+          "range": ">=0.1.5-rc.2 <0.2.0-0",
+          "verified": [
+            "0.1.5-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.3.0-rc.5 <0.4.0-0",
+          "verified": [
+            "0.3.0-rc.5"
+          ]
+        },
+        {
+          "range": ">=0.4.0-alpha.1 <0.5.0-0",
+          "verified": [
+            "0.4.0-alpha.1"
+          ]
+        }
+      ]
+    },
+    "dsh-mmx-bridge": {
+      "entries": [
+        {
+          "range": ">=0.1.5-rc.2 <0.2.0-0",
+          "verified": [
+            "0.1.5-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.3.0-rc.5 <0.4.0-0",
+          "verified": [
+            "0.3.0-rc.5"
+          ]
+        },
+        {
+          "range": ">=0.4.0-alpha.1 <0.5.0-0",
+          "verified": [
+            "0.4.0-alpha.1"
+          ]
+        }
+      ]
     }
   }
 }

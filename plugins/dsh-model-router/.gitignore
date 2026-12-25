@@ -1,0 +1,10 @@
+node_modules/
+.dsh/
+*.tgz
+*.log
+coverage/
+.DS_Store
+
+# 开发备份文件
+*.bak
+*.bak-*
