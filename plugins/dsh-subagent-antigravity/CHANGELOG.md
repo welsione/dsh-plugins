@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- DSH 0.4 compatibility: `engines.dsh` now accepts `>=0.4.0-alpha.1 <0.5.0-0` (updated by the repository upgrade flow).
+- Updated local seam helpers (`lib/seam.js`) to match `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1: `NO_START_CAPABILITIES` no longer advertises the removed `outputSchema` capability, `assertUsableCwd` throws a `SubagentError` with code `INVALID_CWD`, and returned/collected diagnostics are normalized to the 4096-byte UTF-8 limit without splitting multi-byte characters.
+- Updated documentation and comments for DSH 0.4.0-alpha.1. `cordis.patch.yml` keeps `maxDepth: provider-managed`, still supported by `@deepseek-ai/dsh-tool-subagent`.
+
+### Verified
+
+- `npm test` — 46/46 unit tests passing.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
+
 ## [0.2.0] - 2026-12-25
 
 ### Fixed

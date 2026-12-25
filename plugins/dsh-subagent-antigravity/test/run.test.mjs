@@ -150,7 +150,7 @@ test('cancellation through the request signal resolves as aborted', async () => 
   assert.equal(result.output.length, 0)
 })
 
-test('dispose without a parent abort settles the run as aborted (0.3 seam)', async () => {
+test('dispose without a parent abort settles the run as aborted (out-of-process seam)', async () => {
   const run = await runScenario('sleep')
   await run.dispose()
   const result = await run.result
@@ -176,14 +176,24 @@ test('starting with a relative or missing cwd fails safely before spawning', asy
   const request = { cwd: 'relative/path', prompt: [{ type: 'text', text: 'x' }], signal: new AbortController().signal }
   await assert.rejects(
     startAntigravityRun(request, { command: 'agy', args: [], env: {}, graceMs: 1000, timeoutMs: 1000, spawn }),
-    /must be an absolute path/,
+    (error) => {
+      assert.match(error.message, /must be an absolute path/)
+      assert.equal(error.name, 'SubagentError')
+      assert.equal(error.code, 'INVALID_CWD')
+      return true
+    },
   )
   await assert.rejects(
     startAntigravityRun(
       { ...request, cwd: join(CWD, 'does-not-exist') },
       { command: 'agy', args: [], env: {}, graceMs: 1000, timeoutMs: 1000, spawn },
     ),
-    /not an accessible directory/,
+    (error) => {
+      assert.match(error.message, /not an accessible directory/)
+      assert.equal(error.name, 'SubagentError')
+      assert.equal(error.code, 'INVALID_CWD')
+      return true
+    },
   )
   assert.equal(spawned, false)
 })

@@ -1,11 +1,11 @@
 # dsh-subagent-antigravity
 
-给 DeepSeek Harness 0.3 加一个 **Antigravity 子智能体**：父会话里的模型调用 `subagent_antigravity`，
+给 DeepSeek Harness 0.4 加一个 **Antigravity 子智能体**：父会话里的模型调用 `subagent_antigravity`，
 在独立进程里启动 Google 官方 Antigravity CLI（`agy`），在父会话工作目录中自主读写文件、执行命令，
 只把最终答案带回父会话。
 
 本仓库是 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity)
-0.1.0 的 **0.2.0 修复版**，面向当前 DSH `0.3.0-rc.4` / `0.3.0-rc.5`。
+0.1.0 的 **0.2.0 系列**，当前适配 DSH `0.4.0-alpha.1`（`engines.dsh`：`>=0.4.0-alpha.1 <0.5.0-0`）。
 它位于 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity)
 的 `plugins/dsh-subagent-antigravity`，该仓库统一管理我们的多个 DSH 插件。
 
@@ -18,22 +18,23 @@
 - 使用你已登录的 Antigravity 账号、模型与工具，不需要单独的 Gemini API key。
 - **默认不指定模型**：沿用 Antigravity CLI 自己当前选中的模型。`agy` 的模型清单变化很快，
   0.1.0 里写死的 `gemini-4-argon-medium` 在 `agy` 1.6.4 中已经不存在，会导致每次委派 `product-error`。
-- 0.1.0 在 DSH 0.3 上不可用的原因与 0.2.0 的修复：
-  - `engines.dsh` 原本排除 `0.3.x` → 安装直接被兼容性检查拒绝，现已放开到 `>=0.3.0-rc.4 <0.4.0-0`；
+- 本 0.2.0 系列的兼容性修复：
+  - `engines.dsh` 接受 DSH 0.4 小版本线（`>=0.4.0-alpha.1 <0.5.0-0`）；旧版 manifest 会被插件管理器直接拒绝；
   - 默认模型失效 → 现在 `model: ''`，不传 `--model`；
-  - 取消/释放语义按 0.3 的 out-of-process seam 重写：`dispose()` 会以 `aborted` 结算、超时与进程退出都有安全诊断；
+  - 取消/释放语义遵循 DSH 0.4 的 out-of-process seam：`dispose()` 会以 `aborted` 结算、超时与进程退出都有安全诊断；
+  - 本地 seam 辅助函数对齐 `@deepseek-ai/dsh-subagent` `0.4.0-alpha.1`：`NO_START_CAPABILITIES` 不再声明已移除的 `outputSchema` 能力，`assertUsableCwd` 抛出带 `INVALID_CWD` 的 `SubagentError`，诊断按 4096 UTF-8 字节截断；
   - 配置改为 Schemastery 严格校验（枚举、类型、计时上界），错误配置在加载时直接失败。
 
 ## 兼容性 Compatibility
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：headless 端到端 `subagent_antigravity` 调用通过；`0.3.0-rc.4`：可加载 |
+| DeepSeek Harness | `0.4.0-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`）；此前基线 `0.3.0-rc.5`：headless 端到端 `subagent_antigravity` 调用通过 |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |
 
-不兼容 DSH 0.2.x（需要 `@deepseek-ai/dsh-subagent` 0.3 的 out-of-process seam）。
+不兼容 DSH 0.2.x / 0.3.x（本构建的 `engines.dsh` 要求 DSH 0.4，使用 DSH 0.4 的 out-of-process subagent seam）。
 
 ## 安装与卸载 Installation & Uninstall
 
@@ -152,12 +153,13 @@ npm run smoke -w dsh-subagent-antigravity   # 真实 agy 冒烟：期望 PONG
 - `lib/config.js` — Schemastery 配置及参数构造
 - `lib/resolve.js` — 查找 `agy` 可执行文件
 - `lib/run.js` — NDJSON 解析、终态映射、超时/取消/清理
-- `lib/seam.js` — 取自 `@deepseek-ai/dsh-subagent` 0.3.0-rc.5 的最小 seam 辅助函数（本地实现，便于离线单测）
+- `lib/seam.js` — 取自 `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1 的最小 seam 辅助函数（本地实现，便于离线单测）
 - `cordis.patch.yml` — 插入 provider 行和 `subagent_antigravity` 委派工具行
 
-本轮验证记录（2026-12-25）：DSH `0.3.0-rc.5` headless 隔离 profile 中，
-父模型调用 `subagent_antigravity` 一次并收到 `PONG`；真实 `agy` 1.6.4 的 smoke 通过；
-`npm test` 36/36 通过。上游 0.1.0 在 rc.5 安装被版本检查拒绝，放宽后默认委派因旧模型名返回 `product-error`。
+对 DSH `0.4.0-alpha.1` 的验证：`npm test` 通过（46/46 单测），
+`node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` 的打包、安装、
+bundle 注册、`--dump-config` 层与 web profile 启动冒烟均通过。此前 DSH `0.3.0-rc.5`
+headless 端到端与真实 `agy` 1.6.4 smoke 是最近一次真实 CLI 验证记录。
 
 ## 许可证与安全 License & security
 

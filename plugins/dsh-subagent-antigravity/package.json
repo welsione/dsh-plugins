@@ -2,7 +2,7 @@
   "name": "dsh-subagent-antigravity",
   "version": "0.2.0",
   "displayName": "Antigravity 子智能体",
-  "description": "Run Google Antigravity CLI (agy) as a one-shot coding subagent in DeepSeek Harness 0.3: a subagent_antigravity delegation tool that keeps Antigravity's own login, models, and tools inside the parent workspace.",
+  "description": "Run Google Antigravity CLI (agy) as a one-shot coding subagent in DeepSeek Harness 0.4: a subagent_antigravity delegation tool that keeps Antigravity's own login, models, and tools inside the parent workspace.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -29,7 +29,7 @@
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
