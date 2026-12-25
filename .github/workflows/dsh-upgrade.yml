@@ -62,7 +62,7 @@ jobs:
       - name: Configure git identity
         run: |
           git config user.name "Deepseek Harness"
-          git config user.email "deepseek-harness-bot@users.noreply.github.com"
+          git config user.email "deepseek-harness-bot@dsh-plugins.invalid"
 
       - name: Show tool versions
         run: |
