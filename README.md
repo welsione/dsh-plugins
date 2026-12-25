@@ -92,7 +92,7 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
   4. 合并门禁：根目录 `npm test` + [`validate.mjs`](scripts/dsh-upgrade/validate.mjs)（隔离 `DSH_HOME` 中 `npm pack` → `dsh plugin add` → `--dump-config` 层检查 → web profile 启动冒烟，使用目标 DSH CLI）；
   5. 全绿：更新 `state.json`（`processed` 增加该版本）→ 分支提交 → 开 PR → squash 合并到 `main`（若 token 不能建 PR，回退为绿后直接推送 `main`）。失败：不合并，开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`；该 issue 关闭前跳过这个版本避免重复消耗，修好后关闭 issue 或手动 `workflow_dispatch` 填 `target_version` 重试。
 - **OpenCode Go 多 Key 轮换**：代理从 `OPENCODE_GO_API_KEY*` secrets 读取 keys；每次尝试只把一个 key 注入子进程环境（`OPENCODE_GO_API_KEY`），按 run id 计算起始游标依次尝试；遇到 401/402/403/429、quota / rate-limit / usage limit 等 key 相关失败自动切下一个 key，非 key 原因失败不重试。日志与 issue 只出现 key 序号，并对 key 值做脱敏。
-- **提交署名**：自动提交的 Git author 为 `Deepseek Harness`（邮箱 `deepseek-harness-bot@dsh-plugins.invalid`，不对应任何 GitHub 账号，因此不关联头像/账号链接）；在 GitHub 上 PR 与 issue 的操作者仍由执行用的 token 决定，默认显示 `github-actions[bot]`。如需连 PR/issue 操作者也显示为自定义名称，需要改用独立 GitHub App 或 PAT。
+- **提交署名**：自动提交的 Git author 为 `welsione <765952327@qq.com>`（与仓库维护者本地提交一致，关联 GitHub 账号 `welsione`）；在 GitHub 上 PR 与 issue 的操作者仍由执行用的 token 决定，默认显示 `github-actions[bot]`。如需连 PR/issue 操作者也显示为自定义身份，可配置独立 GitHub App（见下）。
 
 ### 仓库前置条件
 
@@ -110,7 +110,7 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 
 ### 把 PR / Issue 操作者改成自定义身份（可选，GitHub App）
 
-不配时流程使用 `GITHUB_TOKEN`：PR/Issue 操作者显示 `github-actions[bot]`，但 Git 提交作者已经是 `Deepseek Harness`。若要让 PR / Issue / 合并操作者也显示为自定义名称，需要创建一个 GitHub App 并安装到本仓库：
+不配时流程使用 `GITHUB_TOKEN`：PR/Issue 操作者显示 `github-actions[bot]`；Git 提交作者固定为 `welsione <765952327@qq.com>`。若要让 PR / Issue / 合并操作者也显示为自定义身份，需要创建一个 GitHub App 并安装到本仓库：
 
 1. GitHub **Settings → Developer settings → GitHub Apps → New GitHub App**：
    - **GitHub App name**：`Deepseek Harness`（slug 被占用时 GitHub 会自动加后缀，PR 上显示为 `<slug>[bot]`）
@@ -126,7 +126,7 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
    ```bash
    gh secret set DSH_UPGRADE_APP_PRIVATE_KEY --repo welsione/dsh-plugins < app.private-key.pem
    ```
-4. 两项都配置好后，下一次运行会通过 `actions/create-github-app-token@v3` 自动换取只含 `contents` / `pull-requests` / `issues` 写权限的短时 token，PR / Issue / 合并操作者显示为 `<slug>[bot]`，提交作者仍是 `Deepseek Harness`。缺少任意一项时自动回退 `GITHUB_TOKEN`，不影响现有功能。
+4. 两项都配置好后，下一次运行会通过 `actions/create-github-app-token@v3` 自动换取只含 `contents` / `pull-requests` / `issues` 写权限的短时 token，PR / Issue / 合并操作者显示为 `<slug>[bot]`，提交作者仍是 `welsione`。缺少任意一项时自动回退 `GITHUB_TOKEN`，不影响现有功能。
 
 ### 本地执行
 

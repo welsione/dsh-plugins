@@ -14,8 +14,8 @@
 #     DSH_UPGRADE_APP_CLIENT_ID and its private key in secret
 #     DSH_UPGRADE_APP_PRIVATE_KEY. When both are present, PRs/issues/merges are
 #     performed as the App (<slug>[bot]); otherwise GITHUB_TOKEN is used and they
-#     show as github-actions[bot]. Git commits are always authored as
-#     "Deepseek Harness" regardless of the token.
+#     show as github-actions[bot]. Git commits are always authored as the
+#     repository owner "welsione <765952327@qq.com>" regardless of the token.
 name: DSH Upgrade
 
 on:
@@ -93,8 +93,8 @@ jobs:
 
       - name: Configure git identity
         run: |
-          git config user.name "Deepseek Harness"
-          git config user.email "deepseek-harness-bot@dsh-plugins.invalid"
+          git config user.name "welsione"
+          git config user.email "765952327@qq.com"
 
       - name: Show tool versions
         run: |
