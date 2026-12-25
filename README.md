@@ -92,6 +92,7 @@ dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
   4. 合并门禁：根目录 `npm test` + [`validate.mjs`](scripts/dsh-upgrade/validate.mjs)（隔离 `DSH_HOME` 中 `npm pack` → `dsh plugin add` → `--dump-config` 层检查 → web profile 启动冒烟，使用目标 DSH CLI）；
   5. 全绿：更新 `state.json`（`processed` 增加该版本）→ 分支提交 → 开 PR → squash 合并到 `main`（若 token 不能建 PR，回退为绿后直接推送 `main`）。失败：不合并，开/更新 issue `[dsh-upgrade] DSH <version> 升级未通过验证`；该 issue 关闭前跳过这个版本避免重复消耗，修好后关闭 issue 或手动 `workflow_dispatch` 填 `target_version` 重试。
 - **OpenCode Go 多 Key 轮换**：代理从 `OPENCODE_GO_API_KEY*` secrets 读取 keys；每次尝试只把一个 key 注入子进程环境（`OPENCODE_GO_API_KEY`），按 run id 计算起始游标依次尝试；遇到 401/402/403/429、quota / rate-limit / usage limit 等 key 相关失败自动切下一个 key，非 key 原因失败不重试。日志与 issue 只出现 key 序号，并对 key 值做脱敏。
+- **提交署名**：自动提交的 Git author 为 `Deepseek Harness`（邮箱 `deepseek-harness-bot@users.noreply.github.com`，不对应任何 GitHub 账号，因此不关联头像/账号链接）；在 GitHub 上 PR 与 issue 的操作者仍由执行用的 token 决定，默认显示 `github-actions[bot]`。如需连 PR/issue 操作者也显示为自定义名称，需要改用独立 GitHub App 或 PAT。
 
 ### 仓库前置条件
 
