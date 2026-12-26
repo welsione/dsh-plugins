@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Verified
 
+- Audited against DSH `0.4.0-alpha.2`: `@deepseek-ai/dsh-subagent` provider seam (`NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`, `SubagentProvider.start`) and `dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged from `0.4.0-alpha.1`; no plugin code change required.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-antigravity` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
 - `npm test` — 46/46 unit tests passing.
 - `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
 

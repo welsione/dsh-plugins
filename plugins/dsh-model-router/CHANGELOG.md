@@ -3,6 +3,7 @@
 ## Unreleased
 
 - 合入 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins) monorepo 的 `plugins/dsh-model-router`；`engines.dsh` 更新为 `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（在 DSH 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 上通过隔离安装、层加载与 web profile 启动冒烟）；仓库元数据指向 monorepo 子目录，移除旧的 DSH peer 依赖声明，补充图标。
+- **DSH 0.4 / 0.2+ settings 兼容迁移**：`@deepseek-ai/dsh-settings` 0.2 起改用 `SettingsForms`（无 `installSection`），设置表单只投影插件导出 `Config` 中标记 `.volatile()` 的字段，且 namespace 为 profile 条目 id。现导出顶层字段全部 `.volatile()` 的 `Config` schema（旧版内部校验/0.1.x `SettingsProvider` 仍使用无 volatile 的 `PlainConfig`），启动时解包 Loader 传入的 Volatile 引用并通过 `loader/volatile-update` 同步运行时配置，保存/手动档位/llm-pi-ai 能力写回按版本选择旧 `model-router` namespace 或 profile 条目 id（`dsh-model-router`）。修复 DSH 0.4.0-alpha.1 / alpha.2 以及 0.2.2-rc.5 / 0.3.0-rc.5 上插件 entry 无法激活的问题；0.1.5-rc.2 旧路径保持兼容。已在矩阵全部 5 个 DSH 版本通过隔离安装、web profile 启动、`/api/model-router/*` 端点与设置保存/持久化验证。
 
 ## 0.0.10 (2026-09-11)
 

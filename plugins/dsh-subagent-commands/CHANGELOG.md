@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Verified
+
+- Audited against DSH `0.4.0-alpha.2`: Host command registration (`ctx.commands`) and external subagent activation (`ctx.subagents.startActivation` with `delivery: 'parent'`) are unchanged from `0.4.0-alpha.1`; the browser half still decorates `ctx.commandUi.candidates()` rows while `dsh-client-ui-commands` now extends the `CommandUi` service definition from `@deepseek-ai/dsh-client-commands`. No plugin code change required.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-commands` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

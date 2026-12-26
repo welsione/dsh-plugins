@@ -18,7 +18,7 @@
 
 | 组件 | 说明 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5` 实测；`engines.dsh` 同时覆盖 `0.4.0-alpha.1` 起的 0.4 版本线 |
+| DeepSeek Harness | `0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2` 均通过验证（打包/安装/启动冒烟）；`engines.dsh` 覆盖 `0.3.0-rc.5` 起的 0.3 线与 `0.4.0-alpha.1` 起的 0.4 版本线 |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | Web GUI | 客户端半边使用 `dsh-client-ui-commands` 与 `dsh-client-locale` 的候选/语言接口，适配 `0.3.0-rc.5`；重新启用 bundle 后已进入客户端模块图，菜单展示需页面重载或重新打开 `/` 菜单后生效 |
 | 提供方 | `/codex` 需安装并启用 Codex 子代理插件；`/antigravity` 需安装并启用 Antigravity 子代理插件 |
