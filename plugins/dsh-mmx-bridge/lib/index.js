@@ -420,8 +420,8 @@ export default {
         state.mmxLookupError = null
         return viaPath
       }
-      state.mmx = effectiveMmxBin() || (IS_WIN ? 'mmx' : '/usr/local/bin/mmx')
-      state.mmxSource = effectiveMmxBin() ? 'config' : 'none'
+      state.mmx = ''
+      state.mmxSource = 'none'
       state.mmxFound = false
       state.mmxLookupError = '未找到 mmx：已检查 PATH 与常见安装目录。可设置 mmx 路径（控制文件 mmxBin 或环境变量 MMX_BIN），或点击「一键安装 mmx-cli」。'
       return ''
@@ -456,7 +456,10 @@ export default {
           state.mmxLookupError = null
         }
       } else {
+        state.mmx = ''
+        state.mmxSource = 'none'
         state.mmxFound = false
+        state.mmxLookupError = '未找到 mmx：已检查 PATH 与常见安装目录。可设置 mmx 路径（控制文件 mmxBin 或环境变量 MMX_BIN），或点击「一键安装 mmx-cli」。'
       }
     }
 

@@ -11,6 +11,31 @@ window.__ModuleLoader__.load({
     var exports = module.exports
     var React = require('react')
     var primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+    // DSH 0.1.5 的 primitives 导出 IconChevron*Outline14，0.2+ 改为
+    // IconChevron*OutlineRegular / Medium。按矩阵逐级回退，并在都缺失时用
+    // 内联 SVG，避免把 undefined 传给 React.createElement 导致渲染崩溃。
+    function FallbackChevronDown(props) {
+      return React.createElement('svg', {
+        width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, className: props && props.className,
+      }, React.createElement('path', { d: 'm6 9 6 6 6-6' }))
+    }
+    function FallbackChevronUp(props) {
+      return React.createElement('svg', {
+        width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, className: props && props.className,
+      }, React.createElement('path', { d: 'm18 15-6-6-6 6' }))
+    }
+    var IconChevronDown = primitives.IconChevronDownOutlineRegular
+      || primitives.IconChevronDownOutline14
+      || primitives.IconChevronDownOutlineMedium
+      || FallbackChevronDown
+    var IconChevronUp = primitives.IconChevronUpOutlineRegular
+      || primitives.IconChevronUpOutline14
+      || primitives.IconChevronUpOutlineMedium
+      || FallbackChevronUp
 
     function api(path, body) {
       return fetch(path, body === undefined
@@ -1107,7 +1132,7 @@ window.__ModuleLoader__.load({
                   title: historyOpen ? t('common.collapse') : t('common.expand'),
                 },
                   historyOpen ? t('common.collapse') : t('common.expand'),
-                  React.createElement(historyOpen ? primitives.IconChevronUpOutline14 : primitives.IconChevronDownOutline14, { className: 'dsh-mr-mini-chevron' }))
+                  React.createElement(historyOpen ? IconChevronUp : IconChevronDown, { className: 'dsh-mr-mini-chevron' }))
               : React.createElement('span', { className: 'dsh-mr-hint' }, t('hist.none'))),
             historyOpen && historyList.length > 0
             ? React.createElement('table', { className: 'dsh-mr-table' },
@@ -1352,7 +1377,7 @@ window.__ModuleLoader__.load({
                   title: t('pkg.tierTitle', { tier: tierLabel }),
                 }, tierLabel)
               : null),
-          React.createElement(primitives.IconChevronDownOutline14, { className: 'dsh-mrp-caret' + (open ? ' dsh-mrp-caret-open' : '') })),
+          React.createElement(IconChevronDown, { className: 'dsh-mrp-caret' + (open ? ' dsh-mrp-caret-open' : '') })),
         open && React.createElement('div', { className: 'dsh-mrp-menu', role: 'menu' },
           pkgErr !== null
             ? React.createElement('div', { className: 'dsh-mrp-msg' }, t('pkg.loadFailed') + pkgErr)
