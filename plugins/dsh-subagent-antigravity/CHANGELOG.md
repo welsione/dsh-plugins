@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Verified
 
+- Audited against DSH `0.4.0-rc.1` (no plugin code change): the target upgrade guide adds only the TypeScript-only `@deepseek-ai/dsh-llm/types` declaration move, and package-by-package source comparison against `0.4.0-alpha.3` shows the `@deepseek-ai/dsh-subagent` provider seam (`NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`, `SubagentProvider.start`), the `@deepseek-ai/dsh-subprocess` spawn contract and `dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged; `lib/seam.js` still matches `0.4.0-rc.1`.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-antigravity` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.3` and `0.4.0-rc.1`.
 - Audited against DSH `0.4.0-alpha.3`: the upgrade guide only moves LLM map declarations to `@deepseek-ai/dsh-llm/types` (TypeScript-only) and the `@deepseek-ai/dsh-subagent` provider seam plus `dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged from `0.4.0-alpha.2`; no plugin code change required.
 - `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-antigravity` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2` and `0.4.0-alpha.3`.
 - Audited against DSH `0.4.0-alpha.2`: `@deepseek-ai/dsh-subagent` provider seam (`NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`, `SubagentProvider.start`) and `dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged from `0.4.0-alpha.1`; no plugin code change required.
