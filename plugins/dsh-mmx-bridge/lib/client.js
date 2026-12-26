@@ -646,12 +646,27 @@ window.__ModuleLoader__.load({
 				// 设置页卡片：DSH rc.7+ 把 settings.plugin.item 槽改为 keyed 分发，按 settings
 				// 命名空间（settings.describe() 返回）匹配卡片 —— 因此同时声明 id（rc.6 list 槽）
 				// 与 key（rc.7 keyed 槽，值等于服务端注册的命名空间 dsh-mmx-bridge），两代兼容。
-				scope.slots.inject("settings.plugin.item", () =>
-					scope.slots.register(
+				let legacyCard = false;
+				scope.slots.inject("settings.plugin.item", () => {
+					legacyCard = true;
+					return scope.slots.register(
 						{ name: "settings.plugin.item", id: "dsh-mmx-bridge", key: "dsh-mmx-bridge", order: 30 },
 						() => react.createElement(MmxSettingsCard, null)
-					)
-				);
+					);
+				});
+				// DSH 0.2+ 移除了 settings.plugin.item，插件设置卡片改由 settings.section
+				// 提供（同时出现在 Settings 导航和 Plugins 页的插件条目）。旧宿主已声明
+				// settings.plugin.item 时不再重复注册。
+				const hasLegacySlot = typeof scope.slots.spec === "function" && scope.slots.spec("settings.plugin.item") !== undefined;
+				if (!hasLegacySlot) {
+					scope.slots.inject("settings.section", () => {
+						if (legacyCard) return () => {};
+						return scope.slots.register(
+							{ name: "settings.section", id: "dsh-mmx-bridge", order: 30, label: "MiniMax 多模态桥接" },
+							() => react.createElement(MmxSettingsCard, null)
+						);
+					});
+				}
 			});
 		}
 

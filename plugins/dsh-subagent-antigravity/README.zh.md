@@ -29,7 +29,7 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`） |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1` / `0.4.0-alpha.2`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`） |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |

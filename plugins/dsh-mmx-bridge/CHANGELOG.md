@@ -5,6 +5,7 @@
 ### Changed
 
 - 合入 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins) monorepo 的 `plugins/dsh-mmx-bridge`；`engines.dsh` 更新为 `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（在 DSH 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 上通过隔离安装、层加载与 web profile 启动冒烟）；仓库元数据指向 monorepo 子目录，移除旧的 DSH peer 依赖声明，补充图标，文档图片改为仓库内相对路径。
+- **DSH 0.2+ / 0.4.0-alpha.2 settings 卡片兼容**：服务端仅在 `settings.installSection` 存在的 0.1.x `SettingsProvider` 上注册旧的 `dsh-mmx-bridge` 命名空间（0.2+ `SettingsForms` 无该方法时不再在延迟注入回调中抛错）；客户端在旧宿主继续注册 `settings.plugin.item`，在新宿主（槽位已移除）改为注册 `settings.section` 卡片，使设置/插件页仍可打开插件管理面板。已在矩阵全部 5 个 DSH 版本通过隔离安装、web profile 启动与 `/api/mmx-bridge/status` 验证。
 
 ## [1.0.10] - 2026-09-18
 

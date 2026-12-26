@@ -58,8 +58,10 @@ const SETTINGS_NS = 'dsh-mmx-bridge'
 
 // 安装 settings 区块，跨 dsh-settings 版本兼容：
 // - 0.1.0-rc.7 ~ 0.1.1-rc.x：legacy 自由函数 installSettingsSection(ctx, ns, ...)
-// - 0.1.2-rc.1+（含 0.1.5-rc.1/rc.2）：自由函数已移除，改为 SettingsProvider 实例方法
+// - 0.1.2-rc.1 ~ 0.1.5（含 0.1.5-rc.1/rc.2）：自由函数已移除，改为 SettingsProvider 实例方法
 //   installSection(owner, ns, schema, entry, hooks)，签名自 0.1.2 起保持一致。
+// - 0.2+（SettingsForms）：没有 installSection；设置页由插件导出 Config 的
+//   volatile 字段 / 客户端 settings.section 注册驱动，不再需要旧命名空间标记。
 // 两种形态最终都等价于 ctx.inject(['settings'], sctx => sctx.settings.installSection(...))。
 // settings 服务缺失时 fiber 保持未激活、不抛错，插件其余功能不受影响。
 function installSettingsSectionCompat(ctx, ns, schema, entry, hooks) {
@@ -68,7 +70,13 @@ function installSettingsSectionCompat(ctx, ns, schema, entry, hooks) {
     return
   }
   ctx.inject(['settings'], (sctx) => {
-    sctx.settings.installSection(ctx, ns, schema, entry, hooks)
+    const settings = sctx.settings
+    if (!settings || typeof settings.installSection !== 'function') return
+    try {
+      settings.installSection(ctx, ns, schema, entry, hooks)
+    } catch (err) {
+      ctx.logger?.warn?.('dsh-mmx-bridge: settings namespace registration failed: ' + String(err && err.message ? err.message : err))
+    }
   })
 }
 

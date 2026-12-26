@@ -39,11 +39,12 @@ import z from '@deepseek-ai/schemastery'
 // 同时兼容 0.1.1-（自由函数）与 0.1.2+（服务方法）。
 import * as dshSettings from '@deepseek-ai/dsh-settings'
 
-// installSection 跨版本兼容：
+// settings API 跨版本兼容：
 //   - dsh-settings <= 0.1.1：自由函数 installSettingsSection(ctx, ns, schema, entry, hooks)
-//   - dsh-settings >= 0.1.2：ctx.settings.installSection(ctx, ns, schema, entry, hooks)
-//     （本插件 inject 已声明 settings，apply 时服务必然已解析）
-function installSectionCompat(ctx, ns, schema, entry, hooks) {
+//   - dsh-settings 0.1.2 ~ 0.1.5：SettingsProvider.installSection(ctx, ns, schema, entry, hooks)
+//   - dsh-settings >= 0.2：SettingsForms（无 installSection），从插件导出的
+//     Config schema 自动投影 volatile 字段；namespace 为 profile 条目 id。
+function installLegacySection(ctx, ns, schema, entry, hooks) {
   if (typeof dshSettings.installSettingsSection === 'function') {
     return dshSettings.installSettingsSection(ctx, ns, schema, entry, hooks)
   }
@@ -52,6 +53,26 @@ function installSectionCompat(ctx, ns, schema, entry, hooks) {
     throw new Error('dsh-model-router: 宿主 settings 服务不可用或缺少 installSection（需要 dsh >= 0.1.0）')
   }
   return settings.installSection(ctx, ns, schema, entry, hooks)
+}
+
+const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
+
+/** 把 SettingsForms / Loader 的 Volatile 引用解包成普通数据（兼容旧版纯值）。 */
+function derefVolatile(value) {
+  if (value !== null && typeof value === 'object'
+    && typeof value.get === 'function' && typeof value[VOLATILE_WRITE] === 'function') {
+    return derefVolatile(value.get())
+  }
+  if (Array.isArray(value)) return value.map(derefVolatile)
+  if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value)
+    if (proto === Object.prototype || proto === null) {
+      const out = {}
+      for (const [key, child] of Object.entries(value)) out[key] = derefVolatile(child)
+      return out
+    }
+  }
+  return value
 }
 import {
   NS,
@@ -102,10 +123,13 @@ export const name = 'dsh-model-router'
 // ctx.get 拿不到（webServer undefined 会导致面板 API 静默不注册）。
 export const inject = ['llm', 'webServer', 'settings']
 
-export function apply(ctx) {
-  // ------------------------------------------------------------------
-  // 配置 schema（schemastery）
-  // ------------------------------------------------------------------
+// ------------------------------------------------------------------
+// 配置 schema（schemastery）
+// ------------------------------------------------------------------
+// DSH 0.2+ 的 SettingsForms 只投影 Config 中显式标记 .volatile() 的字段，
+// 并要求这些字段位于固定顶层路径；因此导出的 Config 顶层字段全部 volatile，
+// 内部校验与旧版 SettingsProvider 命名空间仍使用无 volatile 的 PlainConfig。
+function buildConfigSchema(volatileFields) {
   const Candidate = z.object({
     provider: z.string().required(),
     model: z.string().required(),
@@ -124,45 +148,77 @@ export function apply(ctx) {
     // 只影响展示（对话窗口套餐选择器 / 设置面板徽章），内部逻辑仍按 tier 标识路由。
     tierNames: z.dict(z.string(), z.string()).default({}),
   })
-  const Config = z.object({
-    enabled: z.boolean().default(true),
+  const field = (schema) => volatileFields ? schema.volatile() : schema
+  return z.object({
+    enabled: field(z.boolean().default(true)),
     // 冷却基础时长（AUTH/未知模型等「硬」失败用满额；限流/配额/空响应按 0.2 系数、
     // 服务端/超时/传输按 0.5 系数缩短），连续失败指数退避，封顶 cooldownMaxMs。
-    cooldownMs: z.natural().default(300000),
-    cooldownMaxMs: z.natural().default(1800000), // 冷却退避封顶（默认 30 分钟）
-    cooldownBackoff: z.natural().min(1).max(16).default(2), // 连续失败的退避倍数
-    maxSwitchesPerStep: z.natural().min(1).max(10).default(3),
+    cooldownMs: field(z.natural().default(300000)),
+    cooldownMaxMs: field(z.natural().default(1800000)), // 冷却退避封顶（默认 30 分钟）
+    cooldownBackoff: field(z.natural().min(1).max(16).default(2)), // 连续失败的退避倍数
+    maxSwitchesPerStep: field(z.natural().min(1).max(10).default(3)),
     // 瞬时错误（限流/配额/服务端/超时/传输/空响应）重试：同一候选短暂等待后
     // 重试（最多 maxRetriesPerCandidate 次），全失败才进冷却并切换候选。
     // 避免「限流一下就立刻冷却」——限流常是瞬时的，等 1-2 秒再试可能成功。
     // AUTH/UNKNOWN_MODEL 等配置类错误不重试（重试无意义），直接切换。
-    retryOnThrottle: z.boolean().default(true),
-    maxRetriesPerCandidate: z.natural().min(0).max(5).default(2),
-    retryBackoffMs: z.natural().default(1000), // 重试间隔，线性退避（1x,2x,...）
+    retryOnThrottle: field(z.boolean().default(true)),
+    maxRetriesPerCandidate: field(z.natural().min(0).max(5).default(2)),
+    retryBackoffMs: field(z.natural().default(1000)), // 重试间隔，线性退避（1x,2x,...）
     // 健康度感知择优：候选链按滑动窗口内的成功/失败重排（稳定成功提前、频繁失败后移）。
     // 默认开启，可在面板关闭恢复「纯配置顺序」语义。
-    healthRanking: z.boolean().default(true),
-    healthWindowSize: z.natural().min(3).max(30).default(8), // 每个候选保留的滑动窗口大小
+    healthRanking: field(z.boolean().default(true)),
+    healthWindowSize: field(z.natural().min(3).max(30).default(8)), // 每个候选保留的滑动窗口大小
     // 思考级别兜底：目录未标注推理能力的候选，也允许手动选择思考级别（值未经验证，透传供应商）。
     // 默认参考 models.dev 最常见档位（low/medium/high），可自定义为完整集或供应商支持的具体档位。
-    reasoningEffortsFallback: z.array(z.string()).default(['low', 'medium', 'high']),
+    reasoningEffortsFallback: field(z.array(z.string()).default(['low', 'medium', 'high'])),
     // 上下文窗口感知：按请求 messages 的启发式 token 估算（与宿主 token-meter
     // 同一标尺：chars/4），跳过「肯定装不下」的候选——避免大会话每次先打小窗口
     // 候选失败一次再 failover（浪费请求+延迟，且溢出错误污染其冷却/健康档案）。
-    contextAware: z.boolean().default(true),
+    contextAware: field(z.boolean().default(true)),
     // 窗口可用比例：need > window × contextMargin 即跳过（留 10% 给输出/系统提示）。
-    contextMargin: z.number().min(0.5).max(1).default(0.9),
+    contextMargin: field(z.number().min(0.5).max(1).default(0.9)),
     // 输出预留 token：候选未声明 maxTokens 时的固定预留（叠加在输入估算之上）。
-    contextReserveTokens: z.natural().default(8192),
-    routes: z.dict(Route).default({}),
+    contextReserveTokens: field(z.natural().default(8192)),
+    routes: field(z.dict(Route).default({})),
     // 手动档位持久化：sessionId -> tier1|tier2|tier3
     // 存进 settings，重启/刷新后仍记住用户手动选的档位。
-    manualTiers: z.dict(z.string(), z.string()).default({}),
+    manualTiers: field(z.dict(z.string(), z.string()).default({})),
   })
+}
+
+const PlainConfig = buildConfigSchema(false)
+export const Config = buildConfigSchema(true)
+
+/** 从宿主 Loader 传入的配置（可能含 Volatile 引用）还原普通配置并补全 defaults。 */
+function plainFromHostConfig(rawConfig) {
+  try {
+    return PlainConfig(derefVolatile(rawConfig ?? {}))
+  } catch {
+    return PlainConfig({})
+  }
+}
+
+/** 新版 SettingsForms 的 namespace 是当前 profile 条目 id（不是插件内自定义名）。 */
+function resolveSettingsNamespace(ctx, settings) {
+  const entryId = ctx?.fiber?.entry?.options?.id
+  if (typeof entryId === 'string' && entryId !== '') return entryId
+  try {
+    for (const descriptor of settings.describe?.() ?? []) {
+      const dict = descriptor?.schema?.dict
+      if (dict && dict.routes && dict.manualTiers) return String(descriptor.ns)
+    }
+  } catch {
+    // 忽略探测失败，回退到默认 profile 行 id
+  }
+  return 'dsh-model-router'
+}
+
+export function apply(ctx, rawConfig) {
+  const initialConfig = plainFromHostConfig(rawConfig)
 
   // ------------------------------------------------------------------
   // 运行时状态：冷却 + 事件历史 + 计数
-  // （声明在 installSettingsSection 之前：其 onChange 首次调用会访问 manualTiers）
+  // （声明在 settings 接线之前：其 onChange 首次调用会访问 manualTiers）
   // ------------------------------------------------------------------
   const cooldowns = new Map() // `provider/model` -> until timestamp
   const history = []          // {ts, type, model, tier?, purpose, from?, by?, code?}
@@ -175,23 +231,94 @@ export function apply(ctx) {
   const MANUAL_TIERS_CAP = 500
   const getManualTier = (sid) => manualTiers.get(sid)
 
-  let current = () => Config()
-  installSectionCompat(ctx, NS, Config, Config(), {
-    setSource(source) { current = source },
-    onChange() {
-      // 从持久化配置恢复手动档位到内存 Map（首次加载/配置变更时）
-      try {
-        const persisted = current().manualTiers ?? {}
-        manualTiers.clear()
-        for (const [sid, tier] of Object.entries(persisted)) {
-          if (sid && TIER_SLOTS.includes(tier)) manualTiers.set(sid, tier)
-        }
-      } catch (e) {
-        // 恢复失败不影响路由（退回自动档）
+  function syncManualTiers() {
+    // 从持久化配置恢复手动档位到内存 Map（首次加载/配置变更时）
+    try {
+      const persisted = current().manualTiers ?? {}
+      manualTiers.clear()
+      for (const [sid, tier] of Object.entries(persisted)) {
+        if (sid && TIER_SLOTS.includes(tier)) manualTiers.set(sid, tier)
       }
-      ctx.logger.info(`dsh-model-router: 配置已更新，${Object.keys(current().routes).length} 个统一模型路由`)
-    },
-  })
+    } catch (e) {
+      // 恢复失败不影响路由（退回自动档）
+    }
+  }
+
+  const settings = ctx.settings
+  let settingsNamespace = NS
+  let current = () => initialConfig
+  let refreshCurrent = () => {}
+
+  if (settings && typeof settings.installSection === 'function') {
+    // DSH 0.1.x（SettingsProvider）：插件自声明 namespace，支持旧 settings.yaml。
+    let source = () => initialConfig
+    current = () => {
+      try {
+        return source() ?? initialConfig
+      } catch {
+        return initialConfig
+      }
+    }
+    installLegacySection(ctx, NS, PlainConfig, initialConfig, {
+      setSource(nextSource) { source = nextSource },
+      onChange() {
+        syncManualTiers()
+        ctx.logger.info(`dsh-model-router: 配置已更新，${Object.keys(current().routes).length} 个统一模型路由`)
+      },
+    })
+  } else if (typeof dshSettings.installSettingsSection === 'function') {
+    // 极老宿主（dsh-settings <= 0.1.1）：自由函数形态。
+    let source = () => initialConfig
+    current = () => {
+      try {
+        return source() ?? initialConfig
+      } catch {
+        return initialConfig
+      }
+    }
+    installLegacySection(ctx, NS, PlainConfig, initialConfig, {
+      setSource(nextSource) { source = nextSource },
+      onChange() {
+        syncManualTiers()
+        ctx.logger.info(`dsh-model-router: 配置已更新，${Object.keys(current().routes).length} 个统一模型路由`)
+      },
+    })
+  } else if (settings && typeof settings.describe === 'function'
+    && typeof settings.replace === 'function' && typeof settings.mutate === 'function') {
+    // DSH 0.2+（SettingsForms）：导出的 volatile Config 驱动运行时配置，
+    // Loader 在原 fiber 上提交更新并派发 loader/volatile-update。
+    settingsNamespace = resolveSettingsNamespace(ctx, settings)
+    let cached = initialConfig
+    current = () => cached
+    refreshCurrent = () => {
+      const next = plainFromHostConfig(rawConfig)
+      cached = next
+      syncManualTiers()
+      ctx.logger.info(`dsh-model-router: 配置已更新，${Object.keys(next.routes).length} 个统一模型路由`)
+    }
+    ctx.on('loader/volatile-update', () => {
+      try {
+        refreshCurrent()
+      } catch (e) {
+        ctx.logger.debug?.('dsh-model-router: volatile 配置刷新失败: ' + String((e && e.message) || e))
+      }
+    })
+    // 插件自带设置页（settings.section），无需按 schema 自动生成表单。
+    try {
+      ctx.inject(['settings'], (child) => {
+        if (child.settings && typeof child.settings.configure === 'function') {
+          child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'dsh-model-router: settings page policy')
+        }
+      })
+    } catch {
+      // configure 仅是自动表单提示，失败不影响插件运行
+    }
+    refreshCurrent()
+  } else {
+    // 未知 settings 形态：保持内存默认配置运行（不阻断路由）。
+    current = () => initialConfig
+    ctx.logger?.warn?.('dsh-model-router: 未识别的 settings 服务形态，使用默认内存配置')
+  }
 
   function setManualTier(sessionId, tier) {
     if (!sessionId) return Promise.resolve()
@@ -215,9 +342,10 @@ export function apply(ctx) {
     const settings = ctx.settings
     if (!settings || typeof settings.mutate !== 'function') return
     try {
-      await settings.mutate(NS, tier === ''
+      await settings.mutate(settingsNamespace, tier === ''
         ? [{ op: 'unset', path: ['manualTiers', sessionId] }]
         : [{ op: 'set', path: ['manualTiers', sessionId], value: tier }])
+      refreshCurrent()
     } catch (e) {
       // 只读 provider / 冲突等：持久化失败不影响内存路由
       ctx.logger.debug?.('dsh-model-router: persist manualTier failed: ' + String((e && e.message) || e))
@@ -702,7 +830,7 @@ export function apply(ctx) {
   // 校验并规范化一份提交的 section；返回 {section} 或抛错
   async function validateSection(input) {
     if (input === null || typeof input !== 'object') throw new Error('body 必须是对象')
-    const section = Config(input) // schema 规范化+默认值；非法直接抛
+    const section = PlainConfig(input) // schema 规范化+默认值；非法直接抛
     // 面板保存的 body 不携带 manualTiers（会话手动档位由 /api/model-router/tier
     // 的 mutate 路径维护）。Config 对缺失字段填 default({})，若不兜底，
     // settings.replace 整段替换会把用户手动选的档位清空——表现为
@@ -764,7 +892,6 @@ export function apply(ctx) {
   }
 
   const webServer = ctx.webServer
-  const settings = ctx.settings
 
   // ------------------------------------------------------------------
   // 模型能力（写回宿主 llm-pi-ai 配置）
@@ -779,7 +906,13 @@ export function apply(ctx) {
     if (!settings || typeof settings.describe !== 'function') return undefined
     try {
       const desc = settings.describe().find((d) => String(d.ns) === LLM_PI_AI_NS)
-      return desc ? (desc.user ?? desc.value) : undefined
+      if (!desc) return undefined
+      // 新版 SettingsForms 的 user 可能为空对象或只含部分 override；
+      // 取真正带 providers 的一层，否则用解析后的 value。
+      for (const candidate of [desc.user, desc.value]) {
+        if (candidate && typeof candidate === 'object' && candidate.providers !== undefined) return candidate
+      }
+      return desc.value ?? desc.user
     } catch {
       return undefined
     }
@@ -888,7 +1021,8 @@ export function apply(ctx) {
           if (settings === undefined) return json(res, 503, { ok: false, error: 'settings 服务不可用' })
           const body = await readBody(req)
           const section = await validateSection(body)
-          await settings.replace(NS, section)
+          await settings.replace(settingsNamespace, section)
+          refreshCurrent()
           json(res, 200, { ok: true, config: current() })
         } catch (e) {
           json(res, 400, { ok: false, error: String((e && e.message) || e) })

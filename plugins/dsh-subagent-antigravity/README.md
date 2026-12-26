@@ -37,7 +37,7 @@ the monorepo that manages our DSH plugins.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`) |
+| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1` / `0.4.0-alpha.2`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`) |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |
