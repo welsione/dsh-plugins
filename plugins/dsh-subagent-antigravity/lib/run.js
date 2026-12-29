@@ -64,6 +64,40 @@ export function promptText(prompt) {
   return text
 }
 
+/** Read a finite non-negative numeric metric without coercing strings. */
+function nonNegativeNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * Build one compact, model-visible usage line for a completed run.
+ *
+ * @param {unknown} value - terminal `result.usage` value.
+ * @param {{ durationSeconds?: unknown, model?: string | undefined }} details - duration and configured model.
+ * @returns {string | undefined} safe diagnostic line, or undefined when no metric exists.
+ */
+export function usageSummary(value, details = {}) {
+  const usage = isRecord(value) ? value : undefined
+  const total = usage === undefined ? undefined : nonNegativeNumber(usage.total_tokens)
+  const input = usage === undefined ? undefined : nonNegativeNumber(usage.input_tokens)
+  const output = usage === undefined ? undefined : nonNegativeNumber(usage.output_tokens)
+  const thinking = usage === undefined ? undefined : nonNegativeNumber(usage.thinking_tokens)
+  const cacheRead = usage === undefined ? undefined : nonNegativeNumber(usage.cache_read_tokens)
+  const duration = nonNegativeNumber(details.durationSeconds)
+  if (total === undefined && input === undefined && output === undefined && thinking === undefined && cacheRead === undefined && duration === undefined) {
+    return undefined
+  }
+  const model = typeof details.model === 'string' && details.model.trim() !== '' ? details.model.trim() : 'CLI default'
+  const parts = [`model=${model}`]
+  if (total !== undefined) parts.push(`total=${total}`)
+  if (input !== undefined) parts.push(`input=${input}`)
+  if (output !== undefined) parts.push(`output=${output}`)
+  if (thinking !== undefined) parts.push(`thinking=${thinking}`)
+  if (cacheRead !== undefined) parts.push(`cache_read=${cacheRead}`)
+  if (duration !== undefined) parts.push(`duration=${Number(duration.toFixed(2))}s`)
+  return limitDiagnostic(`Usage: ${parts.join('; ')}`)
+}
+
 /** Enforce the diagnostic character ceiling without splitting surrogate pairs. */
 function limitDiagnostic(text) {
   if (text.length <= MAX_DIAGNOSTIC_CHARS) return text
@@ -167,6 +201,7 @@ export function antigravityStartupFailure(cause) {
  *   env: Record<string, string>,
  *   graceMs: number,
  *   timeoutMs: number,
+ *   model?: string | undefined,
  *   spawn: (spec: {
  *     argv: string[], cwd: string,
  *     stdio: {stdin: 'pipe', stdout: 'pipe', stderr: 'pipe'},
@@ -263,7 +298,11 @@ export async function startAntigravityRun(request, spec) {
     }
     if (stopReason === 'completed') {
       if (output.length === 0) return failureResult(diagnosticText('run', 'invalid-result'))
-      return { output, stopReason }
+      const usage = usageSummary(terminalEvent?.usage, {
+        durationSeconds: terminalEvent?.duration_seconds,
+        model: spec.model,
+      })
+      return usage === undefined ? { output, stopReason } : { output, stopReason, diagnostic: usage }
     }
     if (stopReason === 'aborted') return { output, stopReason }
 

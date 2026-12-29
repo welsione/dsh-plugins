@@ -1,0 +1,17 @@
+# Profile layer of dsh-subagent-pi.
+#
+# One provider row (this package) and one model-facing delegation tool row.
+# The shape matches the official Codex / Antigravity subagent bundles.
+#
+# Override the provider's config by row id in the profile's cordis.patch.yml:
+#   - id: subagent-pi
+#     config: { model: "magpie/opencode-go/deepseek-v4.1-flash", thinking: high }
+- insert:
+    - id: subagent-pi
+      name: 'dsh-subagent-pi'
+    - id: tool-subagent-pi
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: pi
+        toolName: subagent_pi
+        maxDepth: provider-managed

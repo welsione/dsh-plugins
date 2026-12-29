@@ -13,8 +13,8 @@
 
 ## 概述 Overview
 
-- 一次委派 = 一个全新的 `agy --print --output-format stream-json` 进程、一个轮次、只返回最终答案；
-  子智能体的思考、工具活动与 stderr 不进入父会话。
+- 一次委派 = 一个全新的 `agy --print --output-format stream-json` 进程、一个轮次、最终答案；
+  成功完成时还会根据 `result.usage` / `duration_seconds` 回传一行 `Usage:` 诊断（模型、tokens、耗时），DSH 把它附在完成通知末尾。子智能体的思考、工具活动与 stderr 不进入父会话。
 - 使用你已登录的 Antigravity 账号、模型与工具，不需要单独的 Gemini API key。
 - **默认不指定模型**：沿用 Antigravity CLI 自己当前选中的模型。`agy` 的模型清单变化很快，
   0.1.0 里写死的 `gemini-4-argon-medium` 在 `agy` 1.6.4 中已经不存在，会导致每次委派 `product-error`。

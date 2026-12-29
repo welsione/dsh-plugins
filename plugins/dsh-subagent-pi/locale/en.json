@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pi subagent",
+    "description": "Run the pi CLI as a one-shot coding subagent in DeepSeek Harness, with its own login, models, and tools."
+  }
+}

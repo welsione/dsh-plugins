@@ -1,8 +1,9 @@
-# Profile layer of dsh-subagent-commands.
+# Profile layer of dsh-subagent-commands (merged subagent delegation plugin).
 #
-# Registers the global slash commands /codex and /antigravity. They call the
-# subagent provider named by `codexProvider` / `antigravityProvider` directly
-# through the public ctx.subagents service; the provider plugins stay unchanged.
+# Registers:
+# - slash commands /codex /antigravity /zcode /pi (explicit one-shot delegation)
+# - the delegate tool with preferred/backup routing configured in Settings → 委派路由
+# - a unified Ant Design settings page (routes, providers/quotas, read-only tasks, usage)
 #
 # Override the provider names by row id in the profile's cordis.patch.yml:
 #   - id: subagent-commands

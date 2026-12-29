@@ -59,6 +59,7 @@ async function runScenario(scenario, overrides = {}) {
       env: {},
       graceMs: 1000,
       timeoutMs: overrides.timeoutMs ?? 20_000,
+      model: overrides.model,
       spawn: overrides.spawn ?? nodeSpawn,
       onError: overrides.onError,
     },
@@ -79,6 +80,24 @@ test('a successful run returns the final answer as one text block', async () => 
   assert.equal(typeof run.id, 'string')
   const result = await settle(run)
   assert.deepEqual(result, { output: [{ type: 'text', text: 'PONG' }], stopReason: 'completed' })
+})
+
+test('a completed run returns its model and token usage as a diagnostic line', async () => {
+  const result = await settle(await runScenario('usage-success', { model: 'gemini-4-neon-high' }))
+  assert.equal(result.stopReason, 'completed')
+  assert.deepEqual(result.output, [{ type: 'text', text: 'PONG' }])
+  assert.match(result.diagnostic, /^Usage: model=gemini-4-neon-high/)
+  assert.match(result.diagnostic, /total=15895/)
+  assert.match(result.diagnostic, /input=15875/)
+  assert.match(result.diagnostic, /output=20/)
+  assert.match(result.diagnostic, /thinking=18/)
+  assert.match(result.diagnostic, /cache_read=0/)
+  assert.match(result.diagnostic, /duration=5\.25s/)
+})
+
+test('a usage report without a configured model says CLI default', async () => {
+  const result = await settle(await runScenario('usage-success'))
+  assert.match(result.diagnostic, /^Usage: model=CLI default/)
 })
 
 test('the terminal response wins over streamed deltas', async () => {

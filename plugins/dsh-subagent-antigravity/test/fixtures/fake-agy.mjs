@@ -22,6 +22,17 @@ switch (scenario) {
         emit({ event: 'result', result: { status: 'SUCCESS', response: 'PONG', num_turns: 1 } })
         break
     }
+    case 'usage-success': {
+        emit({ event: 'step_update', step_update: { step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'PONG' } })
+        emit({
+            event: 'result',
+            result: {
+                status: 'SUCCESS', response: 'PONG', num_turns: 1, duration_seconds: 5.25,
+                usage: { input_tokens: 15875, output_tokens: 20, thinking_tokens: 18, cache_read_tokens: 0, total_tokens: 15895 },
+            },
+        })
+        break
+    }
     case 'response-only': {
         emit({ event: 'result', result: { status: 'SUCCESS', response: 'done from response', num_turns: 1 } })
         break

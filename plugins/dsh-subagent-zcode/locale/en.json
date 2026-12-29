@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ZCode subagent",
+    "description": "Run the ZCode CLI (zcode) as a one-shot coding subagent in DeepSeek Harness, with its own login, models, and tools."
+  }
+}

@@ -1,8 +1,8 @@
 {
   "name": "dsh-subagent-commands",
-  "version": "0.1.0",
-  "displayName": "Subagent slash commands",
-  "description": "Explicit /codex and /antigravity slash commands for DeepSeek Harness: hand a one-shot task directly to the matching subagent provider.",
+  "version": "0.3.0",
+  "displayName": "Subagent delegation",
+  "description": "Subagent delegation for DeepSeek Harness: a delegate tool with preferred/backup routing, explicit /codex /antigravity /zcode /pi commands, and a unified route, task and usage settings page.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -17,6 +17,7 @@
   },
   "files": [
     "lib",
+    "assets",
     "locale",
     "cordis.patch.yml",
     "icon.svg",
@@ -31,7 +32,8 @@
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "build:client": "node scripts/build-client.mjs"
   },
   "keywords": [
     "dsh-plugin",
@@ -51,13 +53,16 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-locale"
       ]
     },
     "manifestVersion": 1
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.20.1"
+    "@deepseek-ai/schemastery": "~3.20.1",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.1"
   },
   "repository": {
     "type": "git",
@@ -67,5 +72,12 @@
   "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-commands#readme",
   "bugs": {
     "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "devDependencies": {
+    "@ant-design/icons": "5.6.1",
+    "antd": "5.29.3",
+    "esbuild": "0.25.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

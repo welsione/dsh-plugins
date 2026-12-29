@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Subagent slash commands",
-    "description": "Explicitly start the installed Codex or Antigravity subagent with /codex or /antigravity."
+    "title": "Subagent delegation",
+    "description": "Delegate tasks to subagents with preferred/backup routing, /codex /antigravity /zcode /pi commands, and a unified route, task and usage settings page."
   }
 }

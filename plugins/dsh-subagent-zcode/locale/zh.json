@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ZCode 子智能体",
+    "description": "把 ZCode CLI（zcode）作为一次性编码子智能体接入 DSH，使用它自己的登录、模型与工具。"
+  }
+}

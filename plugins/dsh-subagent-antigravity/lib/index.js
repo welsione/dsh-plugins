@@ -14,6 +14,9 @@
  * @module dsh-subagent-antigravity
  */
 
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { NO_START_CAPABILITIES, assertUsableCwd } from './seam.js'
 import { resolveConfig, buildAntigravityArgs } from './config.js'
 import { resolveAgyCommand } from './resolve.js'
@@ -22,6 +25,25 @@ import {
   promptText,
   startAntigravityRun,
 } from './run.js'
+
+/**
+ * Best-effort display label of the model the Antigravity CLI currently selects.
+ * The CLI has no public query API; its rotating log records the selected label.
+ * @returns {string | undefined} the last selected label, when available.
+ */
+function selectedCliModelLabel() {
+  try {
+    const text = readFileSync(join(homedir(), '.gemini', 'antigravity-cli', 'cli.log'), 'utf8')
+    let label
+    for (const line of text.split(/\r?\n/u)) {
+      const match = line.match(/selected model override to backend: label="([^"]+)"/u)
+      if (match !== null) label = match[1]
+    }
+    return label
+  } catch {
+    return undefined
+  }
+}
 
 /** Plugin id used by the loader and diagnostics. */
 export const name = 'subagent-antigravity'
@@ -79,6 +101,7 @@ class AntigravityProvider {
       env: this.config.env,
       graceMs: this.config.disposeGraceMs,
       timeoutMs: this.config.timeoutMs,
+      model: this.config.model || selectedCliModelLabel(),
       spawn: spec => this.ctx.subprocess.spawn(spec),
       onError: (error, stopReason) => {
         this.ctx.logger?.warn?.(

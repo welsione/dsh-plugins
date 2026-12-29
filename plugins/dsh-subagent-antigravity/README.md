@@ -15,8 +15,8 @@ the monorepo that manages our DSH plugins.
 
 ## Overview
 
-- One delegation = one fresh `agy --print --output-format stream-json` process, one turn, final answer only.
-  The child's reasoning, tool activity, and stderr never enter the parent conversation.
+- One delegation = one fresh `agy --print --output-format stream-json` process, one turn, final answer.
+  A successful result also carries a compact `Usage:` diagnostic from `result.usage` / `duration_seconds` (model, tokens, duration) which DSH appends to the completion notice. The child's reasoning, tool activity, and stderr never enter the parent conversation.
 - Uses your signed-in Antigravity account, models, and tools. No separate Gemini API key.
 - **No model is hard-coded by default**: the CLI chooses its own selected model. The old default
   `gemini-4-argon-medium` no longer exists in `agy` 1.6.4, so every 0.1.0 delegation failed with

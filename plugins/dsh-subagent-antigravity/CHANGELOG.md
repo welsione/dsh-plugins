@@ -6,12 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Successful results now append a compact `Usage:` diagnostic built from the terminal `result.usage` and `duration_seconds` (model when configured, total/input/output/thinking/cache_read tokens, duration). DSH appends it to the completion notice so model and token spend are visible.
+- `startAntigravityRun` accepts the configured model name (passed from provider config) so the usage line shows the model when pinned.
+
 ### Fixed
 
 - `engines.dsh` now also accepts DSH `0.3.0-rc.5` (`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`) so the desktop profile keeps loading after the 0.4 compatibility update.
 
 ### Changed
 
+- Replaced the placeholder `icon.svg` with the official Google Antigravity vector mark from `antigravity.google/favicon.svg` (gradient mesh "A" on a transparent background).
 - DSH 0.4 compatibility: `engines.dsh` now accepts `>=0.4.0-alpha.1 <0.5.0-0` (updated by the repository upgrade flow).
 - Updated local seam helpers (`lib/seam.js`) to match `@deepseek-ai/dsh-subagent` 0.4.0-alpha.1: `NO_START_CAPABILITIES` no longer advertises the removed `outputSchema` capability, `assertUsableCwd` throws a `SubagentError` with code `INVALID_CWD`, and returned/collected diagnostics are normalized to the 4096-byte UTF-8 limit without splitting multi-byte characters.
 - Updated documentation and comments for DSH 0.4.0-alpha.1. `cordis.patch.yml` keeps `maxDepth: provider-managed`, still supported by `@deepseek-ai/dsh-tool-subagent`.
@@ -24,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-antigravity` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2` and `0.4.0-alpha.3`.
 - Audited against DSH `0.4.0-alpha.2`: `@deepseek-ai/dsh-subagent` provider seam (`NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`, `SubagentProvider.start`) and `dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged from `0.4.0-alpha.1`; no plugin code change required.
 - `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-antigravity` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
-- `npm test` — 46/46 unit tests passing.
+- `npm test` — 48/48 unit tests passing (including the usage diagnostic cases).
 - `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` — pack, install, bundle registration, `--dump-config` layer and web profile boot smoke all PASS.
 
 ## [0.2.0] - 2026-12-25
