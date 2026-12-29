@@ -156,9 +156,10 @@ export function createUsageLedger(options) {
 
   function persist() {
     try {
-      mkdirSync(dirname(options.file), { recursive: true })
+      // Session/child identifiers and usage history are owner-only data.
+      mkdirSync(dirname(options.file), { recursive: true, mode: 0o700 })
       const temporary = `${options.file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
-      writeFileSync(temporary, `${JSON.stringify({ version: 1, entries }, null, 2)}\n`, 'utf8')
+      writeFileSync(temporary, `${JSON.stringify({ version: 1, entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
       renameSync(temporary, options.file)
     } catch (error) {
       warn(error)

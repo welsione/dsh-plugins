@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Verified
+
+- Audited against DSH `0.4.0-rc.2` (no plugin code change): the target upgrade guide only changes the POSIX mode of new text files from `write`/`apply_patch`/`ctx.fs.writeText` to `0644`; the `@deepseek-ai/dsh-subagent` out-of-process seam, `@deepseek-ai/dsh-subprocess` spawn contract and `@deepseek-ai/dsh-tool-subagent` (`maxDepth: provider-managed`) are unchanged from `0.4.0-rc.1`, `lib/seam.js` still matches `0.4.0-rc.2`, and the plugin creates no files through `ctx.fs`.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-pi` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-rc.2`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

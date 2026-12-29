@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -169,6 +169,23 @@ test('a corrupt ledger file reports an error instead of crashing construction', 
     assert.ok(seen instanceof Error)
     assert.equal(ledger.add({ id: 'x', total: 1 }), true)
     assert.equal(ledger.snapshot().length, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the usage ledger creates an owner-only file inside an owner-only directory on POSIX', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-perm-'))
+  const nested = join(dir, 'nested')
+  const file = join(nested, 'usage.json')
+  try {
+    const ledger = createUsageLedger({ file })
+    assert.equal(ledger.add({ id: 'x', total: 1 }), true)
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).entries.map(entry => entry.id), ['x'])
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(file).mode & 0o777, 0o600)
+      assert.equal(statSync(nested).mode & 0o777, 0o700)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

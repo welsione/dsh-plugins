@@ -50,7 +50,7 @@ hand the task straight to the matching registered subagent provider.
 
 | Component | Notes |
 |---|---|
-| DeepSeek Harness | Verified on `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3` and `0.4.0-rc.1` (pack/install/boot smoke); `engines.dsh` covers the 0.3 line from `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` |
+| DeepSeek Harness | Verified on `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3`, `0.4.0-rc.1` and `0.4.0-rc.2` (pack/install/boot smoke); `engines.dsh` covers the 0.3 line from `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Web GUI | verified on `0.3.0-rc.5`: on a new window of the real Desktop session page, typing `/code`, `/anti`, `/zco` and `/pi` shows the four decorated rows with icons |
 | Providers | `/codex`, `/antigravity`, `/zcode` and `/pi` require the Codex, Antigravity, ZCode and pi subagent plugins respectively |

@@ -1,7 +1,7 @@
 // lib/img-cache.js（图片识别缓存）纯函数测试：跨平台（无需 sips 即可全绿）。
 // 核心用例全部基于 PNG（zlib 生成，Node 内建）；JPEG 原生嵌入在有 sips（macOS）时追加验证。
 // 运行：node test/img-cache.test.mjs
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -150,6 +150,17 @@ if (hasJpeg) {
   writeFileSync(emptyFile, readFileSync(png))
   const r = cache.readImageCache(emptyFile, '')
   check('no block -> miss(none)', r.hit === false && r.reason === 'none', r)
+}
+// ── 11) 权限：替换已有图片时保留其权限位（POSIX，对齐 DSH 0.4.0-rc.2）──
+if (process.platform !== 'win32') {
+  const modeFile = join(OUT, 'bridge-mode-keep.png')
+  writeFileSync(modeFile, readFileSync(png))
+  chmodSync(modeFile, 0o640)
+  const w = cache.writeImageCache(modeFile, '', '权限保持描述', { outDir: OUT })
+  const mode = statSync(modeFile).mode & 0o777
+  check('cache rewrite preserves target permission bits', w.wrote === true && mode === 0o640, { wrote: w.wrote, mode: mode.toString(8) })
+} else {
+  skipCheck('cache rewrite preserves target permission bits (POSIX only)')
 }
 
 console.log('\nimg-cache tests: ' + pass + ' passed / ' + fail + ' failed / ' + skip + ' skipped')
