@@ -1,5 +1,5 @@
 {
-  "name": "dsh-subagent-commands",
+  "name": "dsh-subagent-router",
   "version": "0.3.0",
   "displayName": "Subagent delegation",
   "description": "Subagent delegation for DeepSeek Harness: a delegate tool with preferred/backup routing, explicit /codex /antigravity /zcode /pi commands, and a unified route, task and usage settings page.",
@@ -67,9 +67,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/welsione/dsh-plugins.git",
-    "directory": "plugins/dsh-subagent-commands"
+    "directory": "plugins/dsh-subagent-router"
   },
-  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-commands#readme",
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-router#readme",
   "bugs": {
     "url": "https://github.com/welsione/dsh-plugins/issues"
   },

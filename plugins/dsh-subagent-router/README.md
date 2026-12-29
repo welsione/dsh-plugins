@@ -1,4 +1,4 @@
-# dsh-subagent-commands (Subagent delegation)
+# dsh-subagent-router (Subagent delegation)
 
 > **0.3.0 — merged into one subagent delegation plugin**: slash commands + the `delegate` routing tool + one Ant Design settings page (**Plugins → 子智能体委派 → 设置**: routing rules / models & quota / tasks / usage).
 
@@ -60,20 +60,22 @@ hand the task straight to the matching registered subagent provider.
 From the `dsh-plugins` repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-commands
-dsh plugin --profile desktop add ./dsh-subagent-commands-0.2.0.tgz
+npm pack --workspace dsh-subagent-router
+dsh plugin --profile desktop add ./dsh-subagent-router-0.3.0.tgz
 ```
 
-You can also add the `plugins/dsh-subagent-commands` directory from the DSH
-Desktop **Plugins** page. The installer adds `dsh-subagent-commands` to the
+You can also add the `plugins/dsh-subagent-router` directory from the DSH
+Desktop **Plugins** page. The installer adds `dsh-subagent-router` to the
 profile's `dsh.profile.bundles`; once enabled, `/codex`, `/antigravity`, `/zcode` and `/pi` show
 up in the slash-command list.
 
 Uninstall:
 
 ```bash
-dsh plugin --profile desktop remove dsh-subagent-commands
+dsh plugin --profile desktop remove dsh-subagent-router
 ```
+
+> The plugin was renamed from `dsh-subagent-commands` to `dsh-subagent-router` (Unreleased). For an existing profile, remove the old package before adding the new one; the router state file `$DSH_HOME/delegation-router-state.json` is unchanged, and Cordis override row ids change from `subagent-commands` to `subagent-router`.
 
 ## Quick start
 
@@ -136,7 +138,7 @@ The ledger starts recording when this plugin is enabled; earlier notices are not
 Override by row id in the profile's `cordis.patch.yml` (restate both fields):
 
 ```yaml
-- id: subagent-commands
+- id: subagent-router
   config:
     codexProvider: codex
     antigravityProvider: antigravity
@@ -164,7 +166,7 @@ Override by row id in the profile's `cordis.patch.yml` (restate both fields):
 
 ## Troubleshooting
 
-- **Commands are missing**: confirm `dsh-subagent-commands` is enabled in the
+- **Commands are missing**: confirm `dsh-subagent-router` is enabled in the
   profile bundles, then reload or restart DSH.
 - **"没有注册名为 … 的子代理提供方"**: confirm the matching Codex, Antigravity,
   ZCode or pi provider plugin is enabled and its name matches the config.
@@ -184,7 +186,7 @@ Override by row id in the profile's `cordis.patch.yml` (restate both fields):
 ## Development
 
 ```bash
-npm test --workspace dsh-subagent-commands
+npm test --workspace dsh-subagent-router
 ```
 
 Tests use a fake `ctx` and isolated temporary state files and never launch a real child. `lib/index.js` is the runtime entry; the settings page source is `src/ui.jsx` and `npm run build:client` regenerates `lib/client.js` after edits. Add a provider command by extending `SPECS` and `Config` in `lib/index.js`.

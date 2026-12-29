@@ -1,5 +1,5 @@
 /**
- * Persistent router state for dsh-subagent-commands (schema v2).
+ * Persistent router state for dsh-subagent-router (schema v2).
  *
  * Settings contain user-defined task types, display groups, per-task routes and
  * trigger switches. Tasks are a bounded derived journal for the settings page.

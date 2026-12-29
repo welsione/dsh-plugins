@@ -55,7 +55,7 @@
 
 - **组件来源**：当前为独立预览的 antd 打包版本；进入 DSH 插件或 AINS 时需要统一使用宿主的 antd `ConfigProvider`/主题入口，去掉重复的 theme seed token，并核对 antd 版本（附录按 5.x 公开 API 表述）。
 - **接口**：读取配置、提供方与模型目录、额度快照、任务与用量记录；写操作仅 `保存路由配置`（带幂等键与版本校验）。子代理结果/诊断由完成通知进入主 Agent 会话；重试、换路由、向用户提问均由主 Agent 决定，插件不提供设置页内的决策或追问接口。
-- **数据来源**：DSH `ctx.subagents` 注册表 + 插件 Config；`subagent-usage.json`（当前由 `dsh-subagent-commands` 维护，后续迁移为 router 的派生 ledger，会话日志仍是事实来源）；Orca 只读 CLI（`account list --json` / `agent models --json`）作为可选额度与模型目录快照，需缓存并标注更新时间，Orca 不可用时回退到提供方上报。
+- **数据来源**：DSH `ctx.subagents` 注册表 + 插件 Config；`subagent-usage.json`（当前由 `dsh-subagent-router` 维护，后续迁移为 router 的派生 ledger，会话日志仍是事实来源）；Orca 只读 CLI（`account list --json` / `agent models --json`）作为可选额度与模型目录快照，需缓存并标注更新时间，Orca 不可用时回退到提供方上报。
 - **状态**：加载（`Table loading` 保留表头/列宽）、空、筛选无匹配、读取失败（错误提示 + 重试，保留上次内容）、无权限、部分失败；保存失败需提示并保留草稿；按 `AC-02/AC-04/AC-05` 验收。
 - **安全**：导出仅当前筛选结果；CSV 公式注入防护；复制失败回退到手动选择文本；Orca 账号信息不落日志/URL，界面不显示凭据。
 - **性能**：antd + icons 打包约 1.1MB minified；上线前按项目构建链做 tree-shaking / 分包 / gzip 评估；图表与大量记录时使用 `Table` 分页（服务端分页或受控分页）。

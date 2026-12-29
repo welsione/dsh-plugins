@@ -31,7 +31,7 @@ const result = await build({
 const code = result.outputFiles[0].text
 const wrapped = [
   'window.__ModuleLoader__.load({',
-  "  id: 'dsh-subagent-commands',",
+  "  id: 'dsh-subagent-router',",
   '  factory(require) {',
   '    var module = { exports: {} };',
   '    var exports = module.exports;',

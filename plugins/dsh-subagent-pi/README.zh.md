@@ -13,7 +13,7 @@
 - 使用 pi 自己的 `~/.pi` 登录、模型目录与扩展；默认不指定模型，沿用 pi 当前选中的模型。
 - 默认 `--no-session`，不写入 pi 的会话历史，每次委派都是新鲜的临时的运行。可用 `ephemeral: false` 改为
   pi 默认的落盘会话（仍是一次性 `--print` 运行）。
-- 与 `dsh-subagent-commands` 搭配后，可以在聊天输入框直接使用 `/pi <任务>`。
+- 与 `dsh-subagent-router` 搭配后，可以在聊天输入框直接使用 `/pi <任务>`。
 
 ## 兼容性 Compatibility
 
@@ -54,7 +54,7 @@ dsh plugin --profile desktop remove dsh-subagent-pi
 
 ## 快速开始 Quick start
 
-模型调用工具，或在安装 `dsh-subagent-commands` 后直接输入 `/pi <任务>`：
+模型调用工具，或在安装 `dsh-subagent-router` 后直接输入 `/pi <任务>`：
 
 ```json
 {

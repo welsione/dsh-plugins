@@ -13,7 +13,7 @@ English | [中文](README.zh.md)
 - Reuses your existing ZCode login, model, MCP servers and tools; no separate API key or model config in DSH.
 - Omits `--mode` by default, inheriting ZCode's default for `--prompt` (`yolo`). Set `mode` explicitly to
   `build`, `edit`, `plan`, `yolo` or `guarded` when desired.
-- With `dsh-subagent-commands` you can also type `/zcode <task>` directly in the composer.
+- With `dsh-subagent-router` you can also type `/zcode <task>` directly in the composer.
 
 ## Compatibility
 
@@ -54,7 +54,7 @@ dsh plugin --profile desktop remove dsh-subagent-zcode
 
 ## Quick start
 
-The parent model calls the tool, or (with `dsh-subagent-commands`) the user types `/zcode <task>`:
+The parent model calls the tool, or (with `dsh-subagent-router`) the user types `/zcode <task>`:
 
 ```json
 {

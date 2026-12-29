@@ -5,7 +5,7 @@ import antigravitySymbol from '../assets/antigravity-symbol-full-color.svg';
 import piLogo from '../assets/pi-logo.svg';
 import zcodeAppIcon from '../assets/zcode-app-icon.png';
 
-const NS = 'subagent-commands';
+const NS = 'subagent-router';
 const LOCALES = {
   zh: {
     'codex.label': 'Codex 子代理',
@@ -109,7 +109,7 @@ function installCommandFaces(ctx, t) {
       state.installed = false;
       state.wrapper = undefined;
     }
-  }, 'subagent-commands: candidate faces');
+  }, 'subagent-router: candidate faces');
 }
 
 export default {
@@ -117,7 +117,7 @@ export default {
   apply(ctx) {
     let t = (key) => key;
     if (ctx.locale !== undefined && typeof ctx.locale.register === 'function') {
-      ctx.effect(() => ctx.locale.register(NS, LOCALES), 'subagent-commands: dictionaries');
+      ctx.effect(() => ctx.locale.register(NS, LOCALES), 'subagent-router: dictionaries');
       try {
         const bound = ctx.locale.bind(NS);
         if (typeof bound === 'function') t = bound;
@@ -128,7 +128,7 @@ export default {
       // 不再占用 DSH 全局设置导航。
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
         name: 'plugins.bundle.config',
-        key: 'dsh-subagent-commands',
+        key: 'dsh-subagent-router',
       }, BundleSettingsRoot));
     }
     installCommandFaces(ctx, t);

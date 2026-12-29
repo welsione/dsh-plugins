@@ -76,7 +76,7 @@
         }
       ]
     },
-    "dsh-subagent-commands": {
+    "dsh-subagent-router": {
       "entries": [
         {
           "range": ">=0.3.0-rc.5 <0.4.0-0",

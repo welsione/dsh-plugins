@@ -1,4 +1,4 @@
-# dsh-subagent-commands（子智能体委派）
+# dsh-subagent-router（子智能体委派）
 
 > **0.3.0 — 已合并为单个「子智能体委派」插件**：斜杠命令 + `delegate` 路由工具 + 统一的 Ant Design 设置页（**插件详情 → 设置**；含路由规则 / 模型与额度 / 任务 / 用量记录）。
 
@@ -39,19 +39,21 @@
 在 `dsh-plugins` 仓库根执行：
 
 ```bash
-npm pack --workspace dsh-subagent-commands
-dsh plugin --profile desktop add ./dsh-subagent-commands-0.2.0.tgz
+npm pack --workspace dsh-subagent-router
+dsh plugin --profile desktop add ./dsh-subagent-router-0.3.0.tgz
 ```
 
-也可以在 DSH Desktop 的 **插件** 页添加 `plugins/dsh-subagent-commands` 目录。
-安装器会把 `dsh-subagent-commands` 加进 profile 的 `dsh.profile.bundles`；
+也可以在 DSH Desktop 的 **插件** 页添加 `plugins/dsh-subagent-router` 目录。
+安装器会把 `dsh-subagent-router` 加进 profile 的 `dsh.profile.bundles`；
 启用后 `/codex`、`/antigravity`、`/zcode`、`/pi` 会出现在斜杠命令列表中。
 
 卸载：
 
 ```bash
-dsh plugin --profile desktop remove dsh-subagent-commands
+dsh plugin --profile desktop remove dsh-subagent-router
 ```
+
+> 插件原名 `dsh-subagent-commands`（Unreleased 起更名为 `dsh-subagent-router`）。已有 profile 请先移除旧包再加入新包；路由状态文件 `$DSH_HOME/delegation-router-state.json` 保持不变，cordis 覆写行 id 从 `subagent-commands` 改为 `subagent-router`。
 
 ## 快速开始 Quick start
 
@@ -107,7 +109,7 @@ dsh plugin --profile desktop remove dsh-subagent-commands
 在 profile 的 `cordis.patch.yml` 里按行 id 覆盖（整行替换，需要写全四个字段）：
 
 ```yaml
-- id: subagent-commands
+- id: subagent-router
   config:
     codexProvider: codex
     antigravityProvider: antigravity
@@ -130,7 +132,7 @@ dsh plugin --profile desktop remove dsh-subagent-commands
 
 ## 故障排查 Troubleshooting
 
-- **命令列表里没有 `/codex`、`/antigravity`、`/zcode` 或 `/pi`**：确认 `dsh-subagent-commands` 已在 profile 的 bundles 中启用，并重新加载／重启 DSH。
+- **命令列表里没有 `/codex`、`/antigravity`、`/zcode` 或 `/pi`**：确认 `dsh-subagent-router` 已在 profile 的 bundles 中启用，并重新加载／重启 DSH。
 - **提示「没有注册名为 … 的子代理提供方」**：确认对应的 Codex / Antigravity / ZCode / pi 子代理插件已启用，且提供方名称与配置一致。
 - **Codex 报 `product-error`**：先查 `~/.codex/logs_2.sqlite` 最近的 `ERROR`/`WARN`；`gpt-6.3-astra` 需要 profile 内 `@openai/codex` 为 `0.180.0`（`pnpm-workspace.yaml` 的 `overrides`）。
 - **命令已启动但一直没有完成通知**：创建者父会话必须在线；子代理仍在运行、已失败或被取消时可查看子代理列表与宿主日志。
@@ -141,7 +143,7 @@ dsh plugin --profile desktop remove dsh-subagent-commands
 ## 开发 Development
 
 ```bash
-npm test --workspace dsh-subagent-commands
+npm test --workspace dsh-subagent-router
 ```
 
 测试使用假的 `ctx` 与隔离的临时状态文件，不启动真实子代理。`lib/index.js` 是服务端入口；设置页源码在 `src/ui.jsx`，修改后运行 `npm run build:client` 重新生成 `lib/client.js`。

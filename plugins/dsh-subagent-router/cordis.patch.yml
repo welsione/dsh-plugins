@@ -1,4 +1,4 @@
-# Profile layer of dsh-subagent-commands (merged subagent delegation plugin).
+# Profile layer of dsh-subagent-router (merged subagent delegation plugin).
 #
 # Registers:
 # - slash commands /codex /antigravity /zcode /pi (explicit one-shot delegation)
@@ -6,8 +6,8 @@
 # - a unified Ant Design settings page (routes, providers/quotas, read-only tasks, usage)
 #
 # Override the provider names by row id in the profile's cordis.patch.yml:
-#   - id: subagent-commands
+#   - id: subagent-router
 #     config: { codexProvider: codex, antigravityProvider: antigravity }
 - insert:
-    - id: subagent-commands
-      name: 'dsh-subagent-commands'
+    - id: subagent-router
+      name: 'dsh-subagent-router'

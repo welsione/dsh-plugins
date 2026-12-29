@@ -56,7 +56,7 @@ gh workflow run dsh-upgrade.yml --repo welsione/dsh-plugins --ref main -f target
 | 每次运行结果与 Summary | [DSH Upgrade Actions](https://github.com/welsione/dsh-plugins/actions/workflows/dsh-upgrade.yml)（运行详情页的 Summary 与步骤日志） |
 | 实际改了哪些文件 | [升级 PR](https://github.com/welsione/dsh-plugins/pulls?q=is%3Apr+%22support+DSH%22) 与 [提交历史](https://github.com/welsione/dsh-plugins/commits/main/) |
 | 哪些版本升级失败/被阻塞 | [升级相关 Issues](https://github.com/welsione/dsh-plugins/issues?q=is%3Aissue+%22dsh-upgrade%22) |
-| 各插件版本变更 | [Antigravity CHANGELOG](../plugins/dsh-subagent-antigravity/CHANGELOG.md) · [Commands CHANGELOG](../plugins/dsh-subagent-commands/CHANGELOG.md) |
+| 各插件版本变更 | [Antigravity CHANGELOG](../plugins/dsh-subagent-antigravity/CHANGELOG.md) · [Subagent Router CHANGELOG](../plugins/dsh-subagent-router/CHANGELOG.md) |
 
 > `processed` 只表示该目标版本跑过并通过了当时的门禁，不等同于插件在所有版本上的完整兼容性证明。
 

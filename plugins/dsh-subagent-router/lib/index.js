@@ -7,7 +7,7 @@
  * as the child is published; the provider's completion notice arrives in the
  * parent conversation when the run settles.
  *
- * @module dsh-subagent-commands
+ * @module dsh-subagent-router
  */
 
 import { randomUUID } from 'node:crypto'
@@ -32,7 +32,7 @@ import {
 } from './router-store.js'
 
 /** Plugin id used by the loader and diagnostics. */
-export const name = 'subagent-commands'
+export const name = 'subagent-router'
 /** Services the plugin needs: commands, subagents, model tools and the system prompt registry. */
 export const inject = ['commands', 'subagents', 'tools', 'systemPrompt']
 
@@ -78,7 +78,7 @@ export function resolveConfig(raw = {}) {
   const resolved = {}
   for (const spec of SPECS) resolved[spec.providerField] = config[spec.providerField].trim()
   for (const [field, value] of Object.entries(resolved)) {
-    if (value === '') throw new Error(`dsh-subagent-commands: ${field} must not be blank`)
+    if (value === '') throw new Error(`dsh-subagent-router: ${field} must not be blank`)
   }
   resolved.usageLedgerFile = config.usageLedgerFile.trim()
   resolved.stateFile = config.stateFile.trim()
@@ -589,7 +589,7 @@ async function executeDelegation(ctx, config, spec, invocation, signal, store) {
     // The manager owns result settlement for parent-delivered activations.
     // Attach a catch only so a capture failure cannot surface as unhandled.
     void Promise.resolve(started.result).catch((error) => {
-      ctx.logger?.warn?.(`dsh-subagent-commands: ${spec.display} result capture failed: ${error instanceof Error ? error.message : String(error)}`)
+      ctx.logger?.warn?.(`dsh-subagent-router: ${spec.display} result capture failed: ${error instanceof Error ? error.message : String(error)}`)
     })
 
     if (store !== undefined) {
@@ -607,7 +607,7 @@ async function executeDelegation(ctx, config, spec, invocation, signal, store) {
           model,
         })
       } catch (error) {
-        ctx.logger?.warn?.(`dsh-subagent-commands: could not record command task: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`dsh-subagent-router: could not record command task: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
 
@@ -621,7 +621,7 @@ async function executeDelegation(ctx, config, spec, invocation, signal, store) {
       try {
         invocation.agent.followup(blankSessionKickoff(spec, task, started.name, model))
       } catch (error) {
-        ctx.logger?.warn?.(`dsh-subagent-commands: could not start the blank-session turn: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`dsh-subagent-router: could not start the blank-session turn: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
 
@@ -669,12 +669,12 @@ export function apply(ctx, rawConfig) {
   // them only when this plugin itself is disposed.
   const lifetime = new AbortController()
   ctx.effect(() => () => {
-    lifetime.abort(new Error('dsh-subagent-commands disposed'))
-  }, 'dsh-subagent-commands lifetime')
+    lifetime.abort(new Error('dsh-subagent-router disposed'))
+  }, 'dsh-subagent-router lifetime')
 
   const store = createRouterStore({
     file: resolveStateFile(config),
-    onError: (error) => ctx.logger?.warn?.('dsh-subagent-commands: router state unavailable: ' + error.message),
+    onError: (error) => ctx.logger?.warn?.('dsh-subagent-router: router state unavailable: ' + error.message),
   })
 
   let disposePromptSection
@@ -696,7 +696,7 @@ export function apply(ctx, rawConfig) {
         interpolate: false,
       })
     } catch (error) {
-      ctx.logger?.warn?.('dsh-subagent-commands: could not register prompt section: ' + (error instanceof Error ? error.message : String(error)))
+      ctx.logger?.warn?.('dsh-subagent-router: could not register prompt section: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
   refreshPromptSection()
@@ -706,7 +706,7 @@ export function apply(ctx, rawConfig) {
         disposePromptSection()
         disposePromptSection = undefined
       }
-    }, 'dsh-subagent-commands: prompt section')
+    }, 'dsh-subagent-router: prompt section')
   }
 
   // Lightweight per-step reminder: when a direct human request looks like a
@@ -736,7 +736,7 @@ export function apply(ctx, rawConfig) {
       messages.splice(lastClaimed + 1, 0, reminder)
       return { ...decision, messages }
     } catch (error) {
-      ctx.logger?.warn?.('dsh-subagent-commands: reminder injection failed: ' + (error instanceof Error ? error.message : String(error)))
+      ctx.logger?.warn?.('dsh-subagent-router: reminder injection failed: ' + (error instanceof Error ? error.message : String(error)))
       return decision
     }
   })
@@ -752,7 +752,7 @@ export function apply(ctx, rawConfig) {
 
   const ledger = createUsageLedger({
     file: resolveUsageLedgerFile(config),
-    onError: (error) => ctx.logger?.warn?.('dsh-subagent-commands: usage ledger unavailable: ' + error.message),
+    onError: (error) => ctx.logger?.warn?.('dsh-subagent-router: usage ledger unavailable: ' + error.message),
   })
   // Every subagent completion notice (command-, tool- or delegate-initiated)
   // is a durable user message. Deriving the ledger from that log keeps one
@@ -941,7 +941,7 @@ export function apply(ctx, rawConfig) {
             })
             store.bindAttempt(task.id, attempt.id, { childName: started.name })
             void Promise.resolve(started.result).catch((error) => {
-              ctx.logger?.warn?.('dsh-subagent-commands: delegate result capture failed: ' + (error instanceof Error ? error.message : String(error)))
+              ctx.logger?.warn?.('dsh-subagent-router: delegate result capture failed: ' + (error instanceof Error ? error.message : String(error)))
             })
             return { name: started.name, provider: candidate.key, fallback: candidate.slot === 'backup' }
           } catch (error) {
@@ -955,7 +955,7 @@ export function apply(ctx, rawConfig) {
         throw new Error('无法启动子代理：' + (lastError ? lastError.message : '没有可用的子代理提供方'))
       },
     })
-    ctx.effect(() => ctx.tools.register(delegateTool), 'dsh-subagent-commands: delegate tool')
+    ctx.effect(() => ctx.tools.register(delegateTool), 'dsh-subagent-router: delegate tool')
 
     if (config.agentRouterManagement !== 'off') {
       const routerGetTool = defineTool({
@@ -1013,7 +1013,7 @@ export function apply(ctx, rawConfig) {
           }
         },
       })
-      ctx.effect(() => ctx.tools.register(routerGetTool), 'dsh-subagent-commands: router get tool')
+      ctx.effect(() => ctx.tools.register(routerGetTool), 'dsh-subagent-router: router get tool')
 
       if (config.agentRouterManagement === 'routes' || config.agentRouterManagement === 'manage') {
         const routerUpdateTool = defineTool({
@@ -1059,7 +1059,7 @@ export function apply(ctx, rawConfig) {
               if (result.applied) {
                 refreshPromptSection()
                 const reason = typeof args.reason === 'string' && args.reason.trim() !== '' ? args.reason.trim().slice(0, 200) : ''
-                ctx.logger?.info?.('dsh-subagent-commands: router updated revision=' + result.revision + (reason === '' ? '' : ' reason=' + reason))
+                ctx.logger?.info?.('dsh-subagent-router: router updated revision=' + result.revision + (reason === '' ? '' : ' reason=' + reason))
               }
               return { ok: true, applied: result.applied, revision: result.revision, changes: result.changes, warnings: [] }
             } catch (error) {
@@ -1067,7 +1067,7 @@ export function apply(ctx, rawConfig) {
             }
           },
         })
-        ctx.effect(() => ctx.tools.register(routerUpdateTool), 'dsh-subagent-commands: router update tool')
+        ctx.effect(() => ctx.tools.register(routerUpdateTool), 'dsh-subagent-router: router update tool')
       }
     }
   }
@@ -1150,7 +1150,7 @@ export function apply(ctx, rawConfig) {
             try {
               sendJson(res, 200, await buildRouterState())
             } catch (error) {
-              ctx.logger?.warn?.('dsh-subagent-commands: state snapshot failed: ' + (error instanceof Error ? error.message : String(error)))
+              ctx.logger?.warn?.('dsh-subagent-router: state snapshot failed: ' + (error instanceof Error ? error.message : String(error)))
               sendJson(res, 500, { ok: false, error: '无法读取委派状态' })
             }
           },
@@ -1219,11 +1219,11 @@ export function apply(ctx, rawConfig) {
             try { if (typeof dispose === 'function') dispose() } catch { /* auxiliary */ }
           }
         }
-      }, 'dsh-subagent-commands: settings API')
+      }, 'dsh-subagent-router: settings API')
     })
   }
 
-  console.log('[dsh-subagent-commands] plugin ready (commands: /' + SPECS.map(spec => spec.command).join(', /') + '; delegate router)')
+  console.log('[dsh-subagent-router] plugin ready (commands: /' + SPECS.map(spec => spec.command).join(', /') + '; delegate router)')
 }
 
 export { SPECS, buildRouteGroups }

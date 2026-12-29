@@ -70,14 +70,14 @@ function createClientContext(rows) {
 
 test('client module registers the expected loader id and service injection', async () => {
   const { captured, module } = await loadClientModule()
-  assert.equal(captured.id, 'dsh-subagent-commands')
+  assert.equal(captured.id, 'dsh-subagent-router')
   assert.deepEqual([...module.inject].sort(), ['commandUi', 'locale', 'slots'])
   assert.equal(typeof module.apply, 'function')
 })
 
 test('candidate rows for /codex and /antigravity gain localized labels, descriptions and icons', async () => {
   const { captured, module } = await loadClientModule()
-  assert.equal(captured.id, 'dsh-subagent-commands')
+  assert.equal(captured.id, 'dsh-subagent-router')
   const rows = [
     { name: 'codex', description: '显式把任务交给 Codex 子代理执行', hint: '任务描述（纯文本）', section: '指令' },
     { name: 'antigravity', description: '显式把任务交给 Antigravity 子代理执行', hint: '任务描述（纯文本）', section: '指令' },
@@ -188,6 +188,6 @@ test('registers only the bundle config page for plugin settings', async () => {
   assert.equal(slotRegistrations.some(item => item.options.name === 'settings.section'), false)
   const bundleConfig = slotRegistrations.find(item => item.options.name === 'plugins.bundle.config')
   assert.ok(bundleConfig, 'bundle config page should be registered for the plugin detail page')
-  assert.equal(bundleConfig.options.key, 'dsh-subagent-commands')
+  assert.equal(bundleConfig.options.key, 'dsh-subagent-router')
   assert.equal(typeof bundleConfig.component, 'function')
 })

@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 ### Verified
 
 - Audited against DSH `0.4.0-rc.1` (no plugin code change): the target upgrade guide adds only the TypeScript-only `@deepseek-ai/dsh-llm/types` declaration move, and package-by-package source comparison against `0.4.0-alpha.3` shows `ctx.commands.register()`, `ctx.subagents.getProvider()` / `ctx.subagents.startActivation()` (`delivery: 'parent'`, `label`, `name`, `parent`, `signal`) and the client `ctx.commandUi.candidates()` / `ctx.locale` interfaces are unchanged; there are no TypeScript declarations, so no migration is required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-commands` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.3` and `0.4.0-rc.1`.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.3` and `0.4.0-rc.1`.
 - Audited against DSH `0.4.0-alpha.3`: the upgrade guide only moves LLM map declarations to `@deepseek-ai/dsh-llm/types` (TypeScript-only); `ctx.commands`, `ctx.subagents.startActivation` (`delivery: 'parent'`) and the `ctx.commandUi.candidates()` client decoration remain unchanged from `0.4.0-alpha.2`; no plugin code change required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-commands` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2` and `0.4.0-alpha.3`.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2` and `0.4.0-alpha.3`.
 - Audited against DSH `0.4.0-alpha.2`: Host command registration (`ctx.commands`) and external subagent activation (`ctx.subagents.startActivation` with `delivery: 'parent'`) are unchanged from `0.4.0-alpha.1`; the browser half still decorates `ctx.commandUi.candidates()` rows while `dsh-client-ui-commands` now extends the `CommandUi` service definition from `@deepseek-ai/dsh-client-commands`. No plugin code change required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-commands` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
+
 ### Added
 
 - Custom task types: router state schema v2 stores user-defined task types (id, label, description, delegation hint, trigger keywords, group, order) alongside built-in presets; the settings page can add, edit, disable and delete custom types, with per-type primary/backup routes. Built-in IDs stay stable and cannot be deleted.
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Renamed plugin**: `dsh-subagent-commands` → `dsh-subagent-router`. The package name, plugin directory, Cordis row id (`subagent-router`), server plugin name, client module id, locale namespace, bundle settings key and root scripts were updated. Existing profiles must replace the old dependency/bundle and any `cordis.patch.yml` override row id; `delegation-router-state.json` is unchanged.
 - System prompt, delegate tool validation and pre-step reminders are generated from the current task-type definitions; custom trigger keywords use literal matching.
 - Provider Pi is no longer guessed as local from model-name substrings and is no longer forced to have no backup; the settings page no longer labels Pi as local or disables its backup selector.
 - Router state writes are transactional: failed persistence now throws and leaves memory unchanged; persisted state includes `revision`; mutations reload from disk first so concurrent instances do not clobber newer settings or tasks. Corrupt or future-version files become read-only instead of being overwritten; v1 files are backed up as `.v1.bak` before the first v2 write.
@@ -45,12 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Owner-only state API `GET /api/delegation-router/state`: settings, providers/models, provider-reported quota windows, read-only tasks and usage records.
 - Provider-reported quota windows are derived only from each subagent's own `Usage:` completion diagnostics (5h/7d limits when reported); providers without a reported limit show 「未上报」.
 - Ant Design 5.29.3 settings UI bundled into `lib/client.js` (React and React DOM stay external from the DSH client module table): routes editor, provider/quota table with detail Drawer, read-only tasks with attempt timeline, usage filtering/export and provider/record Drawers. Command menu faces and icons from 0.2.0 are preserved.
-- Settings page is a `plugins.bundle.config` entry keyed `dsh-subagent-commands`, shown directly in the plugin detail page's **设置** tab. Plugin-specific configuration is kept out of DSH's global Settings navigation (no `settings.section` entry is registered). The old separate “Subagent usage” section is replaced by the 用量记录 tab in the unified page.
+- Settings page is a `plugins.bundle.config` entry keyed `dsh-subagent-router`, shown directly in the plugin detail page's **设置** tab. Plugin-specific configuration is kept out of DSH's global Settings navigation (no `settings.section` entry is registered). The old separate “Subagent usage” section is replaced by the 用量记录 tab in the unified page.
 - New host tests for routing defaults, fallback, settings validation/prompt refresh, provider-reported quota parsing, pre-step reminder injection and slash-command task linkage; client tests cover the host-module-table imports and bundle settings registration; `npm test` 45/45 pass.
 
 ### Changed
 
-- Plugin display metadata: **Subagent delegation / 子智能体委派** (package name remains `dsh-subagent-commands` for profile compatibility).
+- Plugin display metadata: **Subagent delegation / 子智能体委派** (package name was `dsh-subagent-commands` at 0.3.0, renamed to `dsh-subagent-router` in Unreleased).
 - `inject` now declares `['commands', 'subagents', 'tools', 'systemPrompt']`; `@deepseek-ai/dsh-tools` is a dependency.
 - Client build: `npm run build:client` bundles `src/client.jsx` + `src/ui.jsx` with esbuild into the DSH `window.__ModuleLoader__` format; build-only devDependencies are antd, @ant-design/icons, react-dom, react, esbuild.
 - Removed the Orca integration and every local Orca CLI read (`orca account list --json`, bucket mapping, Orca onboarding hints, `ORCA_CLI_COMMAND`); quota information now comes only from subagent completion notices. The settings page onboarding drawer now only explains installing subagent provider plugins.
@@ -62,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Client runtime alignment: the client build previously bundled ReactDOM 18 while consuming the host's React 19. Both are now 19.3.1 in devDependencies, and esbuild keeps `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` external so the DSH Web module table supplies one shared React runtime.
 - Settings draft handling: dirty state is derived from saved versus draft settings; Cancel/Save appears only while dirty and only on the routing panel; read-only panel refreshes no longer overwrite unsaved edits; the prompt preview marks a disabled rule or draft state.
 - Local Pi is local-only: neither the UI nor `normalizeSettings` / the settings API allows a backup for a Pi primary route. Historical usage records, details and CSV export no longer substitute the provider's current model when a past record has no reported model; task and usage tables paginate at 20 rows.
-- Plugin detail **设置** tab showed only 「包含的组件」: DSH's plugin manager attributes a bundle's `settings.section` to the detail page of a component row when the bundle also owns a row with that module, leaving the bundle-level settings tab empty. The client now registers the page only as `plugins.bundle.config` keyed `dsh-subagent-commands`, so it renders directly at the top of 插件详情 → 设置 without occupying DSH's global Settings navigation. Verified in a real DSH `0.4.0-rc.1` Web UI (isolated profile) with all four tabs switched and no console errors; route table columns were narrowed to fit next to the version sidebar.
+- Plugin detail **设置** tab showed only 「包含的组件」: DSH's plugin manager attributes a bundle's `settings.section` to the detail page of a component row when the bundle also owns a row with that module, leaving the bundle-level settings tab empty. The client now registers the page only as `plugins.bundle.config` keyed `dsh-subagent-router`, so it renders directly at the top of 插件详情 → 设置 without occupying DSH's global Settings navigation. Verified in a real DSH `0.4.0-rc.1` Web UI (isolated profile) with all four tabs switched and no console errors; route table columns were narrowed to fit next to the version sidebar.
 
 ## [0.2.0] - 2026-12-27
 
@@ -79,7 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
-- `dsh-subagent-commands` 0.2.0 supersedes 0.1.0 by adding the two providers; existing
+- `dsh-subagent-router` 0.2.0 supersedes 0.1.0 by adding the two providers; existing
   `/codex` and `/antigravity` commands and config fields are unchanged.
 - DSH `0.4.0-rc.1` compatibility: the usage API route follows `ctx.inject(['webServer'], …)`, so it registers even when this plugin activates before the web server service; the page returns live data again after restart.
 
@@ -104,7 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Verified
 
-- `npm test --workspace dsh-subagent-commands` — 22/22 unit tests pass (16 host + 6 client).
+- `npm test --workspace dsh-subagent-router` — 22/22 unit tests pass (16 host + 6 client).
 - Installed into the desktop profile; the live command runtime executed `/codex` and `/antigravity`; both started their subagent and returned a real answer.
-- Re-enabling the bundle put the `dsh-subagent-commands` client entry into the host `clientModules` graph.
+- Re-enabling the bundle put the `dsh-subagent-router` client entry into the host `clientModules` graph.
 - A fresh headless Chrome window on the running Web GUI showed localized labels and icons for both `/codex` and `/antigravity` in the slash menu.

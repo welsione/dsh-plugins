@@ -13,7 +13,7 @@
 - 使用你已登录的 ZCode 账号、模型、MCP 与工具，不需要在 DSH 里另配模型或 API key。
 - 默认不传 `--mode`，沿用 ZCode 对 `--prompt` 的默认权限模式（`yolo`）；可通过配置显式设为
   `build`、`edit`、`plan`、`yolo` 或 `guarded`。
-- 与 `dsh-subagent-commands` 搭配后，可以在聊天输入框直接使用 `/zcode <任务>`。
+- 与 `dsh-subagent-router` 搭配后，可以在聊天输入框直接使用 `/zcode <任务>`。
 
 ## 兼容性 Compatibility
 
@@ -54,7 +54,7 @@ dsh plugin --profile desktop remove dsh-subagent-zcode
 
 ## 快速开始 Quick start
 
-模型调用工具，或在安装 `dsh-subagent-commands` 后直接输入 `/zcode <任务>`：
+模型调用工具，或在安装 `dsh-subagent-router` 后直接输入 `/zcode <任务>`：
 
 ```json
 {

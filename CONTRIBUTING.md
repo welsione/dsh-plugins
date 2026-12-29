@@ -17,13 +17,13 @@
 │   └── dsh-upgrade.yml          # DSH 自动升级工作流
 └── plugins/
     ├── dsh-subagent-antigravity/   # Antigravity 子智能体（工具）
-    ├── dsh-subagent-commands/      # /codex、/antigravity 斜杠命令
+    ├── dsh-subagent-router/        # 子智能体委派：斜杠命令 + delegate 路由 + 设置页
     ├── dsh-model-router/           # 统一模型路由（@welsione/dsh-model-router）
     ├── dsh-mmx-bridge/             # MiniMax 多模态桥接（dsh-mmx-bridge）
     └── ...                         # 更多类型插件持续合入
 ```
 
-当前已收录四个插件（子智能体、斜杠命令、模型路由、多模态桥接），未来还会持续加入更多类型插件。自动升级与隔离验证按 `plugins/*` 动态发现，新增插件无需改动这些脚本。
+当前已收录多个插件（子智能体提供方、子智能体委派路由、模型路由、多模态桥接），未来还会持续加入更多类型插件。自动升级与隔离验证按 `plugins/*` 动态发现，新增插件无需改动这些脚本。
 
 每个插件目录一般包含：`package.json`（`dsh.bundle.patch` / `files` / `engines.dsh`）、`cordis.patch.yml`、`lib/` 运行时实现、`test/` 单测、`locale/`、`icon.svg`、双语 `README.md` / `README.zh.md`、`CHANGELOG.md`、`LICENSE`。
 
@@ -37,7 +37,7 @@
 npm install
 npm test                       # 全部插件测试 + scripts/dsh-upgrade 测试
 npm run test:antigravity       # 仅 Antigravity 插件
-npm run test:commands          # 仅斜杠命令插件
+npm run test:subagent-router   # 仅子智能体委派路由插件
 npm run test:upgrade           # 仅自动升级脚本
 npm run smoke:antigravity      # 真实调用 agy（需要已登录，期望 PONG）
 ```
@@ -60,7 +60,7 @@ npm run smoke:antigravity      # 真实调用 agy（需要已登录，期望 PON
 
 ## 验证与安装
 
-- 从仓库根打包：`npm pack --workspace <包名>`（或 `npm run pack:antigravity` / `npm run pack:commands`）。
+- 从仓库根打包：`npm pack --workspace <包名>`（或 `npm run pack:antigravity` / `npm run pack:subagent-router`）。
 - 安装到 `desktop` profile：`dsh plugin --profile desktop add ./<包名>-<版本>.tgz`。
 - 也可以在 DSH Desktop 的 **插件 → 添加插件** 里选择插件目录；或由 agent 用 `plugin_manager` 的 `install_bundle` 指定 `plugins/<name>` 的绝对路径。安装器会把该 bundle 加入 profile 的 `dsh.profile.bundles`。
 - 隔离运行验证（不碰真实 profile）：`node scripts/dsh-upgrade/validate.mjs --dsh dsh --boot-seconds 10`。它会针对当前 `dsh` 版本打包、安装并启动全部插件；参见 [DSH 自动升级指南](docs/dsh-auto-upgrade.md)。

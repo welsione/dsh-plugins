@@ -24,7 +24,7 @@
 | <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 子智能体 | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
 | <img src="plugins/dsh-subagent-zcode/icon.svg" width="28" height="28" align="center"> [dsh-subagent-zcode](plugins/dsh-subagent-zcode/README.zh.md) | `0.1.0` | 子智能体 | 把 `zcode` 作为一次性编码子智能体接入 DSH，提供 `subagent_zcode` 工具 |
 | <img src="plugins/dsh-subagent-pi/icon.svg" width="28" height="28" align="center"> [dsh-subagent-pi](plugins/dsh-subagent-pi/README.zh.md) | `0.1.0` | 子智能体 | 把 `pi` 作为一次性编码子智能体接入 DSH，提供 `subagent_pi` 工具 |
-| <img src="plugins/dsh-subagent-commands/icon.svg" width="28" height="28" align="center"> [dsh-subagent-commands](plugins/dsh-subagent-commands/README.zh.md) | `0.3.0` | 子智能体委派 | 斜杠命令 `/codex` `/antigravity` `/zcode` `/pi` + `delegate` 路由工具（首选/备选、启动失败回退）+ 统一 Ant Design 设置页（委派路由 / 模型与额度 / 任务 / 用量记录） |
+| <img src="plugins/dsh-subagent-router/icon.svg" width="28" height="28" align="center"> [dsh-subagent-router](plugins/dsh-subagent-router/README.zh.md) | `0.3.0` | 子智能体委派 | 斜杠命令 `/codex` `/antigravity` `/zcode` `/pi` + `delegate` 路由工具（首选/备选、启动失败回退）+ 自定义任务类型与主 Agent 路由管理 + 统一 Ant Design 设置页（委派路由 / 模型与额度 / 任务 / 用量记录） |
 | <img src="plugins/dsh-model-router/icon.svg" width="28" height="28" align="center"> [dsh-model-router](plugins/dsh-model-router/README.md) | `0.0.10` | 模型路由 | 一个逻辑 ModelID 汇聚多家供应商候选链：首 token 前故障转移与冷却、三档候选链、设置面板管理 |
 | <img src="plugins/dsh-mmx-bridge/icon.svg" width="28" height="28" align="center"> [dsh-mmx-bridge](plugins/dsh-mmx-bridge/README.md) | `1.0.10` | 多模态桥接 | 一个 `mmx_bridge` 工具覆盖 MiniMax 全模态：看图、画图、视频、语音、音乐、翻唱、搜索、查额度 |
 
@@ -46,7 +46,7 @@ npm run pack:antigravity && dsh plugin --profile desktop add ./dsh-subagent-anti
 npm run pack:codex      && dsh plugin --profile desktop add ./deepseek-ai-dsh-subagent-codex-0.4.0-rc.1-dsh.1.tgz
 npm run pack:zcode       && dsh plugin --profile desktop add ./dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi          && dsh plugin --profile desktop add ./dsh-subagent-pi-0.1.0.tgz
-npm run pack:commands    && dsh plugin --profile desktop add ./dsh-subagent-commands-0.3.0.tgz
+npm run pack:subagent-router && dsh plugin --profile desktop add ./dsh-subagent-router-0.3.0.tgz
 npm run pack:model-router && dsh plugin --profile desktop add ./welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge   && dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz
 ```
@@ -72,7 +72,7 @@ npm run pack:mmx-bridge   && dsh plugin --profile desktop add ./dsh-mmx-bridge-1
 
 [DSH Upgrade](.github/workflows/dsh-upgrade.yml) 每 6 小时检查一次 `@deepseek-ai/dsh` 的 `latest`、`next`、`alpha` 通道，对 `plugins/*` 下所有插件（包括未来合入的新插件）自动执行：发现新版本后更新 `engines.dsh`，由 DSH headless 升级代理读升级指南并迁移插件，通过 `npm test` 与隔离环境验证后自动开 PR 并合并到 `main`；失败会开 issue 暂停该版本重试。
 
-升级记录：[`state.json`](scripts/dsh-upgrade/state.json) 的 `processed` · [Actions 运行日志](https://github.com/welsione/dsh-plugins/actions/workflows/dsh-upgrade.yml) · [升级 PR](https://github.com/welsione/dsh-plugins/pulls?q=is%3Apr+%22support+DSH%22) · [失败 Issues](https://github.com/welsione/dsh-plugins/issues?q=is%3Aissue+%22dsh-upgrade%22) · 插件变更日志 [Antigravity](plugins/dsh-subagent-antigravity/CHANGELOG.md) / [ZCode](plugins/dsh-subagent-zcode/CHANGELOG.md) / [pi](plugins/dsh-subagent-pi/CHANGELOG.md) / [Commands](plugins/dsh-subagent-commands/CHANGELOG.md) / [Model Router](plugins/dsh-model-router/CHANGELOG.md) / [MMX Bridge](plugins/dsh-mmx-bridge/CHANGELOG.md)
+升级记录：[`state.json`](scripts/dsh-upgrade/state.json) 的 `processed` · [Actions 运行日志](https://github.com/welsione/dsh-plugins/actions/workflows/dsh-upgrade.yml) · [升级 PR](https://github.com/welsione/dsh-plugins/pulls?q=is%3Apr+%22support+DSH%22) · [失败 Issues](https://github.com/welsione/dsh-plugins/issues?q=is%3Aissue+%22dsh-upgrade%22) · 插件变更日志 [Antigravity](plugins/dsh-subagent-antigravity/CHANGELOG.md) / [ZCode](plugins/dsh-subagent-zcode/CHANGELOG.md) / [pi](plugins/dsh-subagent-pi/CHANGELOG.md) / [Subagent Router](plugins/dsh-subagent-router/CHANGELOG.md) / [Model Router](plugins/dsh-model-router/CHANGELOG.md) / [MMX Bridge](plugins/dsh-mmx-bridge/CHANGELOG.md)
 
 配置 OpenCode Go 多 key、GitHub App 身份、手动重试与本地命令，见 [DSH 自动升级指南](docs/dsh-auto-upgrade.md)。
 
@@ -84,14 +84,14 @@ npm test                    # 全部插件测试 + 升级脚本测试
 npm run test:antigravity    # Antigravity 子智能体插件
 npm run test:zcode          # ZCode 子智能体插件
 npm run test:pi             # pi 子智能体插件
-npm run test:commands       # 斜杠命令插件
+npm run test:subagent-router # 子智能体委派路由插件
 npm run test:model-router   # 模型路由插件
 npm run test:mmx-bridge     # 多模态桥接插件
 npm run test:upgrade        # DSH 自动升级脚本
 npm run pack:antigravity    # 产出 dsh-subagent-antigravity-0.2.0.tgz
 npm run pack:zcode          # 产出 dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi             # 产出 dsh-subagent-pi-0.1.0.tgz
-npm run pack:commands       # 产出 dsh-subagent-commands-0.3.0.tgz
+npm run pack:subagent-router # 产出 dsh-subagent-router-0.3.0.tgz
 npm run pack:model-router   # 产出 welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge     # 产出 dsh-mmx-bridge-1.0.10.tgz
 ```
@@ -101,7 +101,7 @@ npm run pack:mmx-bridge     # 产出 dsh-mmx-bridge-1.0.10.tgz
 ## 来源与许可证 License
 
 - `dsh-subagent-antigravity`：上游 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0 的 MIT 修复版；[独立 fork](https://github.com/welsione/dsh-subagent-antigravity) 用于保留上游关系与提交 PR，新功能与修复以本仓库为准。
-- `dsh-subagent-commands`：本仓库新增。
+- `dsh-subagent-router`：本仓库新增。
 - `dsh-subagent-zcode`、`dsh-subagent-pi`：本仓库新增；ZCode 图标取自 ZCode 应用图标，pi 图标取自 pi.dev 官方 logo。
 - `dsh-model-router`：原独立仓库 [welsione/dsh-model-router](https://github.com/welsione/dsh-model-router)，已合入本仓库；MIT，npm 包名 `@welsione/dsh-model-router`。
 - `dsh-mmx-bridge`：原独立仓库 [welsione/dsh-mmx-bridge](https://github.com/welsione/dsh-mmx-bridge)，已合入本仓库；MIT，npm 包名 `dsh-mmx-bridge`。

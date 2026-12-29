@@ -14,7 +14,7 @@ English | [中文](README.zh.md)
   currently selected model is used.
 - Passes `--no-session` by default, so the run is ephemeral and does not enter pi's session history. Set
   `ephemeral: false` to keep pi's normal persisted session for this one-shot `--print` run.
-- With `dsh-subagent-commands` you can also type `/pi <task>` directly in the composer.
+- With `dsh-subagent-router` you can also type `/pi <task>` directly in the composer.
 
 ## Compatibility
 
@@ -55,7 +55,7 @@ dsh plugin --profile desktop remove dsh-subagent-pi
 
 ## Quick start
 
-The parent model calls the tool, or (with `dsh-subagent-commands`) the user types `/pi <task>`:
+The parent model calls the tool, or (with `dsh-subagent-router`) the user types `/pi <task>`:
 
 ```json
 {

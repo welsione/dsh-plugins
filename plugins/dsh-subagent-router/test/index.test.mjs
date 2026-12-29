@@ -86,7 +86,7 @@ function invocationFor(rawInput, agent = { id: 'lead-agent' }) {
 }
 
 test('plugin entry exports the DSH plugin surface', () => {
-  assert.equal(name, 'subagent-commands')
+  assert.equal(name, 'subagent-router')
   assert.deepEqual([...inject].sort(), ['commands', 'subagents', 'systemPrompt', 'tools'])
   assert.equal(typeof Config, 'function')
   assert.equal(typeof apply, 'function')
