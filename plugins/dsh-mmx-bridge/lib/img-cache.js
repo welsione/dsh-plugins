@@ -162,7 +162,9 @@ export function writeImageCache(filePath, prompt, description, opts = {}) {
     const payload = buildPayload(layers)
     const embedded = embedJson(bytes, payload, { mode: 'auto' })
     const tmp = target + '.imgjson-tmp'
-    writeFileSync(tmp, embedded)
+    // Preserve the target's permission bits, matching DSH 0.4.0-rc.2's
+    // replacement semantics for existing files.
+    writeFileSync(tmp, embedded, { mode: st.mode & 0o777 })
     renameSync(tmp, target)
     return { wrote: true, bytes: embedded.length }
   } catch (err) {

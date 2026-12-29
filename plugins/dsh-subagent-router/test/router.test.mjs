@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -524,6 +524,34 @@ test('router store refuses to overwrite corrupt or future-version state files', 
       )
       assert.equal(readFileSync(file, 'utf8'), text)
     } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+})
+
+test('router state, migration backup and nested directory are owner-only on POSIX', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-router-perm-'))
+  const nested = join(dir, 'nested')
+  const file = join(nested, 'state.json')
+  try {
+    const store = createRouterStore({ file, onError: () => {} })
+    store.applyOperations([{ op: 'set_enabled', task_type: 'review', enabled: false }])
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).revision, 1)
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(file).mode & 0o777, 0o600)
+      assert.equal(statSync(nested).mode & 0o777, 0o700)
+    }
+
+    const legacyDir = join(dir, 'legacy')
+    const legacy = join(legacyDir, 'state.json')
+    mkdirSync(legacyDir, { recursive: true })
+    writeFileSync(legacy, JSON.stringify({ version: 1, settings: {}, tasks: [] }), 'utf8')
+    const migrated = createRouterStore({ file: legacy, onError: () => {} })
+    migrated.applyOperations([{ op: 'set_enabled', task_type: 'review', enabled: false }])
+    assert.equal(existsSync(legacy + '.v1.bak'), true)
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(legacy + '.v1.bak').mode & 0o777, 0o600)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 

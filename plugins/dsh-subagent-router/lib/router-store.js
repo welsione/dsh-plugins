@@ -8,7 +8,7 @@
  * overwritten automatically.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -668,20 +668,26 @@ export function createRouterStore(options) {
     if (health.migrated) {
       try {
         const backup = options.file + '.v1.bak'
-        if (existsSync(options.file) && !existsSync(backup)) copyFileSync(options.file, backup)
+        if (existsSync(options.file) && !existsSync(backup)) {
+          copyFileSync(options.file, backup)
+          try { chmodSync(backup, 0o600) } catch { /* best effort on platforms without POSIX modes */ }
+        }
       } catch (error) {
         warn(error)
       }
     }
     const temporary = options.file + '.' + process.pid + '.' + randomUUID().slice(0, 8) + '.tmp'
     try {
-      mkdirSync(dirname(options.file), { recursive: true })
+      // The state contains user task titles and prompts: keep it owner-only
+      // instead of relying on the process umask (DSH 0.4.0-rc.2 makes text
+      // files 0644 by default, while plugins own their local persistence).
+      mkdirSync(dirname(options.file), { recursive: true, mode: 0o700 })
       writeFileSync(temporary, JSON.stringify({
         version: ROUTER_STATE_VERSION,
         revision: nextState.revision,
         settings: nextState.settings,
         tasks: nextState.tasks,
-      }, null, 2) + '\n', 'utf8')
+      }, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 })
       renameSync(temporary, options.file)
     } catch (error) {
       try { rmSync(temporary, { force: true }) } catch { /* best effort */ }

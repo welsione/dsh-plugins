@@ -34,7 +34,7 @@ DSH is text-only by default — **no images, no speech, no video**. `dsh-mmx-bri
 
 | Item | Details |
 |:--|:--|
-| DSH version | Verified in this repository against `0.1.5-rc.2`, `0.2.2-rc.5`, `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3` and `0.4.0-rc.1` (Web GUI profile: isolated install + layer check + boot smoke + `/api/mmx-bridge/status`; `0.4.0-rc.1` validated via `validate.mjs`, plugin-facing interfaces unchanged from `0.4.0-alpha.3`); `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 \|\| >=0.2.2-rc.5 <0.3.0-0 \|\| >=0.3.0-rc.5 <0.4.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0` |
+| DSH version | Verified in this repository against `0.1.5-rc.2`, `0.2.2-rc.5`, `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3`, `0.4.0-rc.1` and `0.4.0-rc.2` (Web GUI profile: isolated install + layer check + boot smoke + `/api/mmx-bridge/status`; `0.4.0-rc.1` / `0.4.0-rc.2` validated via `validate.mjs`, plugin-facing interfaces unchanged from `0.4.0-alpha.3`; `0.4.0-rc.2` only changes DSH's default file-write permissions, and the plugin's own private files explicitly use `0600`/`0700`); `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 \|\| >=0.2.2-rc.5 <0.3.0-0 \|\| >=0.3.0-rc.5 <0.4.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0` |
 | Runtime deps | Node builtins + `@deepseek-ai` ecosystem peers (provided by the host at runtime); no third-party runtime deps |
 | External deps | [mmx-cli](https://github.com/MiniMax-AI/cli) (at call time; plugin supports auto-scan / custom path / one-click install / api-key login) |
 | OS | macOS / Linux (first-class); Windows best-effort (`os.tmpdir()` defaults, `where mmx` discovery, `cmd.exe` spawn branch adapted, not verified on real hardware) |
@@ -43,7 +43,7 @@ DSH is text-only by default — **no images, no speech, no video**. `dsh-mmx-bri
 
 ### Prerequisites
 
-1. [DSH](https://github.com/deepseek-ai/deepseek-harness) (verified against 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 / 0.4.0-alpha.2 / 0.4.0-alpha.3 / 0.4.0-rc.1)
+1. [DSH](https://github.com/deepseek-ai/deepseek-harness) (verified against 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 / 0.4.0-alpha.2 / 0.4.0-alpha.3 / 0.4.0-rc.1 / 0.4.0-rc.2)
 2. [mmx-cli](https://github.com/MiniMax-AI/cli) installed & logged in: `npm i -g mmx-cli && mmx auth login`
 
 ### Install

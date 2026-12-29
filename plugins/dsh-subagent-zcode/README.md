@@ -19,7 +19,7 @@ English | [中文](README.zh.md)
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: real desktop-profile install and `subagent_zcode` delegation; `engines.dsh` also accepts the 0.4 line from `0.4.0-alpha.1` |
+| DeepSeek Harness | `0.3.0-rc.5`: real desktop-profile install and `subagent_zcode` delegation; `0.4.0-alpha.1` / `0.4.0-rc.2`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`); `engines.dsh` also accepts the 0.4 line from `0.4.0-alpha.1` |
 | ZCode CLI | `0.18.4` on macOS (runtime 4.2.0); `zcode --prompt ... --json` emits one JSON object |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platforms | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |

@@ -1,6 +1,6 @@
 // read_image / mmx_bridge(describe) 缓存包装行为测试（命中路径，不触发真实 mmx CLI）。
 // 通过插件 apply() 捕获注册的工具，直接调用 execute()。运行：node test/readimage-wrapper.test.mjs
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -124,6 +124,10 @@ function check(name, ok, detail) {
   check('status has cacheHits >= 4', typeof last.cacheHits === 'number' && last.cacheHits >= 4, last.cacheHits)
   check('status has readImageCalls >= 2', typeof last.readImageCalls === 'number' && last.readImageCalls >= 2, last.readImageCalls)
   check('status has calls >= 2 (describe x2)', typeof last.calls === 'number' && last.calls >= 2, last.calls)
+  if (process.platform !== 'win32') {
+    const mode = statSync(process.env.MMX_STATUS_FILE).mode & 0o777
+    check('status file is owner-only (0600)', mode === 0o600, mode.toString(8))
+  }
 }
 // 4b) 计数持久化：模拟重启 —— 用同一状态文件重新 apply（新进程内存清零），
 //     启动恢复后计数应延续，且命中继续累计

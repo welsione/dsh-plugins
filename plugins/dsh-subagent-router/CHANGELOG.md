@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Verified
 
+- Audited against DSH `0.4.0-rc.2`: the target upgrade guide only changes POSIX new-text-file permissions from `0600` to `0644` for `write`/`apply_patch`/`ctx.fs.writeText`; the Host and Client APIs used here (`ctx.commands`, `ctx.subagents`, `ctx.tools`, `ctx.systemPrompt`, `ctx.on('agent/pre-step'|'session/event'|'loader/volatile-update')`, `ctx.inject(['webServer'])`, `ctx.commandUi.candidates()`, `ctx.slots`, `ctx.locale`) are unchanged from `0.4.0-rc.1`, and the plugin does not use `ctx.fs`. Persisted router state, migration backups and usage ledger now use owner-only permissions (`0600` files, `0700` newly created directories) to follow the rc.2 guidance.
+- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-rc.1` and `0.4.0-rc.2`.
 - Audited against DSH `0.4.0-rc.1` (no plugin code change): the target upgrade guide adds only the TypeScript-only `@deepseek-ai/dsh-llm/types` declaration move, and package-by-package source comparison against `0.4.0-alpha.3` shows `ctx.commands.register()`, `ctx.subagents.getProvider()` / `ctx.subagents.startActivation()` (`delivery: 'parent'`, `label`, `name`, `parent`, `signal`) and the client `ctx.commandUi.candidates()` / `ctx.locale` interfaces are unchanged; there are no TypeScript declarations, so no migration is required.
 - `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.3` and `0.4.0-rc.1`.
 - Audited against DSH `0.4.0-alpha.3`: the upgrade guide only moves LLM map declarations to `@deepseek-ai/dsh-llm/types` (TypeScript-only); `ctx.commands`, `ctx.subagents.startActivation` (`delivery: 'parent'`) and the `ctx.commandUi.candidates()` client decoration remain unchanged from `0.4.0-alpha.2`; no plugin code change required.
@@ -23,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- Persisted router state, migration backups and the usage ledger are written owner-only (`0600`; newly created parent directories `0700`), and existing router state files are replaced atomically with those private permissions. This is compatible across the whole DSH matrix because it uses Node's `fs` directly and does not depend on DSH's `ctx.fs.writeText` defaults.
 - **Renamed plugin**: `dsh-subagent-commands` → `dsh-subagent-router`. The package name, plugin directory, Cordis row id (`subagent-router`), server plugin name, client module id, locale namespace, bundle settings key and root scripts were updated. Existing profiles must replace the old dependency/bundle and any `cordis.patch.yml` override row id; `delegation-router-state.json` is unchanged.
 - System prompt, delegate tool validation and pre-step reminders are generated from the current task-type definitions; custom trigger keywords use literal matching.
 - Provider Pi is no longer guessed as local from model-name substrings and is no longer forced to have no backup; the settings page no longer labels Pi as local or disables its backup selector.

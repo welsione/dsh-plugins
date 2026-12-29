@@ -212,7 +212,7 @@ export default {
     function dbg(message) {
       if (!opts.debugLog) return
       try {
-        appendFileSync(opts.debugLog, new Date().toISOString() + ' [tool] ' + message + '\n')
+        appendFileSync(opts.debugLog, new Date().toISOString() + ' [tool] ' + message + '\n', { mode: 0o600 })
       } catch (e) {}
     }
 
@@ -336,7 +336,7 @@ export default {
         at: new Date().toISOString(),
       }
       try {
-        writeFileSync(opts.statusFile, JSON.stringify(payload) + '\n')
+        writeFileSync(opts.statusFile, JSON.stringify(payload) + '\n', { mode: 0o600 })
       } catch (e) {}
     }
 
@@ -607,7 +607,9 @@ export default {
     function init() {
       try {
         findMmx()
-        mkdirSync(opts.outDir, { recursive: true })
+        // Generated media and bridged user attachments are private to the
+        // DSH user; create the output directory owner-only.
+        mkdirSync(opts.outDir, { recursive: true, mode: 0o700 })
         state.ready = true
         restoreCounters()
         dbg('tool init OK: mmx=' + (state.mmx || '(未找到)') + ' source=' + state.mmxSource + ' (restored counters: ' + JSON.stringify({ calls: state.calls, bridgeImages: state.bridgeImages, cacheHits: state.cacheHits }) + ')')
@@ -1206,7 +1208,7 @@ export default {
             } else {
               delete next.mmxBin
             }
-            writeFileSync(opts.controlFile, JSON.stringify(next))
+            writeFileSync(opts.controlFile, JSON.stringify(next), { mode: 0o600 })
             findMmx()
             writeStatus()
             return { ok: true, action: 'set-path', path: p || '', mmxFound: state.mmxFound, mmx: state.mmx || '', mmxSource: state.mmxSource }
@@ -1365,12 +1367,12 @@ export default {
       const hash = createHash('sha1').update(buf).digest('hex').slice(0, 10)
       const safe = String(name || 'image').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120).replace(/\.[A-Za-z0-9]{1,6}$/, '')
       try {
-        mkdirSync(opts.outDir, { recursive: true })
+        mkdirSync(opts.outDir, { recursive: true, mode: 0o700 })
       } catch (e) {}
       const file = resolve(opts.outDir, 'bridge-' + hash + '-' + safe + ext)
       try {
         if (!existsSync(file)) {
-          writeFileSync(file, buf)
+          writeFileSync(file, buf, { mode: 0o600 })
           state.bridgeImages = (state.bridgeImages || 0) + 1
           writeStatus()
         }
@@ -1638,7 +1640,7 @@ export default {
                       return json(res, 400, { ok: false, error: '缺少 count 或 mmxBin' })
                     }
                     // 合并保留所有既有字段（webSearchEnabled / readImageEnabled / enabled 等）
-                    writeFileSync(opts.controlFile, JSON.stringify(next))
+                    writeFileSync(opts.controlFile, JSON.stringify(next), { mode: 0o600 })
                     dbg('set-config updated: ' + JSON.stringify({ count: msg.count !== undefined ? msg.count : prev.count, mmxBin: msg.mmxBin !== undefined ? msg.mmxBin : null }))
                     json(res, 200, Object.assign({ ok: true, plugin: 'mmx-bridge' }, msg, { mmx: state.mmx, mmxFound: state.mmxFound }))
                   } catch (e) {
@@ -1747,7 +1749,7 @@ export default {
                                 : plugin === 'imagecache'
                                   ? { imageCacheEnabled: enabled }
                                   : { enabled })
-                        writeFileSync(opts.controlFile, JSON.stringify(next))
+                        writeFileSync(opts.controlFile, JSON.stringify(next), { mode: 0o600 })
                         dbg('set-enabled ' + plugin + '=' + enabled)
                         json(res, 200, { ok: true, plugin, enabled })
                       } catch (e) {
