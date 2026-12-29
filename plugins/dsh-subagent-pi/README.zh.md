@@ -19,7 +19,7 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 真实安装与 `subagent_pi` 委派通过；`0.4.0-alpha.1` / `0.4.0-rc.2`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`）；`engines.dsh` 同时接受 `0.4.0-alpha.1` 起的 0.4 线 |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 真实安装与 `subagent_pi` 委派通过；`0.4.0-alpha.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`）；`engines.dsh` 同时接受 `0.4.0-alpha.1` 与 `0.4.1-alpha.1` 起的 0.4 版本线 |
 | pi CLI | `1.11.0`（macOS）实测；`--print --mode json` 的 JSONL 事件包含 `turn_end` / `agent_settled` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 只做尽力查找（未实测） |

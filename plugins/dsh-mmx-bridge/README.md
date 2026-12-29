@@ -34,7 +34,7 @@ DSH 默认只支持纯文本对话——**看不了图、画不了画、说不�
 
 | 项目 | 说明 |
 |:--|:--|
-| DSH 版本 | 已在本仓库验证 `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2`（Web GUI profile，隔离安装 + 层加载 + 启动冒烟 + `/api/mmx-bridge/status`；`0.4.0-rc.1` / `0.4.0-rc.2` 经 `validate.mjs` 验证，接口与 `0.4.0-alpha.3` 一致；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限，插件自建私有文件显式使用 `0600`/`0700`）；`engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 \|\| >=0.2.2-rc.5 <0.3.0-0 \|\| >=0.3.0-rc.5 <0.4.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0` |
+| DSH 版本 | 已在本仓库验证 `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`（Web GUI profile，隔离安装 + 层加载 + 启动冒烟 + `/api/mmx-bridge/status`；`0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` 经 `validate.mjs` 验证，插件使用的 Host/Client 接口与 `0.4.0-alpha.3` 一致；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限，插件自建私有文件显式使用 `0600`/`0700`；`0.4.1-alpha.1` 的 Cordis 生命周期/事件调整与浏览器 Binary、workspace、session inbox 变更不涉及本插件）；`engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 \|\| >=0.2.2-rc.5 <0.3.0-0 \|\| >=0.3.0-rc.5 <0.4.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.1-alpha.1 <0.5.0-0` |
 | 运行时依赖 | Node 内置模块 + `@deepseek-ai` 生态 peer 包（宿主运行时提供），无第三方运行时依赖 |
 | 外部依赖 | [mmx-cli](https://github.com/MiniMax-AI/cli)（工具调用时；插件支持自动扫描 / 配置路径 / 一键安装 / api-key 一键登录） |
 | OS | macOS / Linux（一等支持）；Windows 尽力支持（`os.tmpdir` 默认路径、`where mmx` 发现、`cmd.exe` 启动分支已适配，未经真机验证） |
@@ -43,7 +43,7 @@ DSH 默认只支持纯文本对话——**看不了图、画不了画、说不�
 
 ### 前置条件
 
-1. 已安装 [DSH](https://github.com/deepseek-ai/deepseek-harness)（已验证 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 / 0.4.0-alpha.2 / 0.4.0-alpha.3 / 0.4.0-rc.1 / 0.4.0-rc.2）
+1. 已安装 [DSH](https://github.com/deepseek-ai/deepseek-harness)（已验证 0.1.5-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-alpha.1 / 0.4.0-alpha.2 / 0.4.0-alpha.3 / 0.4.0-rc.1 / 0.4.0-rc.2 / 0.4.1-alpha.1）
 2. 已安装 [mmx-cli](https://github.com/MiniMax-AI/cli) 并登录：`npm i -g mmx-cli && mmx auth login`
 
 ### 安装
