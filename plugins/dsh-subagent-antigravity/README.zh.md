@@ -5,7 +5,7 @@
 只把最终答案带回父会话。
 
 本仓库是 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity)
-0.1.0 的 **0.2.0 系列**，同时支持 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.1` 起的 0.4 版本线（`engines.dsh`：`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`）。
+0.1.0 的 **0.2.0 系列**，同时支持 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.1` / `0.4.1-alpha.1` 起的 0.4 版本线（`engines.dsh`：`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`）。
 它位于 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity)
 的 `plugins/dsh-subagent-antigravity`，该仓库统一管理我们的多个 DSH 插件。
 
@@ -19,7 +19,7 @@
 - **默认不指定模型**：沿用 Antigravity CLI 自己当前选中的模型。`agy` 的模型清单变化很快，
   0.1.0 里写死的 `gemini-4-argon-medium` 在 `agy` 1.6.4 中已经不存在，会导致每次委派 `product-error`。
 - 本 0.2.0 系列的兼容性修复：
-  - `engines.dsh` 同时接受 DSH 0.3.0-rc.5 与 0.4 小版本线（`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`）；旧版 manifest 会被插件管理器直接拒绝；
+  - `engines.dsh` 同时接受 DSH 0.3.0-rc.5 与 0.4 小版本线（`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`）；旧版 manifest 会被插件管理器直接拒绝；
   - 默认模型失效 → 现在 `model: ''`，不传 `--model`；
   - 取消/释放语义遵循 DSH 0.4 的 out-of-process seam：`dispose()` 会以 `aborted` 结算、超时与进程退出都有安全诊断；
   - 本地 seam 辅助函数对齐 `@deepseek-ai/dsh-subagent` `0.4.0-alpha.1`：`NO_START_CAPABILITIES` 不再声明已移除的 `outputSchema` 能力，`assertUsableCwd` 抛出带 `INVALID_CWD` 的 `SubagentError`，诊断按 4096 UTF-8 字节截断；
@@ -29,7 +29,7 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限，subagent seam 未变化） |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 保持 subagent seam 不变，仅涉及本提供方未使用的 Cordis 内部与功能变更） |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |

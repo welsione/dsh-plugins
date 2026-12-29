@@ -6,7 +6,7 @@ then returns only its final answer.
 
 This is the **0.2.0 line** of
 [PipeDream941/dsh-subagent-antigravity](https://github.com/PipeDream941/dsh-subagent-antigravity) 0.1.0,
-built for both DSH `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` (`engines.dsh`: `>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`).
+built for both DSH `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` (`engines.dsh`: `>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`).
 It lives at `plugins/dsh-subagent-antigravity` in
 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity),
 the monorepo that manages our DSH plugins.
@@ -22,8 +22,8 @@ the monorepo that manages our DSH plugins.
   `gemini-4-argon-medium` no longer exists in `agy` 1.6.4, so every 0.1.0 delegation failed with
   `product-error` there. Run `agy models` to see the live list (e.g. `gemini-4-neon-high`).
 - Compatibility fixes in the 0.2.0 line:
-  - `engines.dsh` accepts both DSH 0.3.0-rc.5 and the 0.4 minor line
-    (`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`); older manifests were
+  - `engines.dsh` accepts both DSH 0.3.0-rc.5 and the 0.4 minor lines
+    (`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`); older manifests were
     rejected at install time by the plugin manager;
   - the stale model default was removed (`model: ''` omits `--model`);
   - cancellation and disposal follow the DSH 0.4 out-of-process seam: `dispose()` settles as `aborted`,
@@ -37,7 +37,7 @@ the monorepo that manages our DSH plugins.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions and keeps the subagent seam unchanged) |
+| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` keeps the subagent seam unchanged and only changes Cordis internals/features this provider does not use) |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |

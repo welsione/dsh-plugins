@@ -29,7 +29,7 @@
 
 | 组件 | 说明 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-alpha.3`、`0.4.0-rc.1`、`0.4.0-rc.2` 均通过验证（打包/安装/启动冒烟）；`engines.dsh` 覆盖 `0.3.0-rc.5` 起的 0.3 线与 `0.4.0-alpha.1` 起的 0.4 版本线 |
+| DeepSeek Harness | `0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-alpha.3`、`0.4.0-rc.1`、`0.4.0-rc.2`、`0.4.1-alpha.1` 均通过验证（打包/安装/启动冒烟）；`engines.dsh` 覆盖 `0.3.0-rc.5` 起的 0.3 线与 `0.4.0-alpha.1`、`0.4.1-alpha.1` 起的 0.4 版本线 |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | Web GUI | `0.3.0-rc.5` 实测：在真实 Desktop 会话页面的新窗口中输入 `/code`、`/anti`、`/zco`、`/pi` 显示带图标的对应行 |
 | 提供方 | `/codex`、`/antigravity`、`/zcode`、`/pi` 分别需安装并启用 Codex、Antigravity、ZCode、pi 子代理插件 |
