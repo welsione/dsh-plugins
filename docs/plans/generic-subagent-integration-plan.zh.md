@@ -7,7 +7,7 @@
 > 本文取代 v0.4 评审稿。
 
 > **实施后增补（2026-12-30，Owner 决策）**
-> 本插件仅由 Owner 自用，已确定**不保留旧版本兼容**；实现以仓库 `dsh-subagent-router@0.5.0` 为准：
+> 本插件仅由 Owner 自用，已确定**不保留旧版本兼容**；实现以仓库 `dsh-subagent-router` 当前版本（0.5.0 起）为准：
 > - 不识别、不提示、不导入旧共享 `$DSH_HOME/delegation-router-state.json` 或 `$DSH_HOME/subagent-usage.json`；
 > - 不提供 v1/v2 状态迁移、迁移备份、迁移冲突处理或 `importLegacy` 入口；移除旧 Provider 配置字段；
 > - 移除旧 `/codex`、`/antigravity`、`/zcode`、`/pi` 斜杠命令及其菜单装饰、旧品牌图标资源，仅保留 `delegate` 和设置页；
@@ -15,6 +15,9 @@
 > - 模型展示只采用 Provider 的真实 usage 上报，不读取本地 CLI 配置/日志。
 >
 > 下文涉及旧状态迁移/导入、旧快捷命令或旧配置兼容的条款均被本决定覆盖，仅作为历史设计记录保留；动态接入、路由回退边界、任务/用量归因、权限和四页签设置页的其余设计继续有效。
+
+> **实施后增补（2026-12-30，0.6.0）**
+> Owner 进一步要求主 Agent 可以自动配置子智能体：在 `agentRouterManagement=manage` 下，主 Agent 通过 `delegation_agent_update` 绑定、重命名、启停、设置 `allowMainAgentRouting`，并用 `delegation_router_update` 配置路由；移除未引用的子智能体需 `agentRouterAllowDelete=true`。Owner 仍通过配置字段掌握总开关，设置页仍保留全部手动操作。空状态长说明和路由页蓝色接入提示已移除。
 
 ## 1. 最终决策
 

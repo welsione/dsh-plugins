@@ -170,7 +170,8 @@ function buildToolDescription() {
     'task_type 必须是当前已启用的任务类型 ID；可参考系统提示中的「子代理委派」列表，或调用 delegation_router_get 查看当前任务类型、动态子智能体与路由。',
     '当请求属于方案设计、代码/设计评审、疑难排查、第二意见、摘要/提取/样板或其它已定义任务类型时优先调用；简单明确的单点修改、补测试、改文档和小问答由主模型直接完成。',
     '调用前先读必要上下文；task 必须是自包含的完整说明（目标、背景/关键文件、约束、验收标准和期望输出）。',
-    'provider 可选：接受子智能体 ID，且只能选择当前任务路由中的主/备且在 Owner 授予 allowMainAgentRouting=true 的实例。普通主 Agent 不能管理子智能体实例、CLI、环境或配置。',
+    'provider 可选：接受子智能体 ID，且只能选择当前任务路由中的主/备且在 Owner 授予 allowMainAgentRouting=true 的实例。',
+    '子智能体实例可由主 Agent 在有管理权限时通过 delegation_agent_update 自动配置；本工具只负责按当前路由启动。',
     '调用后结束本轮并等待完成通知；同一任务不要重复启动，执行失败后不要自动补试。',
   ].join('\n')
 }
@@ -504,6 +505,32 @@ export function apply(ctx, rawConfig) {
     if (ps.registration === 'registered' && ps.compatible) lastStartFailure.set(agent.id, { provider: ps.provider, bindingEpoch: agent.bindingEpoch, at: Date.now() })
   }
 
+  function applyAgentOperation(op, expectedRevision) {
+    if (op === null || typeof op !== 'object' || Array.isArray(op)) throw new RouterError('VALIDATION_ERROR', '缺少 operation')
+    let result
+    let agent
+    if (op.type === 'bind') {
+      assertBindableProvider(op.providerName)
+      result = store.bindAgent({ displayName: op.displayName, providerName: op.providerName, enabled: op.enabled, allowMainAgentRouting: op.allowMainAgentRouting === true }, { expectedRevision })
+      agent = result.agent
+    } else if (op.type === 'rename') {
+      result = store.updateAgent(op.id, { displayName: op.displayName }, { expectedRevision })
+    } else if (op.type === 'enable' || op.type === 'disable') {
+      result = store.updateAgent(op.id, { enabled: op.type === 'enable' }, { expectedRevision })
+    } else if (op.type === 'setMainAgentRouting') {
+      const allowed = op.allowed ?? op.allowMainAgentRouting
+      result = store.updateAgent(op.id, { allowMainAgentRouting: allowed }, { expectedRevision })
+    } else if (op.type === 'remove') {
+      result = store.removeAgent(op.id, { expectedRevision })
+      lastSuccess.delete(op.id)
+      lastStartFailure.delete(op.id)
+    } else {
+      throw new RouterError('VALIDATION_ERROR', '未知的子智能体操作')
+    }
+    refreshPromptSection()
+    return { result, agent }
+  }
+
   const tracker = createRunTracker({
     store,
     ledger,
@@ -566,6 +593,8 @@ export function apply(ctx, rawConfig) {
       canManageTasks: mode === 'manage',
       canManageTriggers: mode === 'manage',
       canDeleteTaskTypes: mode === 'manage' && config.agentRouterAllowDelete === true,
+      canManageAgents: mode === 'manage',
+      canRemoveAgents: mode === 'manage' && config.agentRouterAllowDelete === true,
     }
   }
 
@@ -815,7 +844,7 @@ export function apply(ctx, rawConfig) {
       const routerGetTool = defineTool({
         name: 'delegation_router_get',
         host: 'independent',
-        description: '查看当前委派路由配置：任务类型、动态子智能体、首选/备选、启用状态、触发开关、状态摘要与当前 revision。只读。仅主 Agent 可调用，修改前先调用本工具获取 expected_revision。',
+        description: '查看当前委派路由配置：任务类型、动态子智能体、首选/备选、启用状态、触发开关、状态摘要与当前 revision。只读。仅主 Agent 可调用。修改路由用 delegation_router_update；管理子智能体（绑定、启停、路由授权、移除）用 delegation_agent_update。修改前先调用本工具获取 expected_revision。',
         parameters: {
           task_type: { type: 'string', description: '可选：只返回指定任务类型 ID' },
           include_disabled: { type: 'boolean', description: '是否包含已停用的任务类型，默认 false' },
@@ -860,10 +889,10 @@ export function apply(ctx, rawConfig) {
           name: 'delegation_router_update',
           host: 'independent',
           description: [
-            '修改委派路由配置。仅主 Agent 可调用。不能管理子智能体实例、CLI、环境或 Provider 配置，也不能修改 allowMainAgentRouting。',
+            '修改委派路由配置和任务类型。仅主 Agent 可调用。管理子智能体实例请使用 delegation_agent_update；不能修改 allowMainAgentRouting。',
             '先调用 delegation_router_get 读取当前 revision，再提交 expected_revision 与 operations；任何一项校验失败则整批不生效。',
             '支持 op：set_route、set_enabled、set_triggers、create_task_type、update_task_type、delete_task_type、reset_task_type。',
-            '主 Agent 只能将路由目标指向 allowMainAgentRouting=true 的已接入实例；接入协助会话永远无权限。',
+            '主 Agent 只能将路由目标指向 allowMainAgentRouting=true 的已接入实例；可先通过 delegation_agent_update 设置 allow_main_agent_routing=true。接入协助会话永远无权限。',
             '可用 dry_run=true 只预览变更不写入。',
           ].join('\n'),
           parameters: {
@@ -918,6 +947,58 @@ export function apply(ctx, rawConfig) {
           },
         })
         ctx.effect(() => ctx.tools.register(routerUpdateTool), 'dsh-subagent-router: router update tool')
+      }
+
+      if (config.agentRouterManagement === 'manage') {
+        const agentUpdateTool = defineTool({
+          name: 'delegation_agent_update',
+          host: 'independent',
+          description: [
+            '管理 Router 中的子智能体实例。仅主 Agent 可调用，需要 agentRouterManagement=manage。',
+            '先调用 delegation_router_get 读取 current revision；修改时提交 expected_revision。',
+            'action：bind 需要 provider_name，可选 display_name、enabled、allow_main_agent_routing；rename 需要 id 和 display_name；enable/disable 需要 id；set_routing_permission 需要 id 和 allow_main_agent_routing；remove 需要 id 且需 agentRouterAllowDelete=true。',
+            'bind 会验证 Provider 已注册且兼容；allow_main_agent_routing 控制主 Agent 能否将该实例设为路由目标或显式选择，自动配置并纳入路由时设为 true。',
+            '每次只执行一个操作；成功返回新的 revision，可用 delegation_router_update 继续配置路由。',
+          ].join('\n'),
+          parameters: {
+            expected_revision: { type: 'number', required: true, description: 'delegation_router_get 返回的 current revision' },
+            action: { type: 'string', required: true, enum: ['bind', 'rename', 'enable', 'disable', 'set_routing_permission', 'remove'], description: '要执行的子智能体管理操作' },
+            provider_name: { type: 'string', description: 'bind 时的精确 Provider 标识（区分大小写）' },
+            id: { type: 'string', description: 'rename/enable/disable/set_routing_permission/remove 的目标 Agent ID' },
+            display_name: { type: 'string', description: 'bind 或 rename 时的显示名称' },
+            enabled: { type: 'boolean', description: 'bind 时是否启用，默认 true' },
+            allow_main_agent_routing: { type: 'boolean', description: 'bind/set_routing_permission 时是否允许主 Agent 选择该实例' },
+          },
+          output: {
+            schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean', required: true }, updated: { type: 'boolean', required: true }, revision: { type: 'number', required: true }, changes: { type: 'array', required: true, items: { type: 'string' } } } },
+            render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+          },
+          async execute(args, exec) {
+            try {
+              if (!isRootAgentStrict(exec.agent)) throw new RouterError('FORBIDDEN', 'delegation_agent_update 只允许主 Agent 调用')
+              if (config.agentRouterManagement !== 'manage') throw new RouterError('FORBIDDEN', '当前配置不允许主 Agent 管理子智能体')
+              if (args.action === 'remove' && config.agentRouterAllowDelete !== true) throw new RouterError('FORBIDDEN', '当前配置不允许主 Agent 移除子智能体')
+              let op
+              if (args.action === 'bind') {
+                op = { type: 'bind', providerName: args.provider_name, displayName: args.display_name, enabled: args.enabled, allowMainAgentRouting: args.allow_main_agent_routing === true }
+              } else if (args.action === 'rename') {
+                op = { type: 'rename', id: args.id, displayName: args.display_name }
+              } else if (args.action === 'enable' || args.action === 'disable') {
+                op = { type: args.action, id: args.id }
+              } else if (args.action === 'set_routing_permission') {
+                op = { type: 'setMainAgentRouting', id: args.id, allowed: args.allow_main_agent_routing }
+              } else if (args.action === 'remove') {
+                op = { type: 'remove', id: args.id }
+              } else {
+                throw new RouterError('VALIDATION_ERROR', '未知的 action：' + String(args.action))
+              }
+              const { result, agent } = applyAgentOperation(op, args.expected_revision)
+              if (result.applied) ctx.logger?.info?.('dsh-subagent-router: agent updated action=' + args.action + ' revision=' + result.revision)
+              return { ok: true, updated: result.applied, revision: store.getRevision(), changes: result.changes, ...(agent === undefined ? {} : { agent }) }
+            } catch (error) { throw asToolError(error) }
+          },
+        })
+        ctx.effect(() => ctx.tools.register(agentUpdateTool), 'dsh-subagent-router: agent update tool')
       }
     }
   }
@@ -1045,30 +1126,7 @@ export function apply(ctx, rawConfig) {
               const body = await readBody(req)
               const expectedRevision = body.expectedRevision ?? body.revision
               if (expectedRevision === undefined) throw new RouterError('EXPECTED_REVISION_REQUIRED', '缺少 revision')
-              const op = body.operation
-              if (op === null || typeof op !== 'object' || Array.isArray(op)) throw new RouterError('VALIDATION_ERROR', '缺少 operation')
-              let result
-              let agent = undefined
-              let agentId = op.id
-              if (op.type === 'bind') {
-                const ps = assertBindableProvider(op.providerName)
-                result = store.bindAgent({ displayName: op.displayName, providerName: op.providerName, enabled: op.enabled, allowMainAgentRouting: op.allowMainAgentRouting === true }, { expectedRevision })
-                agent = result.agent
-                agentId = agent?.id
-              } else if (op.type === 'rename') {
-                result = store.updateAgent(op.id, { displayName: op.displayName }, { expectedRevision })
-              } else if (op.type === 'enable' || op.type === 'disable') {
-                result = store.updateAgent(op.id, { enabled: op.type === 'enable' }, { expectedRevision })
-              } else if (op.type === 'setMainAgentRouting') {
-                const allowed = op.allowed ?? op.allowMainAgentRouting
-                result = store.updateAgent(op.id, { allowMainAgentRouting: allowed }, { expectedRevision })
-              } else if (op.type === 'remove') {
-                result = store.removeAgent(op.id, { expectedRevision })
-                lastSuccess.delete(op.id); lastStartFailure.delete(op.id)
-              } else {
-                throw new RouterError('VALIDATION_ERROR', '未知的子智能体操作')
-              }
-              refreshPromptSection()
+              const { result, agent } = applyAgentOperation(body.operation, expectedRevision)
               const settings = store.getSettings()
               sendJson(res, 200, { ok: true, revision: store.getRevision(), updated: result.applied, changes: result.changes, ...(agent === undefined ? {} : { agent }), settings, agents: buildAgentViews(settings, ledger.snapshot()), store: store.getStateInfo() })
             } catch (error) { sendRouterError(res, error) }

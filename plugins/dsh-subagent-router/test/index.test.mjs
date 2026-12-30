@@ -40,6 +40,7 @@ test('apply registers dynamic tooling, owner APIs and capability gates without s
     assert.ok(context.tools.some((tool) => tool.name === 'delegate'))
     assert.ok(context.tools.some((tool) => tool.name === 'delegation_router_get'))
     assert.ok(context.tools.some((tool) => tool.name === 'delegation_router_update'))
+    assert.ok(context.tools.some((tool) => tool.name === 'delegation_agent_update'))
     for (const path of ['/api/delegation-router/state', '/api/delegation-router/settings', '/api/delegation-router/agents/check', '/api/delegation-router/agents/update', '/api/delegation-router/preview', USAGE_API_PATH]) {
       assert.ok(context.routes.some((route) => route.path === path), path)
     }
@@ -391,7 +392,7 @@ test('settings and agent APIs keep dangling references, enforce CSRF/revision, a
   } finally { cleanup(holder) }
 })
 
-test('management tools enforce root/mode/revision and never expose Agent operations', async () => {
+test('management tools enforce root/mode/revision and expose agent management only in manage mode', async () => {
   const context = createRouterContext({ providers: ['codex'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-tools-'))
   const stateFile = join(holder, 'state.json')
@@ -399,11 +400,82 @@ test('management tools enforce root/mode/revision and never expose Agent operati
   const mounted = mountRouter(context, { dir: holder, stateFile, config: { agentRouterManagement: 'read' } })
   try {
     assert.equal(context.tools.some((tool) => tool.name === 'delegation_router_update'), false)
+    assert.equal(context.tools.some((tool) => tool.name === 'delegation_agent_update'), false)
     const get = toolByName(context, 'delegation_router_get')
     const result = await get.execute({ include_providers: true }, execFor())
     assert.equal(result.providers[0].key, 'codex')
     assert.equal(result.store.state, 'loaded')
+    assert.equal(result.permissions.canManageAgents, false)
+    assert.equal(result.permissions.canRemoveAgents, false)
     await assert.rejects(() => get.execute({}, execFor({ id: 'child', parent: 'lead', session: { id: 's' } })), /FORBIDDEN/)
+  } finally { cleanup(holder) }
+})
+
+test('main agent can bind, authorize and configure a subagent, then route to it', async () => {
+  const context = createRouterContext({ providers: ['acme'] })
+  const holder = mkdtempSync(join(tmpdir(), 'dsh-router-agent-manage-'))
+  const stateFile = join(holder, 'state.json')
+  const mounted = mountRouter(context, { dir: holder, stateFile })
+  try {
+    const manage = toolByName(context, 'delegation_agent_update')
+    assert.ok(manage)
+    const get = toolByName(context, 'delegation_router_get')
+    const initial = await get.execute({}, execFor())
+    assert.equal(initial.permissions.canManageAgents, true)
+    assert.equal(initial.permissions.canRemoveAgents, false)
+    const bound = await manage.execute({ expected_revision: 0, action: 'bind', provider_name: 'acme', display_name: 'Acme', allow_main_agent_routing: true }, execFor())
+    assert.equal(bound.updated, true)
+    assert.equal(bound.revision, 1)
+    assert.equal(bound.agent.displayName, 'Acme')
+    assert.equal(bound.agent.allowMainAgentRouting, true)
+    const id = bound.agent.id
+    const update = toolByName(context, 'delegation_router_update')
+    const route = await update.execute({ expected_revision: 1, operations: [{ op: 'set_route', task_type: 'plan', primary: id, backup: 'none', enabled: true }] }, execFor())
+    assert.equal(route.updated, true)
+    assert.equal(route.revision, 2)
+    const renamed = await manage.execute({ expected_revision: 2, action: 'rename', id, display_name: 'Acme Two' }, execFor())
+    assert.equal(renamed.updated, true)
+    assert.equal(renamed.revision, 3)
+    const disabled = await manage.execute({ expected_revision: 3, action: 'disable', id }, execFor())
+    assert.equal(disabled.updated, true)
+    const enabled = await manage.execute({ expected_revision: 4, action: 'enable', id }, execFor())
+    assert.equal(enabled.updated, true)
+    const permission = await manage.execute({ expected_revision: 5, action: 'set_routing_permission', id, allow_main_agent_routing: false }, execFor())
+    assert.equal(permission.updated, true)
+    assert.equal(permission.revision, 6)
+    await assert.rejects(() => update.execute({ expected_revision: 6, operations: [{ op: 'set_route', task_type: 'review', primary: id, backup: 'none', enabled: true }] }, execFor()), /FORBIDDEN/)
+    await assert.rejects(() => manage.execute({ expected_revision: 6, action: 'rename', id, display_name: 'Nope' }, execFor({ id: 'child', parent: 'lead', session: { id: 's' } })), /FORBIDDEN/)
+    await assert.rejects(() => manage.execute({ expected_revision: 0, action: 'rename', id, display_name: 'Stale' }, execFor()), /REVISION_CONFLICT/)
+    await assert.rejects(() => manage.execute({ expected_revision: 6, action: 'bind', provider_name: 'acme' }, execFor()), /DUPLICATE_BINDING/)
+    await assert.rejects(() => manage.execute({ expected_revision: 6, action: 'bind', provider_name: 'missing' }, execFor()), /PROVIDER_NOT_REGISTERED/)
+    await assert.rejects(() => manage.execute({ expected_revision: 6, action: 'remove', id }, execFor()), /FORBIDDEN/)
+    const state = await stateRequest(context)
+    assert.equal(state.agents.length, 1)
+    assert.equal(state.agents[0].name, 'Acme Two')
+    assert.equal(state.agents[0].enabled, true)
+    assert.equal(state.agents[0].allowMainAgentRouting, false)
+    assert.equal(state.settings.routes.plan.primary, id)
+    assert.equal(state.settings.routes.plan.enabled, true)
+  } finally { cleanup(holder) }
+})
+
+test('main-agent agent removal requires allowDelete and still refuses agents referenced by routes', async () => {
+  const context = createRouterContext({ providers: ['acme', 'beta'] })
+  const holder = mkdtempSync(join(tmpdir(), 'dsh-router-agent-remove-'))
+  const stateFile = join(holder, 'state.json')
+  writeState(stateFile, { agents: [manualAgent('acme'), manualAgent('beta')], routes: { plan: { primary: 'acme', backup: 'none', enabled: true } } })
+  const mounted = mountRouter(context, { dir: holder, stateFile, config: { agentRouterAllowDelete: true } })
+  try {
+    const manage = toolByName(context, 'delegation_agent_update')
+    assert.ok(manage)
+    await assert.rejects(() => manage.execute({ expected_revision: 0, action: 'remove', id: 'acme' }, execFor()), /AGENT_IN_USE/)
+    const removed = await manage.execute({ expected_revision: 0, action: 'remove', id: 'beta' }, execFor())
+    assert.equal(removed.updated, true)
+    assert.equal(removed.revision, 1)
+    const state = await stateRequest(context)
+    assert.equal(state.agents.length, 1)
+    assert.equal(state.agents[0].id, 'acme')
+    assert.equal((await toolByName(context, 'delegation_router_get').execute({}, execFor())).permissions.canRemoveAgents, true)
   } finally { cleanup(holder) }
 })
 

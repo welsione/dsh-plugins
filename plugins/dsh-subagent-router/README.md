@@ -1,6 +1,6 @@
 # dsh-subagent-router (Subagent delegation)
 
-> **0.5.0 — Dynamic subagent onboarding**: manually bind any registered DSH Provider, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
+> **0.6.0 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
 
 English | [中文](README.zh.md)
 
@@ -16,21 +16,21 @@ Since 0.5.0 this plugin maintains only the new dynamic model and **no longer sup
 
 ## Capabilities
 
-- **接入 Agent (Onboard Agent)**: first settings tab (`#agents`). Enter an exact `providerName`; DSH `getProvider()` validates registration and compatibility before binding. Rename, enable/disable, inspect, recheck, and remove unreferenced instances.
+- **接入 Agent (Onboard Agent)**: first settings tab (`#agents`). Enter an exact `providerName`; DSH `getProvider()` validates registration and compatibility before binding. Rename, enable/disable, inspect, recheck, and remove unreferenced instances. In `manage` mode the main Agent can automate these operations through `delegation_agent_update`.
 - **Dynamic routing**: route targets are stable Router `agentId`s; dropdown options come from current instances. `primary: null` is valid for unconfigured routes. Adding a registered Provider plugin enables routing without changing Router source.
 - **Truthful states**: disabled, unregistered, unknown, incompatible, not ready, ready, and registered/unverified are distinct. Model, auth, usage, and quota independently show unreported / unsupported / unavailable / stale. Missing usage or quota does not mean an Agent is unavailable.
 - **Model comes only from real reports**: the model display uses the latest usage report for that instance; before any report it shows unreported. Router does not read local Codex/AGY configs/logs or execute CLI probes.
 - **Start boundary**: Router may fall back only for deterministic pre-flight failures before calling `startActivation()` (missing, disabled, unregistered, incompatible). Any failure after start was invoked is never retried automatically, and prompts/tool descriptions no longer encourage same-turn retry.
 - **Stable task/usage attribution**: task and attempt are persisted before start; late/out-of-order events are joined by `childId`, `runId`, and `senderSessionId`. Lifecycle events provide identity only; token usage comes only from Provider reports. Missing usage shows unreported; Provider identity is never inferred from child-name prefixes.
 - **Profile isolation**: state and usage ledger are scoped to the current DSH profile; writes use a cross-process lock and re-read/merge inside it; files are owner-only `0600`.
-- **Permissions**: settings APIs require Owner, same-origin, and CSRF. `allowMainAgentRouting` defaults off; the ordinary main Agent can only assign authorized targets through `delegation_router_update` and cannot manage instances, CLI, environment, or Provider configuration.
+- **Permissions**: settings APIs require Owner, same-origin, and CSRF. With `agentRouterManagement=manage` (default), the ordinary main Agent can bind, rename, enable/disable and set routing permission through `delegation_agent_update`, and configure routes/task types through `delegation_router_update`; route targets still require `allowMainAgentRouting=true`. When binding, the main Agent may explicitly set `allow_main_agent_routing=true`; the default for new bindings remains off. Removing an instance requires `agentRouterAllowDelete=true`. The Owner can always perform the same operations in the settings page.
 - **Four-tab settings page**: **接入 Agent / Routing / Tasks / Usage** with `#agents`, `#routing`, `#tasks`, `#usage`; old `#models` maps to `#agents`. Default is Agents when no routable instance exists, otherwise Routing.
 
 ### Not in scope
 
 - Automatic Provider enumeration (`listProviders()` does not exist), auto-scanning or probing unknown CLIs.
 - Automatic plugin install/enable, controlled install, automatic login, or configuration editing.
-- AI-assisted onboarding jobs (V2.0; this release exposes `capabilities.aiOnboarding=false`).
+- Isolated AI-assisted onboarding sessions/jobs (V2.0; this release exposes `capabilities.aiOnboarding=false`; the main Agent currently configures instances directly with management tools).
 - Linked route cleanup on instance removal and first-agent one-click defaults (V1.1).
 - Generic CLI adapter, shared Agent SDK, dynamic slash commands, legacy compatibility.
 
@@ -43,6 +43,8 @@ Since 0.5.0 this plugin maintains only the new dynamic model and **no longer sup
 5. Use `delegate(task_type, task[, provider])`; Router still calls only DSH `startActivation()`.
 
 A CLI with no DSH Provider adapter cannot be onboarded this way. Router never builds shell commands or scans unknown binaries.
+
+With `agentRouterManagement=manage` (default), you can also ask the main Agent to configure installed Providers automatically. It uses `delegation_agent_update` and `delegation_router_update`; Router still does not enumerate unregistered Providers, so the Provider identifier comes from the user or is confirmed by the main Agent from the installed plugin's documentation.
 
 ## Settings
 
@@ -79,14 +81,14 @@ Router uses the current DSH profile as its data isolation unit, resolving the di
 |---|---|---|
 | `stateFile` | empty | Empty uses `<profileDir>/delegation-router-state.json`; an explicit path is deployment-owned |
 | `usageLedgerFile` | empty | Empty uses `<profileDir>/subagent-usage.json` |
-| `agentRouterManagement` | `manage` | Ordinary main Agent route-management permission: `off` / `read` / `routes` / `manage` |
-| `agentRouterAllowDelete` | `false` | Whether the main Agent may delete custom task types in `manage` mode |
+| `agentRouterManagement` | `manage` | Ordinary main Agent management permission: `off` / `read` / `routes` / `manage`; `manage` also allows managing routes, task types, triggers and subagent instances |
+| `agentRouterAllowDelete` | `false` | Whether the main Agent may delete custom task types or remove unreferenced subagent instances in `manage` mode |
 
 Install from repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.5.0.tgz
-dsh plugin --profile desktop add ./dsh-subagent-router-0.5.0.tgz
+npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.0.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.6.0.tgz
 ```
 
 ## Permissions and APIs
@@ -102,21 +104,22 @@ Settings HTTP APIs (Owner only, `auth: required`):
 
 All writes require strict same-origin and a random CSRF token delivered only in the Owner-only state response; tokens never enter logs/errors. Headless profiles without `webServer` have no management API but still load profile-owned data, run existing bindings, and record tasks/usage/prompts.
 
-Main Agent tools: `delegation_router_get` is read-only; `delegation_router_update` changes routes/task types only, cannot manage instances, and targets must have `allowMainAgentRouting=true`. `delegate(provider)` takes an Agent ID and requires an authorized target in the current route's primary/backup.
+Main Agent tools: `delegation_router_get` is read-only (returns the current revision and `permissions.canManageAgents` / `canRemoveAgents`); `delegation_agent_update` performs `bind` / `rename` / `enable` / `disable` / `set_routing_permission` / `remove` in `manage` mode; `delegation_router_update` changes routes/task types and targets must have `allowMainAgentRouting=true`. The main Agent can bind an instance with `allow_main_agent_routing=true` and then configure routes with the new revision. `delegate(provider)` takes an Agent ID and requires an authorized target in the current route's primary/backup.
 
 ## Compatibility and verification
 
 - Target host: DSH `0.4.0-rc.2`; `engines.dsh` is `>=0.4.0-rc.2 <0.5.0-0`.
 - `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router` covers pack → isolated-profile install → bundle registration → dump-config → web boot smoke.
 - Repository tests use locally resolved DSH `0.4.0-rc.1` tool packages; real `rc.2` host install/boot passed.
-- `npm test --workspace dsh-subagent-router` covers 37 tests: State v3, coordination locks/process races, manual bind, permissions/CSRF, route fallback, event ordering, native usage, headless, client bundle.
+- `npm test --workspace dsh-subagent-router` covers 39 tests: State v3, coordination locks/process races, manual bind, main-Agent auto-configuration and permission boundaries, permissions/CSRF, route fallback, event ordering, native usage, headless, client bundle.
 
 ### Headless boundary
 
 | Capability | Support |
 |---|---|
 | Profile-owned loading, existing bindings, routing/tasks/usage/prompts | Supported |
-| Automatic import of unowned data, Owner settings API, binding management, AI onboarding, installation | Not supported |
+| Automatic import of unowned data, Owner settings API, settings-page binding management, AI onboarding, installation | Not supported |
+| Main-Agent management tools | Available when the `tools` service exists and state is writable |
 
 ## Development
 

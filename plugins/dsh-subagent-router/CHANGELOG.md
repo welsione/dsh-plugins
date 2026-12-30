@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.6.0] - 2026-12-30
+
+### Added
+
+- **Main-Agent agent management**: in `agentRouterManagement=manage` mode the main Agent can now call `delegation_agent_update` to bind a registered Provider, rename, enable/disable, change `allowMainAgentRouting`, and remove an unreferenced instance when `agentRouterAllowDelete=true`. Binding still validates Provider registration/compatibility before writing.
+- The main Agent can bind with `allow_main_agent_routing=true` and configure routes in the next revision through `delegation_router_update`, enabling end-to-end automatic subagent setup without a separate onboarding job.
+- `delegation_router_get.permissions` now reports `canManageAgents` and `canRemoveAgents`.
+
+### Changed
+
+- The Agent empty state no longer shows the long manual-instructions paragraph, and the Routing tab no longer shows the blue “尚未接入可参与路由的子智能体” guidance banner.
+- Settings-page and tool share one agent-operation path and revision rules; Owner HTTP APIs require Owner + CSRF, while main-Agent tools require the manage mode and a root Agent.
+- Package version is `0.6.0`; READMEs, locales, plan addendum and test coverage updated for main-Agent auto-configuration.
+
+### Verified
+
+- `npm test --workspace dsh-subagent-router`: 39/39 passed (including main-Agent bind/authorize/route, management permission boundaries and allowDelete removal gating).
+- `npm run test:upgrade`: 19/19 passed.
+- `npm run build:client --workspace dsh-subagent-router`: client bundle built.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router`: pack, isolated-profile install, bundle registration, config layer and web boot smoke passed on real DSH 0.4.0-rc.2.
+
+
 ## [0.5.0] - 2026-12-30
 
 ### Breaking

@@ -559,7 +559,6 @@ function RouterPage({ embedded = false }) {
           {embedded ? <Text style={{ color: token.colorTextSecondary, fontSize: 13 }}>为不同类型的任务指定首选和备选子智能体，也可以新增自定义任务类型。</Text> : <span />}
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreateTaskType} disabled={busy || readOnly}>新增任务类型</Button>
         </Flex>
-        {!agents.some((agent) => agent.routable) ? (<Alert style={{ marginBottom: 12 }} type="info" showIcon message="尚未接入可参与路由的子智能体" description="先完成接入，再为本页任务类型选择首选与备选。" action={<Button size="small" onClick={() => changeTab('agents')}>前往接入</Button>} />) : null}
         {routeEditor}
         <Meta style={{ display: 'block', marginTop: 8 }}>仅 Router 在调用启动前的确定性预检失败时才自动启用备选；已开始启动后的失败不会自动切换或重试。</Meta>
       </div>
@@ -599,7 +598,7 @@ function RouterPage({ embedded = false }) {
         <div><Text strong style={{ fontWeight: 600 }}>接入子智能体</Text><div><Meta>已接入 {summary.total} · 可路由 {summary.routable} · 待验证 {summary.unverified} · 未注册 {summary.unregistered} · 需处理 {summary.needAction} · 已停用 {summary.disabled}</Meta></div></div>
         <Space wrap><Button icon={<ReloadOutlined />} loading={refreshing} onClick={() => { void refreshState(false).catch((error) => message.error(errorText(error))); }}>刷新状态</Button><Button type="primary" icon={<PlusOutlined />} onClick={openBindDrawer} disabled={busy || readOnly}>接入子智能体</Button></Space>
       </Flex>
-      {agents.length === 0 ? (<Empty description="还没有接入子智能体"><Paragraph type="secondary" style={{ maxWidth: 560, margin: '0 auto 12px' }}>先在 DSH 插件管理中安装并启用一个提供 DSH Provider 的子智能体插件，然后在此手动填写 Provider 标识完成绑定。只有 CLI、没有 Provider 插件的工具不会出现在这里，也不能由 Router 直接启动。</Paragraph><Button type="primary" icon={<PlusOutlined />} onClick={openBindDrawer} disabled={busy || readOnly}>接入子智能体</Button></Empty>) : (
+      {agents.length === 0 ? (<Empty description="还没有接入子智能体"><Button type="primary" icon={<PlusOutlined />} onClick={openBindDrawer} disabled={busy || readOnly}>接入子智能体</Button></Empty>) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: 12 }}>
           {agents.map((agent) => (
             <div key={agent.id} style={{ border: '1px solid ' + token.colorBorderSecondary, borderRadius: token.borderRadiusLG, background: token.colorBgContainer, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
