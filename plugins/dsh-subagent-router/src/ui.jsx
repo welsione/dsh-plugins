@@ -9,6 +9,10 @@ import {
   EditOutlined, DeleteOutlined, ReloadOutlined,
 } from '@ant-design/icons';
 import zhCN from 'antd/locale/zh_CN';
+import codexIcon from '../assets/provider-codex.svg';
+import antigravityIcon from '../assets/provider-antigravity.svg';
+import zcodeIcon from '../assets/provider-zcode.svg';
+import piIcon from '../assets/provider-pi.svg';
 
 const { Title, Text, Paragraph } = Typography;
 const NL = String.fromCharCode(10);
@@ -35,6 +39,7 @@ const ATTEMPT_STATUS_MAP = {
   interrupted: { label: '已中断', status: 'default' },
   unknown: { label: '结果未知', status: 'default' },
 };
+const PROVIDER_ICONS = { codex: codexIcon, antigravity: antigravityIcon, zcode: zcodeIcon, pi: piIcon };
 
 function num(n) { return typeof n === 'number' && isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—'; }
 function clock(d) { return typeof d === 'number' && d > 0 ? (d < 10 ? d.toFixed(2) : d.toFixed(1)) + 's' : '—'; }
@@ -106,15 +111,17 @@ function PromptBox({ children }) {
   const { token } = theme.useToken();
   return <div style={{ padding: '8px 10px', border: '1px solid ' + token.colorBorderSecondary, borderRadius: token.borderRadiusSM, background: token.colorFillAlter, color: token.colorTextSecondary, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{children}</div>;
 }
-function AgentAvatar({ name, size = 18 }) {
+function AgentAvatar({ name, providerName, size = 18 }) {
+  const icon = PROVIDER_ICONS[String(providerName || '').trim().toLowerCase()];
+  if (icon) return <img src={icon} width={size} height={size} alt="" draggable={false} style={{ display: 'block', flex: 'none', objectFit: 'contain' }} />;
   const letter = String(name || '?').trim().slice(0, 1).toUpperCase();
   return <Avatar size={size} style={{ flex: 'none', fontSize: Math.max(10, size - 8), background: 'rgba(128,128,128,.18)' }}>{letter}</Avatar>;
 }
-function AgentCell({ agentId, fallbackName, meta }) {
+function AgentCell({ agentId, providerName, fallbackName, meta }) {
   const label = fallbackName || agentId || '—';
   return (
     <Flex align="center" gap={8}>
-      <AgentAvatar name={label} size={18} />
+      <AgentAvatar name={label} providerName={providerName} size={18} />
       <div style={{ minWidth: 0 }}>
         <Text strong style={{ fontWeight: 500 }}>{label}</Text>
         {meta ? <div><Meta>{meta}</Meta></div> : null}
@@ -506,7 +513,7 @@ function RouterPage({ embedded = false }) {
   const agentLabel = (id, fallback) => agentById[id]?.name || fallback || id || '未归属';
   const typeLabel = (type, fallback) => (taskTypes[type] || fallback || type || '委派');
   const groupLabel = (groupId) => (draftGroups.find((group) => group.id === groupId)?.label) || (state?.settings?.groups || []).find((group) => group.id === groupId)?.label || groupId || '—';
-  const agentOptions = agents.map((agent) => ({ value: agent.id, label: <Flex align="center" gap={8}><AgentAvatar name={agent.name} size={16} /><span>{agent.name}</span></Flex> }));
+  const agentOptions = agents.map((agent) => ({ value: agent.id, label: <Flex align="center" gap={8}><AgentAvatar name={agent.name} providerName={agent.providerName} size={16} /><span>{agent.name}</span></Flex> }));
 
   function optionsForRoute(current, includeNone) {
     const options = includeNone ? [{ value: 'none', label: '不设置' }] : [{ value: '', label: '未配置' }];
@@ -519,7 +526,7 @@ function RouterPage({ embedded = false }) {
     if (option.value === '') return <span>未配置</span>;
     const agent = agentById[option.value];
     if (!agent) return <span>{option.label || option.value}</span>;
-    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} size={18} /><Flex vertical gap={0} style={{ minWidth: 0 }}><Text style={{ lineHeight: 1.35 }}>{agent.name}</Text><Meta>{agent.statusLabel}{agent.routable ? ' · ' + (agent.model || '模型未上报') : ''}</Meta></Flex></Flex>);
+    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} providerName={agent.providerName} size={18} /><Flex vertical gap={0} style={{ minWidth: 0 }}><Text style={{ lineHeight: 1.35 }}>{agent.name}</Text><Meta>{agent.statusLabel}{agent.routable && agent.model && agent.model !== '未上报' ? ' · ' + agent.model : ''}</Meta></Flex></Flex>);
   }
   const narrow = contentWidth > 0 && contentWidth < 600;
   const tiny = contentWidth > 0 && contentWidth < 420;
@@ -602,7 +609,7 @@ function RouterPage({ embedded = false }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: 12 }}>
           {agents.map((agent) => (
             <div key={agent.id} style={{ border: '1px solid ' + token.colorBorderSecondary, borderRadius: token.borderRadiusLG, background: token.colorBgContainer, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Flex justify="space-between" align="flex-start" gap={10}><Flex align="center" gap={10} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} size={32} /><Flex vertical gap={2} style={{ minWidth: 0 }}><Flex align="center" gap={6} wrap><Text strong style={{ fontSize: 15 }}>{agent.name}</Text></Flex><Space size={6} wrap><Badge status={agent.statusBadge} text={agent.statusLabel} /><Meta>引用 {(agent.usedByRoutes || []).length} 条路由</Meta></Space></Flex></Flex><Switch checked={agent.enabled} onChange={(checked) => { void setAgentEnabled(agent, checked); }} disabled={busy || readOnly} aria-label={'启用或停用' + agent.name} /></Flex>
+              <Flex justify="space-between" align="flex-start" gap={10}><Flex align="center" gap={10} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} providerName={agent.providerName} size={32} /><Flex vertical gap={2} style={{ minWidth: 0 }}><Flex align="center" gap={6} wrap><Text strong style={{ fontSize: 15 }}>{agent.name}</Text></Flex><Space size={6} wrap><Badge status={agent.statusBadge} text={agent.statusLabel} /><Meta>引用 {(agent.usedByRoutes || []).length} 条路由</Meta></Space></Flex></Flex><Switch checked={agent.enabled} onChange={(checked) => { void setAgentEnabled(agent, checked); }} disabled={busy || readOnly} aria-label={'启用或停用' + agent.name} /></Flex>
               <div style={{ display: 'grid', gridTemplateColumns: tiny ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 8 }}><div><Meta style={{ display: 'block' }}>模型</Meta><Text style={{ wordBreak: 'break-word' }}>{agent.model || '未上报'}</Text></div><div><Meta style={{ display: 'block' }}>额度</Meta><Text style={{ wordBreak: 'break-word' }}>{agent.quota?.staleNotice || agent.quota?.summary || '未上报'}</Text></div><div><Meta style={{ display: 'block' }}>近 7 天</Meta><Text>{usageTextFor(agent)}</Text></div></div>
               {!agent.enabled ? <Meta>已停用 · 原生工具仍可用</Meta> : null}
               {agent.status === 'unregistered' ? <Meta>尚未检测到 Provider 注册；请确认插件已安装并启用。</Meta> : null}
@@ -627,21 +634,22 @@ function RouterPage({ embedded = false }) {
     const last = [...attempts].reverse().find((attempt) => attempt.status === 'running' || attempt.status === 'starting') || attempts[attempts.length - 1];
     const id = last?.agentId || last?.provider || task.agentId || task.provider;
     const fallback = last?.agentDisplayName || last?.providerName || id;
+    const providerName = last?.providerName || task.providerName || agentById[id]?.providerName;
     let meta = attempts.length > 0 ? attempts.length + ' 次尝试' : '未派发';
     if (attempts.some((attempt) => attempt.slot === 'backup')) meta += ' · 已启用备选';
     if (attempts.some((attempt) => attempt.slot === 'command')) meta = '命令委派';
-    return { id, label: agentLabel(id, fallback), meta };
+    return { id, label: agentLabel(id, fallback), meta, providerName };
   }
   const taskColumns = [
     { title: '任务', key: 'task', render: (_, task) => (<Flex vertical gap={2}><Button type="link" size="small" style={{ padding: 0, height: 'auto', justifyContent: 'flex-start', fontWeight: 500 }} onClick={() => setDrawer({ type: 'task', id: task.id })}>{task.title}</Button><Meta>{typeLabel(task.type, task.typeLabel)}</Meta></Flex>) },
     { title: '状态', key: 'status', width: 110, render: (_, task) => statusBadge(task.status, TASK_STATUS_MAP) },
-    { title: '执行方', key: 'provider', width: 220, render: (_, task) => { const target = taskTarget(task); return <AgentCell agentId={target.id} fallbackName={target.label} meta={target.meta} />; } },
+    { title: '执行方', key: 'provider', width: 220, render: (_, task) => { const target = taskTarget(task); return <AgentCell agentId={target.id} providerName={target.providerName} fallbackName={target.label} meta={target.meta} />; } },
     { title: '用量', key: 'usage', align: 'right', width: 110, render: (_, task) => { const usage = taskUsage(task); if (usage.tokens === undefined) return <Meta>{task.attempts?.length ? '未上报' : '—'}</Meta>; return <Flex vertical align="flex-end"><Text>{num(usage.tokens)}</Text><Meta>{clock(usage.duration)}</Meta></Flex>; } },
   ];
   const usageColumns = [
     { title: '时间', key: 'at', width: 120, render: (_, record) => <Text style={{ whiteSpace: 'nowrap' }}>{formatClock(record.at)}</Text> },
     { title: '任务', key: 'task', render: (_, record) => (<Flex vertical gap={2}><Button type="link" size="small" style={{ padding: 0, height: 'auto', justifyContent: 'flex-start', fontWeight: 500 }} onClick={() => setDrawer({ type: 'record', id: record.id })}>{record.title}</Button><Meta>{typeLabel(record.type, record.typeLabel)}</Meta></Flex>) },
-    { title: '执行方', key: 'provider', width: 170, render: (_, record) => <AgentCell agentId={record.agentId} fallbackName={record.agentLabel} meta={record.source === 'native' ? '原生工具' : record.source === 'unassigned' ? '未归属' : ''} /> },
+    { title: '执行方', key: 'provider', width: 170, render: (_, record) => <AgentCell agentId={record.agentId} providerName={record.providerName} fallbackName={record.agentLabel} meta={record.source === 'native' ? '原生工具' : record.source === 'unassigned' ? '未归属' : ''} /> },
     { title: '模型', key: 'model', width: 170, render: (_, record) => <Text>{record.model || '未上报'}</Text> },
     { title: 'Tokens', key: 'total', align: 'right', width: 90, render: (_, record) => <Text>{num(record.total)}</Text> },
     { title: '耗时', key: 'duration', align: 'right', width: 80, render: (_, record) => <Text>{clock(record.duration)}</Text> },

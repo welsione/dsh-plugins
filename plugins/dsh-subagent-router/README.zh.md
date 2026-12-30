@@ -1,6 +1,6 @@
 # dsh-subagent-router（子智能体委派）
 
-> **0.6.0 — 动态子智能体接入**：支持手动绑定或由主 Agent 自动配置任意已注册的 DSH Provider、动态路由、真实的注册/兼容/观测状态、Profile 隔离的 State v3，以及 Owner 专属的四页签设置页。
+> **0.6.1 — 动态子智能体接入**：支持手动绑定或由主 Agent 自动配置任意已注册的 DSH Provider、动态路由、真实的注册/兼容/观测状态、Profile 隔离的 State v3，以及 Owner 专属的四页签设置页。
 
 [English](README.md) | 中文
 
@@ -11,13 +11,13 @@
 - 不再识别或提示旧共享 `$DSH_HOME/delegation-router-state.json`，也不会自动/手动导入它。
 - 不再支持 v1/v2 状态迁移、`.v1.bak`/`.v2.bak` 迁移备份、旧 Provider 配置字段（`codexProvider` 等）。
 - 不再注册 `/codex`、`/antigravity`、`/zcode`、`/pi` 斜杠命令，也不再装饰这四个宿主命令的图标/名称；统一使用 `delegate` 和设置页。
-- 旧的品牌图标资源不再随包发布。
 - State 只接受 **v3**。如果当前 profile 状态目录存在旧 schema 文件，它会进入只读错误态；请自行备份并移走后重新配置。旧共享文件保持原样但不再被读取。
 
 ## 当前能力
 
 - **接入 Agent**：第一个设置页签（`#agents`）。输入精确的 `providerName`，通过 DSH `getProvider()` 检查注册与兼容性后绑定；也可重命名、启停、查看详情、重新检查、移除未被路由引用的实例。在 `manage` 模式下，主 Agent 也可以通过 `delegation_agent_update` 自动完成这些配置。
 - **动态路由**：路由目标是 Router 的稳定 `agentId`，下拉选项来自当前接入实例；支持 `primary: null` 的未配置路由。新增子智能体 Provider 插件并注册后，绑定即可参与路由，不需要修改本插件源码。
+- **Provider 图标**：已接入的 Codex / Antigravity / ZCode / Pi 按 `providerName` 使用各自官方图标；未知 Provider 使用首字母头像兜底。
 - **状态真实展示**：已停用 / 未注册 / 状态未知 / 不兼容 / 未就绪 / 可用 / 已注册·待验证分别展示；模型、认证、用量、额度独立显示「未上报 / 不支持 / 不可用 / 过期」。没有用量或额度数据不代表实例不可用。
 - **模型仅来自真实上报**：模型显示取自该实例最近的 Provider 用量上报；未上报前显示「未上报」。不读取 Codex/AGY 的本地配置或日志，也不执行 CLI 探测。
 - **启动边界**：只有 Router 在调用 `startActivation()` 之前完成的确定性预检失败（实例不存在、停用、未注册、不兼容）才自动按路由切备选。已开始启动后的失败绝不自动回退或重试，提示词与工具描述也不再鼓励同轮自动补试。
@@ -87,8 +87,8 @@ Router 以当前 DSH profile 为数据隔离单元，从宿主 `profileContext.d
 安装（仓库根）：
 
 ```bash
-npm pack --workspace dsh-subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.0.tgz
-dsh plugin --profile desktop add ./dsh-subagent-router-0.6.0.tgz
+npm pack --workspace dsh-subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.1.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.6.1.tgz
 ```
 
 ## 权限与接口

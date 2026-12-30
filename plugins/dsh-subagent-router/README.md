@@ -1,6 +1,6 @@
 # dsh-subagent-router (Subagent delegation)
 
-> **0.6.0 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
+> **0.6.1 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
 
 English | [中文](README.zh.md)
 
@@ -11,13 +11,13 @@ Since 0.5.0 this plugin maintains only the new dynamic model and **no longer sup
 - It no longer detects, notices, or imports old shared `$DSH_HOME/delegation-router-state.json`.
 - v1/v2 state migration, `.v1.bak`/`.v2.bak` migration backups, and old Provider config fields (`codexProvider` etc.) are removed.
 - `/codex`, `/antigravity`, `/zcode`, `/pi` slash commands are no longer registered, and host command rows are no longer decorated. Use `delegate` and the settings page.
-- Legacy brand icon assets are no longer shipped.
 - State accepts **v3 only**. An old-schema state file in the current profile enters read-only error state; back it up and move it away, then configure again. Old shared files remain untouched but are never read.
 
 ## Capabilities
 
 - **接入 Agent (Onboard Agent)**: first settings tab (`#agents`). Enter an exact `providerName`; DSH `getProvider()` validates registration and compatibility before binding. Rename, enable/disable, inspect, recheck, and remove unreferenced instances. In `manage` mode the main Agent can automate these operations through `delegation_agent_update`.
 - **Dynamic routing**: route targets are stable Router `agentId`s; dropdown options come from current instances. `primary: null` is valid for unconfigured routes. Adding a registered Provider plugin enables routing without changing Router source.
+- **Provider icons**: onboarded Codex / Antigravity / ZCode / Pi instances use their official icons matched by `providerName`; unknown Providers fall back to initials.
 - **Truthful states**: disabled, unregistered, unknown, incompatible, not ready, ready, and registered/unverified are distinct. Model, auth, usage, and quota independently show unreported / unsupported / unavailable / stale. Missing usage or quota does not mean an Agent is unavailable.
 - **Model comes only from real reports**: the model display uses the latest usage report for that instance; before any report it shows unreported. Router does not read local Codex/AGY configs/logs or execute CLI probes.
 - **Start boundary**: Router may fall back only for deterministic pre-flight failures before calling `startActivation()` (missing, disabled, unregistered, incompatible). Any failure after start was invoked is never retried automatically, and prompts/tool descriptions no longer encourage same-turn retry.
@@ -87,8 +87,8 @@ Router uses the current DSH profile as its data isolation unit, resolving the di
 Install from repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.0.tgz
-dsh plugin --profile desktop add ./dsh-subagent-router-0.6.0.tgz
+npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.1.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.6.1.tgz
 ```
 
 ## Permissions and APIs
