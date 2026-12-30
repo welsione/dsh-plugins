@@ -24,7 +24,7 @@
 | <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 子智能体 | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
 | <img src="plugins/dsh-subagent-zcode/icon.svg" width="28" height="28" align="center"> [dsh-subagent-zcode](plugins/dsh-subagent-zcode/README.zh.md) | `0.1.0` | 子智能体 | 把 `zcode` 作为一次性编码子智能体接入 DSH，提供 `subagent_zcode` 工具 |
 | <img src="plugins/dsh-subagent-pi/icon.svg" width="28" height="28" align="center"> [dsh-subagent-pi](plugins/dsh-subagent-pi/README.zh.md) | `0.1.0` | 子智能体 | 把 `pi` 作为一次性编码子智能体接入 DSH，提供 `subagent_pi` 工具 |
-| <img src="plugins/dsh-subagent-router/icon.svg" width="28" height="28" align="center"> [dsh-subagent-router](plugins/dsh-subagent-router/README.zh.md) | `0.3.0` | 子智能体委派 | 斜杠命令 `/codex` `/antigravity` `/zcode` `/pi` + `delegate` 路由工具（首选/备选、启动失败回退）+ 自定义任务类型与主 Agent 路由管理 + 统一 Ant Design 设置页（委派路由 / 模型与额度 / 任务 / 用量记录） |
+| <img src="plugins/dsh-subagent-router/icon.svg" width="28" height="28" align="center"> [dsh-subagent-router](plugins/dsh-subagent-router/README.zh.md) | `0.4.0` | 子智能体委派 | 通用子智能体接入：手动绑定任意已注册 DSH Provider、动态路由与状态展示、Profile 隔离 State v3、稳定任务/用量归因、旧快捷命令 `/codex` `/antigravity` `/zcode` `/pi` + `delegate`、主 Agent 受限路由管理与四页签设置页（接入 Agent / 路由 / 任务 / 用量记录） |
 | <img src="plugins/dsh-model-router/icon.svg" width="28" height="28" align="center"> [dsh-model-router](plugins/dsh-model-router/README.md) | `0.0.10` | 模型路由 | 一个逻辑 ModelID 汇聚多家供应商候选链：首 token 前故障转移与冷却、三档候选链、设置面板管理 |
 | <img src="plugins/dsh-mmx-bridge/icon.svg" width="28" height="28" align="center"> [dsh-mmx-bridge](plugins/dsh-mmx-bridge/README.md) | `1.0.10` | 多模态桥接 | 一个 `mmx_bridge` 工具覆盖 MiniMax 全模态：看图、画图、视频、语音、音乐、翻唱、搜索、查额度 |
 
@@ -46,12 +46,12 @@ npm run pack:antigravity && dsh plugin --profile desktop add ./dsh-subagent-anti
 npm run pack:codex      && dsh plugin --profile desktop add ./deepseek-ai-dsh-subagent-codex-0.4.0-rc.1-dsh.1.tgz
 npm run pack:zcode       && dsh plugin --profile desktop add ./dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi          && dsh plugin --profile desktop add ./dsh-subagent-pi-0.1.0.tgz
-npm run pack:subagent-router && dsh plugin --profile desktop add ./dsh-subagent-router-0.3.0.tgz
+npm run pack:subagent-router && dsh plugin --profile desktop add ./dsh-subagent-router-0.4.0.tgz
 npm run pack:model-router && dsh plugin --profile desktop add ./welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge   && dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz
 ```
 
-- `/antigravity` 需要先安装上面的 Antigravity 子智能体插件；`/zcode`、`/pi` 分别需要安装 `dsh-subagent-zcode`、`dsh-subagent-pi`；`/codex` 使用本仓库的 `dsh-subagent-codex` fork；其它插件的依赖与配置见各自 README。
+- Router 0.4.0 在首次使用前需在设置页「接入 Agent」手动绑定已注册的 Provider；旧四命令只对迁移保留的 legacy 实例生效，新手动绑定不会恢复旧别名。`/antigravity` 需要先安装上面的 Antigravity 子智能体插件；`/zcode`、`/pi` 分别需要安装 `dsh-subagent-zcode`、`dsh-subagent-pi`；`/codex` 使用本仓库的 `dsh-subagent-codex` fork；其它插件的依赖与配置见各自 README。
 - 默认配置允许 Antigravity / ZCode / pi 自主改文件、执行命令，请在可信工作区使用（[Antigravity](plugins/dsh-subagent-antigravity/README.zh.md#权限与数据-permissions--data) · [ZCode](plugins/dsh-subagent-zcode/README.zh.md#权限与数据-permissions--data) · [pi](plugins/dsh-subagent-pi/README.zh.md#权限与数据-permissions--data)）。
 - 也可以在 DSH Desktop 的 **插件 → 添加插件** 里选择插件目录。
 
@@ -91,7 +91,7 @@ npm run test:upgrade        # DSH 自动升级脚本
 npm run pack:antigravity    # 产出 dsh-subagent-antigravity-0.2.0.tgz
 npm run pack:zcode          # 产出 dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi             # 产出 dsh-subagent-pi-0.1.0.tgz
-npm run pack:subagent-router # 产出 dsh-subagent-router-0.3.0.tgz
+npm run pack:subagent-router # 产出 dsh-subagent-router-0.4.0.tgz
 npm run pack:model-router   # 产出 welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge     # 产出 dsh-mmx-bridge-1.0.10.tgz
 ```

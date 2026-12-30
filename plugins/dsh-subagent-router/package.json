@@ -1,8 +1,8 @@
 {
   "name": "dsh-subagent-router",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "Subagent delegation",
-  "description": "Subagent delegation for DeepSeek Harness: a delegate tool with preferred/backup routing, explicit /codex /antigravity /zcode /pi commands, and a unified route, task and usage settings page.",
+  "description": "Dynamic subagent onboarding and delegation router for DeepSeek Harness: manual Provider binding, truthful Agent status, profile-scoped State v3, Owner APIs, legacy shortcuts and a four-tab settings page.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -28,12 +28,13 @@
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0"
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
     "pack:check": "npm pack --dry-run",
-    "build:client": "node scripts/build-client.mjs"
+    "build:client": "node scripts/build-client.mjs",
+    "prepack": "npm run build:client"
   },
   "keywords": [
     "dsh-plugin",

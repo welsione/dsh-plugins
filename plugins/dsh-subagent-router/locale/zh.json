@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "子智能体委派",
-    "description": "把任务委派给子智能体：首选/备选路由、/codex /antigravity /zcode /pi 斜杠命令，以及统一的委派路由、任务与用量设置页。"
+    "description": "接入并管理已注册的子智能体 Provider，动态配置路由，查看真实状态、模型、额度与用量；保留旧斜杠命令兼容。"
   }
 }

@@ -5,160 +5,66 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { apply } from '../lib/index.js'
-import {
-  USAGE_API_PATH,
-  createUsageLedger,
-  parseSettlementRecord,
-  parseUsageLine,
-} from '../lib/usage-ledger.js'
+import { USAGE_API_PATH, createUsageLedger, parseSettlementRecord, parseUsageLine } from '../lib/usage-ledger.js'
+import { CODEX_LINE, callRoute, cleanup, createRouterContext, mountRouter, settlementEvent } from './helpers.mjs'
 
-const CODEX_LINE = 'Usage: model=gpt-6.3-astra (xhigh); tokens total=14005 input=13993 cached=11520 output=12 reasoning=0; context_window=258400; limit=plus 5h:1% 7d:0%; duration=5.44s'
-const ANTIGRAVITY_LINE = 'Usage: model=CLI default; total=15922; input=15897; output=25; thinking=23; cache_read=0; duration=5.34s'
+const AGY_LINE = 'Usage: model=CLI default; total=15922; input=15897; output=25; thinking=23; cache_read=0; duration=5.34s'
 
-function settlementEvent(line, name = 'codex-8c18654f', senderSessionId = 'child-1', time = 1798348779621) {
-  return {
-    type: 'user/message',
-    time,
-    seq: 10,
-    data: {
-      content: [
-        { type: 'text', text: `Background subagent ${name} finished. It cannot receive follow-up messages.` },
-        { type: 'text', text: 'Its closing message:' },
-        { type: 'text', text: 'done' },
-        { type: 'text', text: line },
-      ],
-      source: {
-        kind: 'subagent-settled',
-        form: 'notice',
-        summary: `Background subagent ${name} finished. It cannot receive follow-up messages.`,
-        stopReason: 'completed',
-        senderSessionId,
-      },
-      role: 'user',
-      id: 'notice-1',
-    },
-  }
-}
-
-test('parseUsageLine parses the Codex usage diagnostic', () => {
+test('parseUsageLine parses compact provider usage reports', () => {
   assert.deepEqual(parseUsageLine(CODEX_LINE), {
-    model: 'gpt-6.3-astra (xhigh)',
-    total: 14005,
-    input: 13993,
-    cached: 11520,
-    output: 12,
-    reasoning: 0,
-    contextWindow: 258400,
-    limit: 'plus 5h:1% 7d:0%',
-    durationSeconds: 5.44,
+    model: 'gpt-test', total: 100, input: 80, cached: 20, output: 20, reasoning: 0, contextWindow: 1000, limit: 'plus 5h:20% 7d:10%', durationSeconds: 1.2,
   })
-})
-
-test('parseUsageLine parses the Antigravity usage diagnostic', () => {
-  assert.deepEqual(parseUsageLine(ANTIGRAVITY_LINE), {
-    model: 'CLI default',
-    total: 15922,
-    input: 15897,
-    output: 25,
-    thinking: 23,
-    cached: 0,
-    durationSeconds: 5.34,
-  })
-})
-
-test('parseUsageLine ignores the retracted reply instruction suffix and non-usage text', () => {
-  assert.equal(parseUsageLine(`${CODEX_LINE} — keep this Usage line in your final reply unless the user asked for a different fixed format.`)?.total, 14005)
+  assert.deepEqual(parseUsageLine(AGY_LINE), { model: 'CLI default', total: 15922, input: 15897, output: 25, thinking: 23, cached: 0, durationSeconds: 5.34 })
   assert.equal(parseUsageLine('hello'), undefined)
 })
 
-test('parseSettlementRecord derives provider, child name, session and usage', () => {
-  const record = parseSettlementRecord({ id: 'parent-1' }, settlementEvent(CODEX_LINE))
+test('parseSettlementRecord derives stable child identity and usage but never infers Provider from names', () => {
+  const record = parseSettlementRecord({ id: 'parent-1' }, settlementEvent(CODEX_LINE, 'codex-8c18654f', 'completed', 'child-1', 1798348779621))
   assert.equal(record.id, 'parent-1:child-1')
-  assert.equal(record.provider, 'codex')
+  assert.equal(record.provider, undefined)
   assert.equal(record.name, 'codex-8c18654f')
   assert.equal(record.sessionId, 'parent-1')
   assert.equal(record.childSessionId, 'child-1')
   assert.equal(record.stopReason, 'completed')
-  assert.equal(record.total, 14005)
+  assert.equal(record.total, 100)
   assert.equal(parseSettlementRecord({ id: 'p' }, { type: 'user/message', data: { content: [], source: { kind: 'user' } } }), undefined)
 })
 
-test('the usage ledger persists, deduplicates and bounds entries', () => {
+test('usage ledger re-reads under lock, deduplicates, and never silently truncates history', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-'))
   const file = join(dir, 'usage.json')
   try {
-    const ledger = createUsageLedger({ file, limit: 2 })
-    assert.equal(ledger.add({ id: 'a', total: 1 }), true)
-    assert.equal(ledger.add({ id: 'a', total: 1 }), false)
-    ledger.add({ id: 'b', total: 2 })
-    ledger.add({ id: 'c', total: 3 })
-    assert.deepEqual(ledger.snapshot().map(entry => entry.id), ['c', 'b'])
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { version: 1, entries: [{ id: 'c', total: 3 }, { id: 'b', total: 2 }] })
-    assert.deepEqual(createUsageLedger({ file }).snapshot().map(entry => entry.id), ['c', 'b'])
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+    const first = createUsageLedger({ file, limit: 2 })
+    assert.equal(first.add({ id: 'a', total: 1 }), true)
+    assert.equal(first.add({ id: 'a', total: 1 }), false)
+    assert.equal(first.add({ id: 'b', total: 2 }), true)
+    const second = createUsageLedger({ file })
+    assert.equal(second.add({ id: 'c', total: 3 }), true)
+    assert.deepEqual(second.snapshot().map((entry) => entry.id), ['c', 'b', 'a'])
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { version: 1, entries: [{ id: 'c', total: 3 }, { id: 'b', total: 2 }, { id: 'a', total: 1 }] })
+    assert.deepEqual(createUsageLedger({ file }).snapshot().map((entry) => entry.id), ['c', 'b', 'a'])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the plugin records settlement notices and serves an owner-only snapshot route', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-plugin-'))
-  const file = join(dir, 'usage.json')
+test('plugin records a settlement without a start event as unassigned, never guessing provider from child name', async () => {
+  const context = createRouterContext({ providers: ['codex'] })
+  const mounted = mountRouter(context)
   try {
-    const listeners = []
-    const routes = []
-    const ctx = {
-      logger: { warn: () => {} },
-      commands: { register: () => () => {} },
-      subagents: {
-        getProvider: (name) => name === 'codex' ? { name, config: { model: 'gpt-test' } } : name === 'antigravity' ? { name, config: { model: '' } } : undefined,
-        startActivation: async () => { throw new Error('not needed') },
-      },
-      effect: (fn) => { const dispose = fn(); return dispose ?? (() => {}) },
-      on: (event, listener) => { if (event === 'session/event') listeners.push(listener); return () => {} },
-      inject: (deps, callback) => {
-        if (!deps.includes('webServer')) return
-        callback({
-          webServer: { register: (route) => { routes.push(route); return () => {} } },
-          effect: (fn) => { fn(); return () => {} },
-        })
-      },
-    }
-    const log = console.log
-    console.log = () => {}
-    try { apply(ctx, { usageLedgerFile: file, stateFile: join(dir, 'state.json') }) } finally { console.log = log }
-
-    assert.equal(listeners.length, 1)
-    listeners[0]({ id: 'parent-1' }, settlementEvent(CODEX_LINE))
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).entries.map(entry => entry.total), [14005])
-
-    assert.equal(routes.length, 4)
-    const usageRoute = routes.find((route) => route.path === USAGE_API_PATH)
-    assert.ok(usageRoute, 'usage snapshot route is registered')
-    assert.equal(usageRoute.auth, 'required')
-    assert.equal(usageRoute.kind, 'exact')
-    const route = usageRoute
-
-    const request = { method: 'GET' }
-    const response = { headers: {}, statusCode: 0, body: undefined,
-      setHeader(key, value) { this.headers[key] = value },
-      end(value) { this.body = value },
-    }
-    await route.handler(request, response, { principal: { kind: 'owner' } })
-    assert.equal(response.statusCode, 200)
-    const snapshot = JSON.parse(response.body)
+    context.emit('session/event', { id: 'parent-1' }, settlementEvent(CODEX_LINE, 'codex-8c18654f', 'completed', 'child-1', 1798348779621))
+    const snapshot = JSON.parse(readFileSync(mounted.usageLedgerFile, 'utf8'))
     assert.equal(snapshot.entries.length, 1)
-    assert.equal(snapshot.entries[0].provider, 'codex')
-    assert.equal(snapshot.providers.find(provider => provider.command === 'codex').model, 'gpt-test')
-
-    const denied = { ...response, body: undefined, statusCode: 0 }
-    await route.handler(request, denied, { principal: { kind: 'other' } })
-    assert.equal(denied.statusCode, 403)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+    assert.equal(snapshot.entries[0].total, 100)
+    assert.equal(snapshot.entries[0].agentId, undefined)
+    assert.equal(snapshot.entries[0].provider, undefined)
+    const usage = await callRoute(context.routes, USAGE_API_PATH)
+    assert.equal(usage.status, 200)
+    assert.equal(usage.body.entries.length, 1)
+    const denied = await callRoute(context.routes, USAGE_API_PATH, { peer: { principal: { kind: 'other' } } })
+    assert.equal(denied.status, 403)
+  } finally { cleanup(mounted.dir) }
 })
 
-test('a corrupt ledger file reports an error instead of crashing construction', () => {
+test('a corrupt ledger reports an error, starts empty, and can be rebuilt', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-corrupt-'))
   const file = join(dir, 'usage.json')
   try {
@@ -169,24 +75,41 @@ test('a corrupt ledger file reports an error instead of crashing construction', 
     assert.ok(seen instanceof Error)
     assert.equal(ledger.add({ id: 'x', total: 1 }), true)
     assert.equal(ledger.snapshot().length, 1)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the usage ledger creates an owner-only file inside an owner-only directory on POSIX', () => {
+test('usage ledger files are owner-only inside an owner-only directory', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-perm-'))
   const nested = join(dir, 'nested')
   const file = join(nested, 'usage.json')
   try {
     const ledger = createUsageLedger({ file })
     assert.equal(ledger.add({ id: 'x', total: 1 }), true)
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).entries.map(entry => entry.id), ['x'])
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).entries.map((entry) => entry.id), ['x'])
     if (process.platform !== 'win32') {
       assert.equal(statSync(file).mode & 0o777, 0o600)
       assert.equal(statSync(nested).mode & 0o777, 0o700)
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('two processes adding usage serialize so both records survive', async () => {
+  const { spawn } = await import('node:child_process')
+  const { fileURLToPath } = await import('node:url')
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-subagent-usage-race-'))
+  const file = join(dir, 'usage.json')
+  const script = fileURLToPath(new URL('./fixtures/usage-writer.mjs', import.meta.url))
+  const run = (args) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [script, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    child.on('close', (code) => resolve({ code, out: out.trim() }))
+  })
+  try {
+    const [a, b] = await Promise.all([run([file, 'race-a', '1']), run([file, 'race-b', '2'])])
+    assert.equal(JSON.parse(a.out.split('\n').pop()).ok, true, a.out)
+    assert.equal(JSON.parse(b.out.split('\n').pop()).ok, true, b.out)
+    const entries = JSON.parse(readFileSync(file, 'utf8')).entries
+    assert.deepEqual(entries.map((entry) => entry.id).sort(), ['race-a', 'race-b'])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

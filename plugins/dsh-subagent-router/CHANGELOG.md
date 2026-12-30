@@ -4,51 +4,36 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
-
-### Changed
-
-- `plan`（规划与架构）默认描述和提示词现在明确包含下一步规划、路线与优先级建议，并说明这类问题不要当作简单问答直接回答；同时补充 `下一步`、`接下来`、`优先级`、`路线`、`安排建议` 等兜底提醒关键词。升级时只自动更新仍保持旧版默认值的 `plan` 配置，用户自定义内容不变。
-- `delegate` 新增可选 `provider` 参数（仅允许当前任务路由的首选/备选提供方 key），用于首选中途失败后的备选重试；系统提示与工具描述同步说明该重试路径仍走 router，保证任务账本和用量记录连续。
-
-### Fixed
-
-- 子代理失败结算通知（如 `Background subagent <name> failed before it finished.`）现在会正确匹配对应 attempt/task，记录安全失败诊断并将任务从 `running` 收敛为 `failed`。
-- `delegation_router_get` 不再返回带 `undefined` 的 `store.error` 字段，修复 DSH PTC 会话中的 `value is not lossless JSON` 错误。
-
-### Verified
-
-- Audited against DSH `0.4.1-alpha.1` (no plugin code change): the Host and Client APIs used here (`ctx.commands.register`, `ctx.subagents.getProvider` / `startActivation`, `ctx.tools.register` + `defineTool`, `ctx.systemPrompt.section`, `ctx.on('agent/pre-step'|'session/event')`, `ctx.inject(['webServer'])`, `ctx.commandUi.candidates()`, `ctx.slots`, `ctx.locale`) are unchanged from `0.4.0-rc.2`; `dsh-tool-subagent`'s new optional `allowParentModel` setting keeps the existing `cordis.patch.yml` rows (`provider`, `toolName`, `maxDepth: provider-managed`) valid; Cordis `bail`/`serial` false handling, `FiberError`, fiber liveness/signal and the unrelated `agentPresets.select`, DeepSeek account split, binary browser results, session inbox/admitting, sidebar preview and workspace installation-directory changes do not require edits. `@deepseek-ai/dsh-tools`/`dsh-llm` imported helpers are unchanged, and the plugin does not use `ctx.fs`; the target startup log confirms commands, tools and settings routes register and the plugin reports ready.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`.
-- Audited against DSH `0.4.0-rc.2`: the target upgrade guide only changes POSIX new-text-file permissions from `0600` to `0644` for `write`/`apply_patch`/`ctx.fs.writeText`; the Host and Client APIs used here (`ctx.commands`, `ctx.subagents`, `ctx.tools`, `ctx.systemPrompt`, `ctx.on('agent/pre-step'|'session/event'|'loader/volatile-update')`, `ctx.inject(['webServer'])`, `ctx.commandUi.candidates()`, `ctx.slots`, `ctx.locale`) are unchanged from `0.4.0-rc.1`, and the plugin does not use `ctx.fs`. Persisted router state, migration backups and usage ledger now use owner-only permissions (`0600` files, `0700` newly created directories) to follow the rc.2 guidance.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-rc.1` and `0.4.0-rc.2`.
-- Audited against DSH `0.4.0-rc.1` (no plugin code change): the target upgrade guide adds only the TypeScript-only `@deepseek-ai/dsh-llm/types` declaration move, and package-by-package source comparison against `0.4.0-alpha.3` shows `ctx.commands.register()`, `ctx.subagents.getProvider()` / `ctx.subagents.startActivation()` (`delivery: 'parent'`, `label`, `name`, `parent`, `signal`) and the client `ctx.commandUi.candidates()` / `ctx.locale` interfaces are unchanged; there are no TypeScript declarations, so no migration is required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.3` and `0.4.0-rc.1`.
-- Audited against DSH `0.4.0-alpha.3`: the upgrade guide only moves LLM map declarations to `@deepseek-ai/dsh-llm/types` (TypeScript-only); `ctx.commands`, `ctx.subagents.startActivation` (`delivery: 'parent'`) and the `ctx.commandUi.candidates()` client decoration remain unchanged from `0.4.0-alpha.2`; no plugin code change required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2` and `0.4.0-alpha.3`.
-- Audited against DSH `0.4.0-alpha.2`: Host command registration (`ctx.commands`) and external subagent activation (`ctx.subagents.startActivation` with `delivery: 'parent'`) are unchanged from `0.4.0-alpha.1`; the browser half still decorates `ctx.commandUi.candidates()` rows while `dsh-client-ui-commands` now extends the `CommandUi` service definition from `@deepseek-ai/dsh-client-commands`. No plugin code change required.
-- `node scripts/dsh-upgrade/validate.mjs --only dsh-subagent-router` passes pack, install, bundle registration, `--dump-config` layer and web profile boot smoke on DSH `0.3.0-rc.5`, `0.4.0-alpha.1` and `0.4.0-alpha.2`.
+## [0.4.0] - 2026-12-30
 
 ### Added
 
-- Custom task types: router state schema v2 stores user-defined task types (id, label, description, delegation hint, trigger keywords, group, order) alongside built-in presets; the settings page can add, edit, disable and delete custom types, with per-type primary/backup routes. Built-in IDs stay stable and cannot be deleted.
-- Main Agent route management: `delegation_router_get` and `delegation_router_update` tools share the same validation/persistence layer as the settings page. Supports `set_route`, `set_enabled`, `set_triggers`, `create_task_type`, `update_task_type`, `delete_task_type` and `reset_task_type`, with batch atomicity, `dry_run`, `revision` optimistic locking and request-level permission checks. Config: `agentRouterManagement` (default `manage`), `agentRouterAllowDelete` (default `false`).
-- `POST /api/delegation-router/preview` for side-effect-free draft validation and prompt preview; settings API now accepts `operations` + `revision` and returns structured error codes (`REVISION_CONFLICT`, `UNKNOWN_TASK_TYPE`, `INVALID_PROVIDER`, `PERSIST_FAILED`, ...).
+- **Generic Agent onboarding**: first settings tab `接入 Agent` with manual Provider binding, rename, enable/disable, recheck, remove (unreferenced only), truthful Agent/status views, legacy import banner, and conflict resolver. No Provider list is hard-coded in routing.
+- **Dynamic routing and execution**: route targets use stable `agentId`s; no default Codex routes; only deterministic pre-start failures fall back; post-start failures never retry; prompt/tool descriptions and pre-step reminders use the same eligibility and no longer encourage mid-run retry.
+- **State v3 + object**: `settings.agents`, `allowMainAgentRouting`, `bindingEpoch`, `primary: null` unconfigured routes, retired ID tracking; strict read validation allows preserved dangling refs while validating changed targets; all settings writes require `expectedRevision`.
+- **Stable task/usage attribution**: tasks and attempts are persisted before start; childId/runId/senderSessionId lifecycle linkage; native-tool runs; usage ledger no longer infers Provider from child names or silently truncates history.
+- **Owner APIs and security**: `/agents/check`, `/agents/update`, `/migrate`; Owner + strict same-origin + per-process CSRF token; safe error projections and no raw Provider failures persisted.
+- **Profile dataset**: state/usage are scoped to `profileContext.dir`; cross-process lock with re-read/merge; explicit legacy shared import; versioned v1/v2 migration with `.v1.bak`/`.v2.bak` and unique suffix on differing backups.
+- **Tests**: 49 tests including state/migration, process-race locks, security, route fallback, event races, concurrency, native usage, legacy import and headless.
 
 ### Changed
 
-- Persisted router state, migration backups and the usage ledger are written owner-only (`0600`; newly created parent directories `0700`), and existing router state files are replaced atomically with those private permissions. This is compatible across the whole DSH matrix because it uses Node's `fs` directly and does not depend on DSH's `ctx.fs.writeText` defaults.
-- **Renamed plugin**: `dsh-subagent-commands` → `dsh-subagent-router`. The package name, plugin directory, Cordis row id (`subagent-router`), server plugin name, client module id, locale namespace, bundle settings key and root scripts were updated. Existing profiles must replace the old dependency/bundle and any `cordis.patch.yml` override row id; `delegation-router-state.json` is unchanged.
-- System prompt, delegate tool validation and pre-step reminders are generated from the current task-type definitions; custom trigger keywords use literal matching.
-- Provider Pi is no longer guessed as local from model-name substrings and is no longer forced to have no backup; the settings page no longer labels Pi as local or disables its backup selector.
-- Router state writes are transactional: failed persistence now throws and leaves memory unchanged; persisted state includes `revision`; mutations reload from disk first so concurrent instances do not clobber newer settings or tasks. Corrupt or future-version files become read-only instead of being overwritten; v1 files are backed up as `.v1.bak` before the first v2 write.
+- **Breaking**: State v2 upgrades to State v3 on first write; profile-scoped default paths replace shared `$DSH_HOME` defaults; fresh profiles start with zero agents and disabled routes; old four Provider config fields are migration inputs only; fresh manual bindings do not restore `/codex` etc.; the old settings content model is folded into four tabs (`接入 Agent / 路由 / 任务 / 用量记录`), with `#models` redirected to `#agents`.
+- Removed auto catch-all backup on start failures; minimal fallback is limited to deterministic prechecks. Router stop/delete/reload no longer aborts accepted activations.
+- `delegation_router_update` refuses Agent management and unauthorized targets; `delegate(provider)` requires route membership and `allowMainAgentRouting`; `lib/client.js` is rebuilt by `prepack`; package version is `0.4.0`.
+- `engines.dsh` narrowed to `>=0.4.0-rc.2 <0.5.0-0`; Docs rewritten for V1.0; V1.1 linked deletion and V2 AI onboarding are explicitly out of scope.
 
 ### Fixed
 
-- `createUsageLedger` no longer throws a temporal-dead-zone ReferenceError when the ledger file is corrupt or unreadable.
-- Settings saves no longer leave the `delegate` tool description stale; the tool description is now route-agnostic and dynamic routing is validated at execution time.
-- Per-type route edits no longer read or overwrite a group's first task type (the old 「摘要、提取与样板」 grouping bug).
-- Plugin tests now isolate `stateFile` and `usageLedgerFile` in temporary directories and no longer touch the real `~/.dsh` state.
+- Failed settlements and no-Usage settlements still finish tasks; late/out-of-order start/end events cannot misattribute concurrent runs; raw Provider errors and secret canaries do not enter Router state/log/API.
+- Corrupt or future state files stay read-only with original bytes intact; bad existing migration backups are never overwritten; settings updates cannot drop agents/tasks.
+
+### Verified
+
+- `npm test --workspace dsh-subagent-router`: 49/49 passed.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router`: pack, isolated-profile install, bundle registration, config layer and web boot smoke passed on real DSH 0.4.0-rc.2.
+- `npm run build:client` and `prepack` rebuild the 1.1 MB client bundle; client module tests 8/8 passed.
+
 
 ## [0.3.0] - 2026-12-29
 

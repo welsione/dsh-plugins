@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Subagent delegation",
-    "description": "Delegate tasks to subagents with preferred/backup routing, /codex /antigravity /zcode /pi commands, and a unified route, task and usage settings page."
+    "description": "Onboard registered subagent Providers, configure dynamic routing, and inspect truthful status, models, quotas and usage; legacy slash commands remain compatible."
   }
 }

@@ -1,198 +1,129 @@
 # dsh-subagent-router (Subagent delegation)
 
-> **0.3.0 — merged into one subagent delegation plugin**: slash commands + the `delegate` routing tool + one Ant Design settings page (**Plugins → 子智能体委派 → 设置**: routing rules / models & quota / tasks / usage).
+> **0.4.0 — V1.0 generic subagent onboarding**: manually bind any registered DSH Provider, dynamic routing, truthful registration/compatibility/observation states, profile-scoped State v3, and an owner-only Agents settings page.
 
+English | [中文](README.zh.md)
 
-Four explicit subagent slash commands for DeepSeek Harness: `/codex <task>`,
-`/antigravity <task>`, `/zcode <task>` and `/pi <task>`. They bypass the parent model's tool-selection step and
-hand the task straight to the matching registered subagent provider.
+## What this release does
 
-[中文](README.zh.md) | English
+- **接入 Agent (Onboard Agent)**: the first settings tab (`#agents`). Enter an exact `providerName`; DSH `getProvider()` validates registration and compatibility before binding. Rename, enable/disable, recheck, and remove unreferenced instances.
+- **Dynamic routing**: route targets are stable Router `agentId`s, and dropdown options come from current instances. `primary: null` is valid for unconfigured routes. Adding a registered Provider plugin enables routing without changing Router source.
+- **Truthful states**: disabled, unregistered, unknown, incompatible, not ready, ready, and registered/unverified are distinct. Model, auth, usage, and quota independently show unreported / unsupported / unavailable / stale. Missing usage or quota does not mean an Agent is unavailable.
+- **Start boundary**: Router may fall back only for deterministic pre-flight failures before calling `startActivation()` (missing, disabled, unregistered, incompatible). Any failure after start was invoked is **never retried automatically**, and prompts no longer encourage same-turn retry.
+- **Stable task/usage attribution**: task and attempt are persisted before start; late/out-of-order events are joined by `childId`, `runId`, and `senderSessionId`. Lifecycle events provide identity only; token usage comes only from Provider reports. Missing usage shows unreported; Provider identity is never guessed from child-name prefixes.
+- **Profile isolation**: state and usage ledger (and future onboarding data) are scoped to the current DSH profile; writes use a cross-process lock and re-read/merge inside it. Legacy shared state is never treated as profile authority; import requires explicit Owner confirmation.
+- **Permissions**: settings APIs require Owner, same-origin, and CSRF. `allowMainAgentRouting` defaults off; the ordinary main Agent can only assign authorized targets through `delegation_router_update` and cannot manage instances, CLI, environment, or Provider configuration.
+- **Migration**: v1/v2 migrate to State v3 with old default semantics and preserved explicit unknown route refs; `.v1.bak`/`.v2.bak` backups never overwrite differing older backups; legacy Provider config fields are one-time migration inputs only.
+- **Legacy shortcuts**: `/codex`, `/antigravity`, `/zcode`, `/pi` remain, but work only for existing, enabled, compatible legacy instances. A fresh manual binding does not restore an old alias.
+- **Settings tabs**: fixed four tabs **接入 Agent / Routing / Tasks / Usage** with `#agents`, `#routing`, `#tasks`, `#usage`; old `#models` maps to `#agents`. Default is Agents when no routable instance exists, otherwise Routing; refresh/enable/disable does not force a tab change.
 
-## Overview
+### Not in V1.0
 
-- The default system prompt directs the main model to prefer `delegate` for enabled task types (built-in: planning/architecture, code review, hard debugging, second opinions, summary, extraction and boilerplate). Task types, their hints and trigger keywords can be added, edited, disabled and deleted from the settings page. The experimental **规划与评审提醒** trigger injects a lightweight reminder for built-in patterns or custom keywords without starting a subagent automatically.
-- The main Agent can read and update delegation routing and task types through `delegation_router_get` / `delegation_router_update` (controlled by `agentRouterManagement`, default `manage`; deleting custom task types is off by default). Updates use a `revision` optimistic lock, atomic batch validation and support `dry_run`.
-- `/codex <task>` starts the `codex` provider (registered by this repository's
-  `@deepseek-ai/dsh-subagent-codex` fork) via `ctx.subagents.startActivation`.
-- `/antigravity <task>` starts the `antigravity` provider (registered by
-  `dsh-subagent-antigravity`).
-- `/zcode <task>` starts the `zcode` provider (registered by `dsh-subagent-zcode`).
-- `/pi <task>` starts the `pi` provider (registered by `dsh-subagent-pi`).
-- One command starts one one-shot child run: the task text becomes its plain
-  text prompt and it works in the parent session's working directory.
-- The command returns immediately with a "started" message. When the child
-  finishes, DSH delivers the usual subagent completion notice to the session.
-- If the command is sent first from a **blank new conversation** (the hero composer),
-  the plugin adds a kickoff note to that session and starts its first turn after
-  the child is accepted: the session leaves the hero view, appears in the sidebar
-  and gets a title immediately, so the eventual answer stays visible. An already
-  started session gets no extra turn.
-- It does not modify any subagent provider plugin; it only uses the public
-  `commands` and `subagents` services.
-- Start acknowledgement (and the blank-session kickoff) includes a model hint: Codex reads the provider `config.model` or `~/.codex/config.toml` (`model` / `model_reasoning_effort`); Antigravity reads `config.model` or the selected label in its local CLI log (falling back to "跟随 CLI 默认设置"). The hint is display-only and never changes what the provider runs.
-- When the provider result carries a `Usage:` diagnostic (currently the Codex fork and Antigravity), it becomes part of the collapsed completion context; the plugin derives local ledger records from it and shows current models plus recent runs in the **用量记录** tab of the settings page (**Plugins → 子智能体委派 → 设置**). The main agent no longer echoes the raw `Usage:` line in its reply.
-- The menu decoration is HMR-safe: one shared page-level wrapper survives module reloads and a newer generation replaces stale labels/icons in place.
-- In the slash-command menu `/codex`, `/antigravity`, `/zcode` and `/pi` rows carry
-  localized titles and the **official brand marks** (the gradient `>_` Codex blob,
-  the Google Antigravity full-color symbol, the ZCode app icon white Z and the pi.dev
-  three-colour logo), for example "Codex subagent", "Antigravity subagent",
-  "ZCode subagent" and "Pi subagent". See `assets/README.md` for provenance: the
-  Antigravity symbol comes from the [antigravity.google/press](https://antigravity.google/press)
-  kit, the Codex mark from the official Codex desktop app icon, ZCode from
-  `/Applications/ZCode.app`, and pi from [pi.dev/logo-auto.svg](https://pi.dev/logo-auto.svg). DSH 0.3/0.4
-  only hardcodes icons and localized titles for built-in commands; this bundle's
-  browser half `lib/client.js` decorates the candidate rows from
-  `ctx.commandUi.candidates()` for these two host commands without changing their
-  registration, argument claim, or lifecycle.
+- Automatic Provider enumeration (`listProviders()` does not exist), auto-scanning or probing unknown CLIs.
+- Automatic plugin install/enable, controlled install, automatic login, or configuration editing.
+- AI-assisted onboarding jobs (V2.0, gated by an independent security PoC; this release exposes `capabilities.aiOnboarding=false`).
+- Linked route cleanup on instance removal and first-agent one-click default setup (V1.1).
+- Generic CLI adapter, shared Agent SDK, dynamic slash commands.
 
-## Compatibility
+## Onboarding flow
 
-| Component | Notes |
+1. Install and enable a DSH Provider plugin (Codex, Antigravity, pi, ZCode, or a third party) manually in DSH plugin management.
+2. Open **Plugin details → Subagent delegation → 接入 Agent** and click the onboard button.
+3. Enter a display name and exact, case-sensitive `Provider identifier`. Saving calls `getProvider()` and requires a registered one-shot Provider (`continuable !== true`, callable `start`).
+4. On the **Routing** tab, configure primary/backup and enable the route.
+5. Use `delegate(task_type, task)` or legacy shortcuts; Router still calls only DSH `startActivation()`.
+
+A CLI with no DSH Provider adapter cannot be onboarded this way. Router never builds shell commands or scans unknown binaries.
+
+## Settings and states
+
+| Tab | Content |
 |---|---|
-| DeepSeek Harness | Verified on `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3`, `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1` (pack/install/boot smoke); `engines.dsh` covers the 0.3 line from `0.3.0-rc.5` and the 0.4 lines from `0.4.0-alpha.1` and `0.4.1-alpha.1` |
-| Node.js | `^22.19.0` or `>=24.0.0` |
-| Web GUI | verified on `0.3.0-rc.5`: on a new window of the real Desktop session page, typing `/code`, `/anti`, `/zco` and `/pi` shows the four decorated rows with icons |
-| Providers | `/codex`, `/antigravity`, `/zcode` and `/pi` require the Codex, Antigravity, ZCode and pi subagent plugins respectively |
+| 接入 Agent | Instance cards, summary, manual bind, details, rename, enable/disable, recheck, remove; status and model/quota/usage summary |
+| Routing | Dynamic primary/backup, task types and triggers, system prompt/reminder switches, draft save and preview |
+| Tasks | Task, executing agent, attempts, usage, status; safe failure diagnostics in details |
+| Usage | Filter by current instance, historical deleted instance, or source (router/native/unassigned); CSV export; historical snapshots in details |
 
-## Installation & Uninstall
+- States: `disabled`, `unregistered`, `unknown`, `incompatible`, `action required`, `not ready`, `ready`, `registered/unverified`. `routable = enabled && registered && compatible`; default tab and route eligibility rely on it, not on historical success.
+- Observations: model/auth/usage/quota independently use `reported`, `unreported`, `unsupported`, `unavailable`, `stale`. Quota older than its window or snapshots older than 24h are marked stale; the four legacy providers retain read-only local hints as `builtin_hint` only, never scanning third-party files.
+- Recheck queries Provider registration/compatibility and existing records only. It runs no CLI, no real task, and no login/quota probe. Missing usage/model does not block routing and never renders a fake zero.
+- Disabling or removing affects Router routing/shortcuts only: **in-flight tasks keep running, Provider plugins stay installed, and independent native `subagent_*` tools remain available**. Confirmations state this boundary.
+- If route drafts are dirty, onboarding-tab bind/enable/disable/remove actions first ask to save, discard, or cancel the draft to avoid revision conflicts or overwriting unsaved edits.
+- A read-only state file shows a global banner and disables every persistent edit; history view and read-only recheck remain available.
 
-From the `dsh-plugins` repository root:
+## Data and migration
 
-```bash
-npm pack --workspace dsh-subagent-router
-dsh plugin --profile desktop add ./dsh-subagent-router-0.3.0.tgz
-```
+Router uses the current DSH profile as its data isolation unit, resolving the directory from host `profileContext.dir`:
 
-You can also add the `plugins/dsh-subagent-router` directory from the DSH
-Desktop **Plugins** page. The installer adds `dsh-subagent-router` to the
-profile's `dsh.profile.bundles`; once enabled, `/codex`, `/antigravity`, `/zcode` and `/pi` show
-up in the slash-command list.
+- State: `<profileDir>/delegation-router-state.json` (State v3; optional `stateFile` override).
+- Usage ledger: `<profileDir>/subagent-usage.json` (optional `usageLedgerFile` override).
+- Both use a cross-process lock around re-read / revision check / merge / atomic write / permission check; files are owner-only `0600`.
+- Legacy shared `$DSH_HOME/delegation-router-state.json` is only offered as an unscoped migration source when the profile has no new state file; the Owner must explicitly import it (this also imports legacy shared usage); source files remain.
+- v1/v2 migrate automatically to v3; the first write creates `.v1.bak`/`.v2.bak`. Differing existing backups get a unique suffix; backup/permission failures block the first write.
+- Two legacy Provider fields resolving to one real Provider produce a migration conflict that the Owner must resolve; no silent merge.
+- Explicit unknown route refs are preserved; `primary: null, enabled: false` is valid and `primary: null, enabled: true` is invalid. Targets are checked only when changed; existing dangling refs never block unrelated saves.
+- Removed instance IDs are retired and never reused; rebinding the same Provider creates a new ID; historical tasks/usage keep old IDs and display snapshots.
 
-Uninstall:
-
-```bash
-dsh plugin --profile desktop remove dsh-subagent-router
-```
-
-> The plugin was renamed from `dsh-subagent-commands` to `dsh-subagent-router` (Unreleased). For an existing profile, remove the old package before adding the new one; the router state file `$DSH_HOME/delegation-router-state.json` is unchanged, and Cordis override row ids change from `subagent-commands` to `subagent-router`.
-
-## Quick start
-
-Type either line in the chat composer:
-
-```text
-/codex Plan a safe refactor for this repository and list its verification steps.
-```
-
-```text
-/antigravity Independently review this implementation for edge cases and regressions.
-
-```text
-/zcode Inspect the current uncommitted changes.
-```
-
-```text
-/pi Fix the failing tests and report verification.
-```
-```
-
-- Text after the command name is trimmed and passed as the task; it may span
-  multiple lines. Empty input shows usage and starts nothing.
-- The command returns once the child is published. The result arrives through
-  the normal subagent completion notice.
-- Only plain-text prompts are accepted; attachments are not supported.
-
-## Usage records
-
-Open the **用量记录** tab of the Subagent delegation settings (**Plugins → 子智能体委派 → 设置**) to see:
-
-- the current default model for each available provider (Codex reads `~/.codex/config.toml`; Antigravity reads its provider config or the current selection in the `agy` log);
-- recent completed notices: model, total tokens, input / cache read / output / reasoning tokens, context window, account limits and duration.
-
-The data comes from `subagent-settled` notices in Session history: the Host listens on `session/event`, parses notices carrying a `Usage:` line, and writes a local ledger (default `$DSH_HOME/subagent-usage.json`, up to 200 entries). The page reads it through the owner-only `GET /api/subagent-usage` route; nothing leaves this machine. Codex fork and Antigravity currently report usage; ZCode / pi show a model hint when config provides one and otherwise "No model information".
-
-The ledger starts recording when this plugin is enabled; earlier notices are not backfilled. Use the Refresh button in the tab to load the latest records.
-
-## Custom task types & Agent management
-
-- In the **路由** tab, choose **新增任务类型** to define a name, stable ID, scope, delegation hint, trigger keywords, group and order; set primary/backup and enabled state in the routing table afterwards. Built-in task types keep their IDs, can have names/descriptions/hints/keywords edited and can be disabled, but cannot be deleted.
-- Saving submits a batch of `operations` with a `revision`; if settings changed elsewhere, the API returns `REVISION_CONFLICT`, the draft stays in the page and must be retried after refreshing.
-- `delegation_router_get({ task_type?, include_disabled?, include_providers? })` returns the current `revision`, task types, routes, trigger switches, permissions and optional provider registration status.
-- `delegation_router_update({ expected_revision, operations, dry_run?, reason? })` is restricted to the main Agent; it supports `set_route`, `set_enabled`, `set_triggers`, `create_task_type`, `update_task_type`, `delete_task_type` and `reset_task_type`. `agentRouterManagement` accepts `off` / `read` / `routes` / `manage` (default `manage`); `routes` only allows routes and enable switches, `manage` adds task types and triggers. Deleting task types additionally requires `agentRouterAllowDelete=true`.
-- `delegate({ task_type, task, provider? })` starts a routed subagent: it tries the primary provider first and falls back automatically on start failure; if the primary fails mid-run, retry the same delegation with `provider` set to the route's backup provider key. Failed settlement notices update the task state and store a safe diagnostic (for example `Product subagent failure (product: Codex; stage: turn; category: product-error)`).
-- Router state lives in `$DSH_HOME/delegation-router-state.json` (schema v2, override with `stateFile`). A v1 file is backed up as `.v1.bak` before the first write; corrupt or future-version files become read-only and are never overwritten automatically.
+`revision` means `settingsRevision`: only instance/route/task-type/trigger changes increment it; task creation/settlement and usage writes do not increment it. Config writes require `expectedRevision`; a stale value returns 409.
 
 ## Configuration
 
 | Field | Default | Meaning |
 |---|---|---|
-| `codexProvider` | `codex` | Subagent provider name used by `/codex` |
-| `antigravityProvider` | `antigravity` | Subagent provider name used by `/antigravity` |
-| `zcodeProvider` | `zcode` | Subagent provider name used by `/zcode` |
-| `piProvider` | `pi` | Subagent provider name used by `/pi` |
-| `usageLedgerFile` | `''` | Optional JSON path for the usage ledger; empty uses `$DSH_HOME/subagent-usage.json` |
-| `stateFile` | `''` | Optional JSON path for the router state; empty uses `$DSH_HOME/delegation-router-state.json` |
-| `agentRouterManagement` | `manage` | Main Agent management permission: `off` / `read` / `routes` / `manage` |
+| `codexProvider` / `antigravityProvider` / `zcodeProvider` / `piProvider` | same-name value | **v1/v2 migration inputs only**; after migration State v3 `providerName` is authoritative and these fields no longer override live bindings |
+| `stateFile` | empty | Empty uses `<profileDir>/delegation-router-state.json`; an explicit path is deployment-owned |
+| `usageLedgerFile` | empty | Empty uses `<profileDir>/subagent-usage.json` |
+| `agentRouterManagement` | `manage` | Ordinary main Agent route-management permission: `off` / `read` / `routes` / `manage` |
 | `agentRouterAllowDelete` | `false` | Whether the main Agent may delete custom task types in `manage` mode |
 
-Override by row id in the profile's `cordis.patch.yml` (restate both fields):
+Install from repository root:
 
-```yaml
-- id: subagent-router
-  config:
-    codexProvider: codex
-    antigravityProvider: antigravity
-    zcodeProvider: zcode
-    piProvider: pi
-    usageLedgerFile: ''
-    stateFile: ''
-    agentRouterManagement: manage
-    agentRouterAllowDelete: false
+```bash
+npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.4.0.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.4.0.tgz
 ```
 
-## Permissions & data
+## Permissions and APIs
 
-- This plugin starts no process, makes no network request and stores no credentials by itself. It writes subagent usage records to `usageLedgerFile` (default `$DSH_HOME/subagent-usage.json`) and router settings plus recent tasks (titles and task text up to 2,000 characters) to `stateFile` (default `$DSH_HOME/delegation-router-state.json`).
-- Pi is no longer assumed to be a local model: whether `/pi` or its routes use local inference depends on Pi's own configuration; the plugin no longer guesses "local" from the model name or forces backups off for Pi.
-- Child permissions, model and cwd policy come from the provider plugin; they
-  are the same as using `subagent_codex` / `subagent_antigravity` / `subagent_zcode` /
-  `subagent_pi` directly.
-- Command arguments are recorded in the session log as `command/run` by the
-  command registry's default `recordInput` behavior.
-- The parent model does not see the command as chat input; it receives only
-  the completion notice when the child finishes.
-- Concurrency follows DSH's `maxActiveSubagents` limit; provider-specific
-  timeouts and permissions still apply.
+Settings HTTP APIs (Owner only, `auth: required`):
 
-## Troubleshooting
+- `GET /api/delegation-router/state` — state, instances, routes, tasks, records, capabilities, `csrfToken`.
+- `POST /api/delegation-router/settings` — routes/task types/triggers; requires `expectedRevision` and `x-dsh-router-csrf`.
+- `POST /api/delegation-router/agents/check` — registration/compatibility check; no writes, no CLI.
+- `POST /api/delegation-router/agents/update` — `bind` / `rename` / `enable` / `disable` / `setMainAgentRouting` / `remove`; Owner + CSRF + revision.
+- `POST /api/delegation-router/migrate` — explicit legacy import and conflict resolution.
+- `POST /api/delegation-router/preview` — side-effect-free draft preview.
+- `GET /api/subagent-usage` — usage snapshot (Owner).
 
-- **Commands are missing**: confirm `dsh-subagent-router` is enabled in the
-  profile bundles, then reload or restart DSH.
-- **"没有注册名为 … 的子代理提供方"**: confirm the matching Codex, Antigravity,
-  ZCode or pi provider plugin is enabled and its name matches the config.
-- **`/zcode` or `/pi` reports a missing provider**: install and enable
-  `dsh-subagent-zcode` / `dsh-subagent-pi`.
-- **Codex returns `product-error`**: inspect recent `ERROR`/`WARN` rows in
-  `~/.codex/logs_2.sqlite`; `gpt-6.3-astra` needs `@openai/codex` `0.180.0`
-  in the profile (`pnpm-workspace.yaml` `overrides`).
-- **No completion notice**: the creating parent session must stay online.
-  Check the subagent list or host logs if the child failed or was cancelled.
-- **Command from a blank new conversation stays on the welcome page**: the
-  plugin adds a kickoff user message to start turn 1; if you see a
-  `could not start the blank-session turn` warning, check that the `agents`
-  service is available.
-- **Child name conflict**: retry; names have a random suffix and rarely clash.
+All writes require strict same-origin and a random CSRF token delivered only in the Owner-only state response; tokens never enter logs/errors. Headless profiles without `webServer` have no management API but still migrate profile-owned data, run existing bindings, and record tasks/usage/prompts.
+
+Main Agent tools: `delegation_router_get` is read-only; `delegation_router_update` changes routes/task types only, cannot manage instances, and targets must have `allowMainAgentRouting=true`. `delegate(provider)` takes an Agent ID or legacy alias and requires an authorized target in the current route's primary/backup.
+
+## Compatibility and verification
+
+- Target host: DSH `0.4.0-rc.2`; `engines.dsh` is narrowed to `>=0.4.0-rc.2 <0.5.0-0`.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router` passed pack → isolated-profile install → bundle registration → dump-config → web boot smoke.
+- Repository dependencies still resolve `dsh-tools`/`dsh-llm` from DSH `0.4.0-rc.1`; the actual `rc.2` host install/boot check passed.
+- `npm test --workspace dsh-subagent-router` covers 49 tests: migration/backups/State/coordination locks/process races/manual bind/permissions and CSRF/route fallback/event ordering/native usage/legacy import/headless/client bundle.
+
+### Headless boundary
+
+| Capability | Support |
+|---|---|
+| Profile-owned migration, existing bindings, routing/tasks/usage/prompts | Supported |
+| Automatic import of unscoped shared data, Owner settings API, binding management, AI onboarding, installation | Not supported |
 
 ## Development
 
 ```bash
 npm test --workspace dsh-subagent-router
+npm run build:client --workspace dsh-subagent-router
 ```
 
-Tests use a fake `ctx` and isolated temporary state files and never launch a real child. `lib/index.js` is the runtime entry; the settings page source is `src/ui.jsx` and `npm run build:client` regenerates `lib/client.js` after edits. Add a provider command by extending `SPECS` and `Config` in `lib/index.js`.
+`lib/index.js` is the server entry; `lib/router-store.js` owns State v3/profile dataset/cross-process lock; agent-registry logic lives inside the server; `lib/run-tracker.js` joins lifecycle/usage; `lib/usage-ledger.js` is the ledger; `src/ui.jsx` is the settings source and `lib/client.js` is generated (prepack rebuilds it). Tests use isolated temp state/ledger and fake Providers, never real models.
 
-## License & security
+## Security
 
-MIT — see [LICENSE](LICENSE). The plugin embeds no secrets, reads no
-credential files, and only calls DSH's public services.
+This plugin starts no external processes, scans no CLI, manages no external Provider credentials/environment, and never edits `cordis.patch.yml` or global CLI config. Provider permissions/models stay with their plugins; Router uses only public DSH subagent services.
+
+MIT, see [LICENSE](LICENSE).
