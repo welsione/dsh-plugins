@@ -15,7 +15,7 @@ import { withFileLockSync } from './file-lock.js'
 /** HTTP route read by the Settings page. */
 export const USAGE_API_PATH = '/api/subagent-usage'
 
-/** Resolve a profile-scoped ledger path, explicit config path, or legacy location. */
+/** Resolve a profile-scoped ledger path, explicit config path, or non-profile shared default. */
 export function resolveUsageLedgerFile(config = {}, profileDir = undefined, env = process.env, homeDir = homedir()) {
   const configured = typeof config.usageLedgerFile === 'string' ? config.usageLedgerFile.trim() : ''
   if (configured !== '') return configured

@@ -6,6 +6,16 @@
 > 状态：设计定稿；按实施门禁直接进入开发  
 > 本文取代 v0.4 评审稿。
 
+> **实施后增补（2026-12-30，Owner 决策）**
+> 本插件仅由 Owner 自用，已确定**不保留旧版本兼容**；实现以仓库 `dsh-subagent-router@0.5.0` 为准：
+> - 不识别、不提示、不导入旧共享 `$DSH_HOME/delegation-router-state.json` 或 `$DSH_HOME/subagent-usage.json`；
+> - 不提供 v1/v2 状态迁移、迁移备份、迁移冲突处理或 `importLegacy` 入口；移除旧 Provider 配置字段；
+> - 移除旧 `/codex`、`/antigravity`、`/zcode`、`/pi` 斜杠命令及其菜单装饰、旧品牌图标资源，仅保留 `delegate` 和设置页；
+> - State 只接受 v3；当前 profile 中的旧 schema 文件为只读错误态，不迁移、不覆盖；旧共享文件保持原样但不再读取；
+> - 模型展示只采用 Provider 的真实 usage 上报，不读取本地 CLI 配置/日志。
+>
+> 下文涉及旧状态迁移/导入、旧快捷命令或旧配置兼容的条款均被本决定覆盖，仅作为历史设计记录保留；动态接入、路由回退边界、任务/用量归因、权限和四页签设置页的其余设计继续有效。
+
 ## 1. 最终决策
 
 Router 从固定四个 Provider 的委派插件，升级为支持动态接入 DSH Provider 的通用子智能体路由插件。

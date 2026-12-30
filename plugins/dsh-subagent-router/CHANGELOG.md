@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.5.0] - 2026-12-30
+
+### Breaking
+
+- **Legacy compatibility removed**: the plugin no longer detects, mentions or imports the old shared `$DSH_HOME/delegation-router-state.json`, and no longer imports `$DSH_HOME/subagent-usage.json`. Old shared files are left untouched but ignored.
+- Removed v1/v2 state migration, `.v1.bak`/`.v2.bak` migration backups, migration conflict handling, legacy import actions/endpoints and legacy usage import.
+- Removed legacy Provider config fields (`codexProvider`, `antigravityProvider`, `zcodeProvider`, `piProvider`), legacy command presets, `/codex`, `/antigravity`, `/zcode`, `/pi` slash commands, their command-menu decorations/locales, and legacy brand icon assets.
+- State accepts **schema v3 only**. An old-schema state file in the current profile enters the read-only `unsupported` state with its bytes untouched; it is never migrated or overwritten.
+- Agent model display now comes only from that instance's reported Usage data and shows “未上报 / Not reported” until reported; local Codex/AGY config and log probing is removed.
+
+### Changed
+
+- The plugin is dynamic-only: bind registered Providers under **接入 Agent**, route to stable `agentId`s, and delegate through the `delegate` tool. The client only registers the plugin settings page (`inject: ['slots']`) and loads React/ReactDOM from the host module table.
+- Package metadata and locales were cleaned (0.5.0, no legacy keywords/client injectors/assets, `prepack` rebuilds `lib/client.js`); README/README.zh.md rewritten for the clean model.
+- Router tests were rewritten around the dynamic-only surface: 37 tests, including old-schema read-only behavior and checks that no slash commands or legacy import endpoints are registered.
+
+### Verified
+
+- `npm test --workspace dsh-subagent-router`: 37/37 passed.
+- `npm run test:upgrade`: 19/19 passed.
+- `npm run build:client --workspace dsh-subagent-router`: client bundle built; tests confirm React/ReactDOM resolve from the host module table.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router`: pack, isolated-profile install, bundle registration, config layer and web boot smoke passed on real DSH 0.4.0-rc.2.
+
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

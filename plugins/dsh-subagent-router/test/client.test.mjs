@@ -7,9 +7,7 @@ import * as ReactDOM from 'react-dom'
 import * as ReactDOMClient from 'react-dom/client'
 import * as ReactJSXRuntime from 'react/jsx-runtime'
 
-/** Load lib/client.js through a minimal window.__ModuleLoader__ capture. */
-async function loadClientModule({ fresh = true } = {}) {
-  if (fresh) delete globalThis.__dsh_subagent_commands_faces__
+async function loadClientModule() {
   let captured
   const previous = globalThis.window
   globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }
@@ -30,164 +28,52 @@ async function loadClientModule({ fresh = true } = {}) {
     if (request === 'react-dom/client') return ReactDOMClient
     throw new Error(`unexpected request ${request}`)
   })
-  return { captured, module, React, requested }
+  return { captured, module, requested }
 }
 
-function createClientContext(rows) {
-  let locale = 'zh'
-  const dictionaries = new Map()
-  const cleanups = []
-  const slotRegistrations = []
-  const originalCandidates = async () => rows
-  const commandUi = { candidates: originalCandidates }
-  const slots = {
-    inject(_name, callback) { return callback() },
-    register(options, component) {
-      slotRegistrations.push({ options, component })
-      return () => {}
-    },
-  }
+function createClientContext() {
+  const registrations = []
+  const commandCandidates = async () => [{ name: 'codex', description: 'host row' }]
   const ctx = {
-    locale: {
-      register(namespace, dicts) {
-        dictionaries.set(namespace, dicts)
-        return () => dictionaries.delete(namespace)
-      },
-      bind(namespace) {
-        return (key) => dictionaries.get(namespace)?.[locale]?.[key] ?? key
-      },
+    slots: {
+      inject(_name, callback) { return callback() },
+      register(options, component) { registrations.push({ options, component }); return () => {} },
     },
-    commandUi,
-    slots,
-    effect(fn) {
-      const cleanup = fn()
-      if (typeof cleanup === 'function') cleanups.push(cleanup)
-      return cleanup
-    },
+    commandUi: { candidates: commandCandidates },
   }
-  return { ctx, commandUi, slots, slotRegistrations, originalCandidates, cleanups, setLocale: (next) => { locale = next } }
+  return { ctx, registrations, commandCandidates }
 }
 
-test('client module registers the expected loader id and service injection', async () => {
+test('client module registers the expected loader id and only the slots service', async () => {
   const { captured, module } = await loadClientModule()
   assert.equal(captured.id, 'dsh-subagent-router')
-  assert.deepEqual([...module.inject].sort(), ['commandUi', 'locale', 'slots'])
+  assert.deepEqual([...module.inject].sort(), ['slots'])
   assert.equal(typeof module.apply, 'function')
 })
 
-test('candidate rows for /codex and /antigravity gain localized labels, descriptions and icons', async () => {
-  const { captured, module } = await loadClientModule()
-  assert.equal(captured.id, 'dsh-subagent-router')
-  const rows = [
-    { name: 'codex', description: '显式把任务交给 Codex 子代理执行', hint: '任务描述（纯文本）', section: '指令' },
-    { name: 'antigravity', description: '显式把任务交给 Antigravity 子代理执行', hint: '任务描述（纯文本）', section: '指令' },
-    { name: 'compact', label: '压缩', description: '压缩以上对话内容', icon: () => null, section: '指令' },
-    { name: 'zcode', description: 'zcode host', hint: 'h' },
-    { name: 'pi', description: 'pi host', hint: 'h' },
-    { name: 'other', description: 'other command' },
-  ]
-  const { ctx, commandUi } = createClientContext(rows)
-  module.apply(ctx)
-  const out = await commandUi.candidates({ sessionId: 's1' }, { query: '', position: 'leading', signal: new AbortController().signal })
-
-  const codex = out.find(row => row.name === 'codex')
-  const antigravity = out.find(row => row.name === 'antigravity')
-  assert.equal(codex.label, 'Codex 子代理')
-  assert.equal(codex.description, '显式把任务交给 Codex 子代理执行')
-  assert.equal(typeof codex.icon, 'function')
-  assert.equal(codex.section, '指令')
-  assert.equal(codex.hint, '任务描述（纯文本）')
-  assert.equal(antigravity.label, 'Antigravity 子代理')
-  assert.equal(typeof antigravity.icon, 'function')
-  assert.equal(out.find(row => row.name === 'zcode').label, 'ZCode 子代理')
-  assert.equal(out.find(row => row.name === 'zcode').description, '显式把任务交给 ZCode 子代理执行')
-  assert.equal(typeof out.find(row => row.name === 'zcode').icon, 'function')
-  assert.equal(out.find(row => row.name === 'pi').label, 'Pi 子代理')
-  assert.equal(typeof out.find(row => row.name === 'pi').icon, 'function')
-
-  // Built-in / unrelated rows keep their own face untouched.
-  const compact = out.find(row => row.name === 'compact')
-  assert.equal(compact.label, '压缩')
-  assert.equal(out.find(row => row.name === 'other').label, undefined)
-})
-
-test('labels follow the current locale', async () => {
+test('registers only the bundle config page for plugin settings', async () => {
   const { module } = await loadClientModule()
-  const { ctx, commandUi, setLocale } = createClientContext([
-    { name: 'codex', description: 'x' },
-    { name: 'antigravity', description: 'x' },
-  ])
+  const { ctx, registrations } = createClientContext()
   module.apply(ctx)
-  const request = { query: '', position: 'leading', signal: new AbortController().signal }
-  assert.equal((await commandUi.candidates({ sessionId: 's1' }, request)).find(r => r.name === 'codex').label, 'Codex 子代理')
-
-  setLocale('en')
-  const out = await commandUi.candidates({ sessionId: 's1' }, request)
-  assert.equal(out.find(row => row.name === 'codex').label, 'Codex subagent')
-  assert.equal(out.find(row => row.name === 'codex').description, 'Explicitly start the Codex subagent with a task')
-  assert.equal(out.find(row => row.name === 'antigravity').label, 'Antigravity subagent')
+  assert.equal(registrations.some((item) => item.options.name === 'settings.section'), false)
+  const bundleConfig = registrations.find((item) => item.options.name === 'plugins.bundle.config')
+  assert.ok(bundleConfig, 'bundle config page should be registered for the plugin detail page')
+  assert.equal(bundleConfig.options.key, 'dsh-subagent-router')
+  assert.equal(typeof bundleConfig.component, 'function')
+  assert.equal(registrations.length, 1)
 })
 
-test('disposal restores the original candidates method', async () => {
+test('client no longer decorates host slash command rows', async () => {
   const { module } = await loadClientModule()
-  const { ctx, commandUi, originalCandidates, cleanups } = createClientContext([{ name: 'codex', description: 'x' }])
+  const { ctx, commandCandidates } = createClientContext()
   module.apply(ctx)
-  assert.notEqual(commandUi.candidates, originalCandidates)
-  for (const cleanup of cleanups.reverse()) cleanup()
-  assert.equal(commandUi.candidates, originalCandidates)
+  assert.equal(ctx.commandUi.candidates, commandCandidates)
+  assert.deepEqual(await ctx.commandUi.candidates(), [{ name: 'codex', description: 'host row' }])
 })
-
-test('stale labels on our command rows are replaced by the current face', async () => {
-  const { module } = await loadClientModule()
-  const staleIcon = () => null
-  const row = { name: 'codex', label: '旧标题', description: '旧说明', icon: staleIcon }
-  const other = { name: 'compact', label: '压缩', description: '内置' }
-  const { ctx, commandUi } = createClientContext([row, other])
-  module.apply(ctx)
-  const out = await commandUi.candidates({ sessionId: 's1' }, { query: '', position: 'leading', signal: new AbortController().signal })
-  assert.equal(out[0].label, 'Codex 子代理')
-  assert.equal(out[0].description, '显式把任务交给 Codex 子代理执行')
-  assert.notEqual(out[0].icon, staleIcon)
-  assert.equal(out[1], other)
-})
-
-test('a newer module generation shares the wrapper and the old face cleanup cannot unwrap it', async () => {
-  const first = await loadClientModule()
-  const { ctx, commandUi, originalCandidates, cleanups } = createClientContext([{ name: 'codex', description: 'x' }])
-  first.module.apply(ctx)
-  const shared = commandUi.candidates
-  const firstFaceCleanup = cleanups[1]
-
-  // HMR: a second module generation applies against the same page/context.
-  const second = await loadClientModule({ fresh: false })
-  second.module.apply(ctx)
-  assert.equal(commandUi.candidates, shared)
-
-  // If the previous generation's cleanup ran late, it must not remove the wrapper.
-  firstFaceCleanup()
-  const out = await commandUi.candidates({ sessionId: 's1' }, { query: '', position: 'leading', signal: new AbortController().signal })
-  assert.equal(out[0].label, 'Codex 子代理')
-
-  // The current owner's cleanup still restores the original method.
-  for (const cleanup of cleanups.reverse()) cleanup()
-  assert.equal(commandUi.candidates, originalCandidates)
-})
-
 
 test('the client bundle resolves React and ReactDOM from the host module table', async () => {
   const { module, requested } = await loadClientModule()
   assert.ok(requested.includes('react'), 'expects the host React copy')
   assert.ok(requested.includes('react-dom'), 'expects the host ReactDOM copy instead of a bundled copy')
   assert.equal(typeof module.apply, 'function')
-})
-
-test('registers only the bundle config page for plugin settings', async () => {
-  const { module } = await loadClientModule()
-  const { ctx, slotRegistrations } = createClientContext([])
-  module.apply(ctx)
-  assert.equal(slotRegistrations.some(item => item.options.name === 'settings.section'), false)
-  const bundleConfig = slotRegistrations.find(item => item.options.name === 'plugins.bundle.config')
-  assert.ok(bundleConfig, 'bundle config page should be registered for the plugin detail page')
-  assert.equal(bundleConfig.options.key, 'dsh-subagent-router')
-  assert.equal(typeof bundleConfig.component, 'function')
 })

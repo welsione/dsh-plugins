@@ -1,13 +1,10 @@
 /**
- * Slash commands and dynamic subagent delegation router for DeepSeek Harness.
+ * Generic dynamic subagent delegation router for DeepSeek Harness.
  *
  * @module dsh-subagent-router
  */
 
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -16,7 +13,6 @@ import { createRunTracker } from './run-tracker.js'
 import {
   createRouterStore,
   BUILTIN_TASK_TYPE_IDS,
-  LEGACY_PROVIDER_KEYS,
   RouterError,
   resolveStateFile,
   validateProviderName,
@@ -24,38 +20,24 @@ import {
 
 /** Plugin id used by the loader and diagnostics. */
 export const name = 'subagent-router'
-/** Services the plugin needs: commands, subagents, model tools and the system prompt registry. */
-export const inject = ['commands', 'subagents', 'tools', 'systemPrompt']
+/** Services the plugin needs: subagents, model tools and the system prompt registry. */
+export const inject = ['subagents', 'tools', 'systemPrompt']
 
 const AGENT_MANAGEMENT_MODES = ['off', 'read', 'routes', 'manage']
 
-/** Deployment settings. Legacy provider fields are one-time migration inputs for old state. */
+/** Deployment settings. */
 export const Config = z.object({
-  codexProvider: z.string().min(1).default('codex'),
-  antigravityProvider: z.string().min(1).default('antigravity'),
-  zcodeProvider: z.string().min(1).default('zcode'),
-  piProvider: z.string().min(1).default('pi'),
   usageLedgerFile: z.string().default(''),
   stateFile: z.string().default(''),
   agentRouterManagement: z.union([...AGENT_MANAGEMENT_MODES]).default('manage'),
   agentRouterAllowDelete: z.boolean().default(false),
 })
 
-/** Legacy command presets retained for shortcut compatibility and v1/v2 migration labels. */
-export const SPECS = Object.freeze([
-  Object.freeze({ command: 'codex', providerField: 'codexProvider', display: 'Codex', namePrefix: 'codex' }),
-  Object.freeze({ command: 'antigravity', providerField: 'antigravityProvider', display: 'Antigravity', namePrefix: 'antigravity' }),
-  Object.freeze({ command: 'zcode', providerField: 'zcodeProvider', display: 'ZCode', namePrefix: 'zcode' }),
-  Object.freeze({ command: 'pi', providerField: 'piProvider', display: 'Pi', namePrefix: 'pi' }),
-])
-const SPEC_BY_COMMAND = new Map(SPECS.map((spec) => [spec.command, spec]))
-const LEGACY_DISPLAY_BY_KEY = Object.fromEntries(SPECS.map((spec) => [spec.command, spec.display]))
 const ROUTER_STATE_API_PATH = '/api/delegation-router/state'
 const ROUTER_SETTINGS_API_PATH = '/api/delegation-router/settings'
 const ROUTER_PREVIEW_API_PATH = '/api/delegation-router/preview'
 const ROUTER_AGENTS_CHECK_API_PATH = '/api/delegation-router/agents/check'
 const ROUTER_AGENTS_UPDATE_API_PATH = '/api/delegation-router/agents/update'
-const ROUTER_MIGRATE_API_PATH = '/api/delegation-router/migrate'
 const CSRF_HEADER = 'x-dsh-router-csrf'
 const AGENT_STATUS_UI = Object.freeze({
   disabled: { label: '已停用', badge: 'default' },
@@ -72,10 +54,6 @@ const AGENT_STATUS_UI = Object.freeze({
 export function resolveConfig(raw = {}) {
   const config = Config(raw === null || raw === undefined ? {} : raw)
   const resolved = {}
-  for (const spec of SPECS) resolved[spec.providerField] = config[spec.providerField].trim()
-  for (const [field, value] of Object.entries(resolved)) {
-    if (value === '') throw new Error(`dsh-subagent-router: ${field} must not be blank`)
-  }
   resolved.usageLedgerFile = config.usageLedgerFile.trim()
   resolved.stateFile = config.stateFile.trim()
   resolved.agentRouterManagement = config.agentRouterManagement
@@ -90,82 +68,9 @@ export function taskLabel(task) {
   return firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine
 }
 
-/** Read top-level Codex model/reasoning defaults, best effort (builtin_hint only). */
-export function readCodexModelInfo(env = process.env, homeDir = homedir()) {
-  try {
-    const codexHome = typeof env.CODEX_HOME === 'string' && env.CODEX_HOME.trim() !== '' ? env.CODEX_HOME.trim() : join(homeDir, '.codex')
-    const text = readFileSync(join(codexHome, 'config.toml'), 'utf8')
-    let model
-    let effort
-    for (const line of text.split(/\r?\n/u)) {
-      if (/^\s*\[/u.test(line)) break
-      const modelMatch = line.match(/^\s*model\s*=\s*"([^"]+)"/u)
-      if (modelMatch !== null) model = modelMatch[1]
-      const effortMatch = line.match(/^\s*model_reasoning_effort\s*=\s*"([^"]+)"/u)
-      if (effortMatch !== null) effort = effortMatch[1]
-    }
-    return { ...model === undefined ? {} : { model }, ...effort === undefined ? {} : { effort } }
-  } catch { return {} }
-}
-
-/** Best-effort Antigravity CLI selected model label from its rotating log. */
-export function readAntigravityCliModel(homeDir = homedir()) {
-  try {
-    const text = readFileSync(join(homeDir, '.gemini', 'antigravity-cli', 'cli.log'), 'utf8')
-    let label
-    for (const line of text.split(/\r?\n/u)) {
-      const match = line.match(/selected model override to backend: label="([^"]+)"/u)
-      if (match !== null) label = match[1]
-    }
-    return label
-  } catch { return undefined }
-}
-
-/** Legacy builtin model hint used only for the four migration presets. */
-export function modelHint(spec, provider, homeDir = homedir()) {
-  const configured = provider?.config?.model
-  if (typeof configured === 'string' && configured.trim() !== '') return configured.trim()
-  if (spec.command === 'codex') {
-    const { model, effort } = readCodexModelInfo()
-    const parts = [model, effort].filter(part => typeof part === 'string' && part !== '')
-    if (parts.length > 0) return parts.join(' · ')
-  }
-  if (spec.command === 'antigravity') {
-    const label = readAntigravityCliModel(homeDir)
-    return label === undefined ? '跟随 CLI 默认设置' : `${label}（CLI 当前选择）`
-  }
-  return undefined
-}
-
-/** Build a human-readable usage error for one legacy command. */
-export function usageText(spec) {
-  return `用法：/${spec.command} <任务描述>\n把任务显式交给对应子智能体执行（纯文本，一次性；不支持追问）。`
-}
-
 /** Unique, schema-valid execution child name independent of provider names and agent IDs. */
 function childName() {
   return 'sa-' + randomUUID().slice(0, 8)
-}
-
-function blankSessionKickoff(commandName, displayName, task, name, model) {
-  const text = [
-    `通过 /${commandName} 启动了 ${displayName} 子智能体「${name}」${model === undefined ? '' : `（模型：${model}）`}。`,
-    '',
-    '任务：',
-    task,
-    '',
-    '子智能体正在后台运行，完成后会自动把结果送回本会话。请等待完成通知，不要重复启动或调用子智能体。',
-  ].join('\n')
-  return { id: randomUUID(), role: 'user', content: [{ type: 'text', text }], source: { kind: 'user' } }
-}
-
-function isBlankAgent(ctx, agent) {
-  try {
-    const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined
-    if (agents === undefined || typeof agents.turnBoundaryOf !== 'function') return false
-    const boundary = agents.turnBoundaryOf(agent.session)
-    return boundary.openTurnStartSeq === null && boundary.lastTurn === 0
-  } catch { return false }
 }
 
 function sessionIdOf(agent) {
@@ -177,15 +82,6 @@ function formatClock(ms) {
   const date = new Date(ms)
   const pad = (value) => String(value).padStart(2, '0')
   return pad(date.getHours()) + ':' + pad(date.getMinutes())
-}
-
-function planDisplay(plan) {
-  if (typeof plan !== 'string' || plan.trim() === '') return undefined
-  const normalized = plan.trim().toLowerCase()
-  if (normalized === 'plus') return 'ChatGPT Plus'
-  if (normalized === 'pro') return 'ChatGPT Pro'
-  if (normalized === 'team') return 'ChatGPT Team'
-  return 'ChatGPT ' + plan.trim()
 }
 
 function parseLimitWindows(limit) {
@@ -274,7 +170,7 @@ function buildToolDescription() {
     'task_type 必须是当前已启用的任务类型 ID；可参考系统提示中的「子代理委派」列表，或调用 delegation_router_get 查看当前任务类型、动态子智能体与路由。',
     '当请求属于方案设计、代码/设计评审、疑难排查、第二意见、摘要/提取/样板或其它已定义任务类型时优先调用；简单明确的单点修改、补测试、改文档和小问答由主模型直接完成。',
     '调用前先读必要上下文；task 必须是自包含的完整说明（目标、背景/关键文件、约束、验收标准和期望输出）。',
-    'provider 可选：接受子智能体 ID 或兼容旧别名，且只能选择当前任务路由中的主/备且在 Owner 授予 allowMainAgentRouting=true 的实例。普通主 Agent 不能管理子智能体实例、CLI、环境或配置。',
+    'provider 可选：接受子智能体 ID，且只能选择当前任务路由中的主/备且在 Owner 授予 allowMainAgentRouting=true 的实例。普通主 Agent 不能管理子智能体实例、CLI、环境或配置。',
     '调用后结束本轮并等待完成通知；同一任务不要重复启动，执行失败后不要自动补试。',
   ].join('\n')
 }
@@ -361,39 +257,16 @@ function isRootSessionAgent(ctx, agent) {
   } catch { return false }
 }
 
-function legacyModelInfo(agent, provider) {
-  const spec = agent.origin === 'legacy' ? SPEC_BY_COMMAND.get(agent.id) : undefined
-  if (spec === undefined) return { label: '未上报', actual: undefined }
-  if (spec.command === 'codex') {
-    const hint = provider === undefined ? undefined : modelHint(spec, provider)
-    return { label: hint || '由 Codex 配置决定', actual: hint }
-  }
-  if (spec.command === 'antigravity') {
-    const hint = provider === undefined ? undefined : modelHint(spec, provider)
-    return { label: hint || '由 CLI 当前选择', actual: hint === undefined || hint === '跟随 CLI 默认设置' ? undefined : hint }
-  }
-  if (spec.command === 'pi') {
-    const configured = typeof provider?.config?.model === 'string' && provider.config.model.trim() !== '' ? provider.config.model.trim() : undefined
-    return { label: configured || '由 Pi 自身配置决定', actual: configured }
-  }
-  return { label: '由 zcode 自身选择', actual: undefined }
-}
-
-function legacyModelValue(agent, provider) {
-  return legacyModelInfo(agent, provider).actual
-}
-
 function toRecordView(entry, tasksById, viewsById) {
   const rawProvider = typeof entry.provider === 'string' ? entry.provider : undefined
-  const fallbackView = entry.agentId === undefined && rawProvider !== undefined ? viewsById.get(rawProvider) : undefined
-  const agentId = typeof entry.agentId === 'string' ? entry.agentId : fallbackView?.id
+  const agentId = typeof entry.agentId === 'string' ? entry.agentId : undefined
   const view = agentId === undefined ? undefined : viewsById.get(agentId)
   const task = typeof entry.taskId === 'string' ? tasksById.get(entry.taskId) : undefined
-  const type = entry.taskType || task?.type || 'command'
+  const type = entry.taskType || task?.type || 'task'
   const failed = typeof entry.stopReason === 'string' && entry.stopReason !== '' && entry.stopReason !== 'completed'
   const status = failed ? 'failed' : entry.fallbackUsed ? 'fallback' : 'success'
-  const source = entry.source || (typeof entry.taskId === 'string' ? 'router' : (entry.provider !== undefined || entry.agentId !== undefined ? 'legacy' : 'unassigned'))
-  const agentLabel = entry.agentDisplayName || view?.name || (agentId !== undefined ? viewsById.get(agentId)?.name : undefined) || (rawProvider !== undefined ? LEGACY_DISPLAY_BY_KEY[rawProvider] : undefined) || entry.providerName || '未归属'
+  const source = entry.source || (typeof entry.taskId === 'string' ? 'router' : 'unassigned')
+  const agentLabel = entry.agentDisplayName || view?.name || entry.providerName || '未归属'
   const providerName = entry.providerName || (entry.agentId !== undefined ? viewsById.get(entry.agentId)?.providerName : undefined)
   return {
     id: entry.id,
@@ -408,7 +281,7 @@ function toRecordView(entry, tasksById, viewsById) {
     providerLabel: agentLabel,
     provider: rawProvider || providerName || agentId || 'unassigned',
     source,
-    chain: entry.fallbackUsed ? '首选不可用 · 已启用备选' : (type === 'command' ? '命令委派' : source === 'native' ? '原生工具' : source === 'legacy' ? '历史旧记录' : source === 'unassigned' ? '未归属' : '首选'),
+    chain: entry.fallbackUsed ? '首选不可用 · 已启用备选' : (source === 'native' ? '原生工具' : source === 'unassigned' ? '未归属' : '首选'),
     child: entry.name || task?.attempts?.find((attempt) => attempt.id === entry.attemptId)?.childName || '',
     model: entry.model || '',
     total: entry.total,
@@ -455,26 +328,16 @@ function readJsonBody(req, limit = 65536) {
   })
 }
 
-/** Mount the merged slash-command + dynamic delegation router plugin. */
+/** Mount the dynamic subagent delegation router plugin. */
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig ?? {})
   const profileDir = profileDirOf(ctx)
   const unscopedState = profileDir === undefined && config.stateFile === ''
-  const legacyFileDefault = resolveStateFile({}, undefined, process.env, homedir())
   const stateFile = resolveStateFile(config, profileDir)
-  const legacyFile = stateFile === legacyFileDefault ? undefined : legacyFileDefault
   const usageFile = resolveUsageLedgerFile(config, profileDir)
-  const legacyUsageFile = resolveUsageLedgerFile({}, undefined, process.env, homedir())
   const usageReadOnly = profileDir === undefined && config.usageLedgerFile === ''
-  const legacyProviders = Object.fromEntries(SPECS.map((spec) => [spec.command, config[spec.providerField]]))
-  const providerRegistered = (providerName) => {
-    try { return ctx.subagents?.getProvider?.(providerName) !== undefined } catch { return false }
-  }
   const store = createRouterStore({
     file: stateFile,
-    ...(legacyFile === undefined ? {} : { legacyFile }),
-    legacyProviders,
-    providerRegistered,
     ...(unscopedState ? { readOnlyReason: '无法确定当前 profile 归属且未显式配置 stateFile；禁止回退到共享可写状态' } : {}),
     onError: (error) => {
       ctx.logger?.warn?.('dsh-subagent-router: router state unavailable (safe diagnostic)')
@@ -526,16 +389,14 @@ export function apply(ctx, rawConfig) {
   }
 
   function quotaForAgent(agent, entries, now) {
-    const matching = entries.filter((entry) => entry && (entry.agentId === agent.id || (agent.origin === 'legacy' && entry.agentId === undefined && (entry.provider === agent.id || entry.providerName === agent.providerName))))
+    const matching = entries.filter((entry) => entry && entry.agentId === agent.id)
     const latest = matching.find((entry) => typeof entry.limit === 'string' && /(?:5h|7d):\d/u.test(entry.limit))
     if (latest === undefined) {
-      const detail = agent.origin === 'legacy' && agent.id === 'pi' ? '由 Pi 自身配置决定' : agent.origin === 'legacy' && agent.id === 'zcode' ? '由 zcode 账号管理' : '尚未收到该子智能体的额度上报'
-      return { ...unreportedQuota('未上报', detail), status: 'unreported', stale: false }
+      return { ...unreportedQuota('未上报', '尚未收到该子智能体的额度上报'), status: 'unreported', stale: false }
     }
     const windows = parseLimitWindows(latest.limit)
     if (windows.length === 0) return { ...unreportedQuota('未上报', '尚未收到有效的额度窗口上报'), status: 'unreported', stale: false }
-    const planMatch = latest.limit.match(/^([a-zA-Z]+)/u)
-    const q = quotaViewFromWindows(windows, { source: 'usage', sourceLabel: '子智能体上报', updatedAt: latest.at, ...(agent.origin === 'legacy' && agent.id === 'codex' && planMatch ? { plan: planDisplay(planMatch[1]) } : {}) })
+    const q = quotaViewFromWindows(windows, { source: 'usage', sourceLabel: '子智能体上报', updatedAt: latest.at })
     let ageLimit = 24 * 60 * 60 * 1000
     if (windows.some((w) => w.short === '5h')) ageLimit = Math.min(ageLimit, 5 * 60 * 60 * 1000)
     if (windows.some((w) => w.short === '7d')) ageLimit = Math.min(ageLimit, 7 * 24 * 60 * 60 * 1000)
@@ -545,7 +406,7 @@ export function apply(ctx, rawConfig) {
 
   function usageForAgent(agent, entries, now) {
     const since = now - 7 * 24 * 60 * 60 * 1000
-    const recent = entries.filter((entry) => entry && typeof entry.at === 'number' && entry.at >= since && (entry.agentId === agent.id || (agent.origin === 'legacy' && entry.agentId === undefined && (entry.provider === agent.id || entry.providerName === agent.providerName))))
+    const recent = entries.filter((entry) => entry && typeof entry.at === 'number' && entry.at >= since && entry.agentId === agent.id)
     let tokens = 0
     let reportedCount = 0
     let durationSum = 0
@@ -587,19 +448,17 @@ export function apply(ctx, rawConfig) {
       else if (failureValid) status = 'not_ready'
       else if (successValid) status = 'ready'
       else status = 'unverified'
-      const modelInfo = legacyModelInfo(agent, ps.provider)
+      const modelEntry = entries.find((entry) => entry && entry.agentId === agent.id && typeof entry.model === 'string' && entry.model !== '')
       const quota = quotaForAgent(agent, entries, now)
       const usage7 = usageForAgent(agent, entries, now)
       const refs = usedBy.get(agent.id) || []
-      const originLabel = agent.origin === 'legacy' ? '迁移预设' : '手动接入'
       return {
         key: agent.id,
         id: agent.id,
         command: agent.id,
         name: agent.displayName,
         displayName: agent.displayName,
-        sub: originLabel + (ps.registration === 'registered' ? '' : ' · 未注册'),
-        origin: agent.origin,
+        sub: ps.registration === 'registered' ? '手动接入' : '手动接入 · 未注册',
         enabled: agent.enabled,
         allowMainAgentRouting: agent.allowMainAgentRouting,
         providerName: agent.providerName,
@@ -613,10 +472,10 @@ export function apply(ctx, rawConfig) {
         statusLabel: AGENT_STATUS_UI[status].label,
         statusBadge: AGENT_STATUS_UI[status].badge,
         usedByRoutes: refs,
-        model: modelInfo.label,
-        modelState: { status: modelInfo.actual === undefined ? 'unreported' : 'reported', ...(modelInfo.actual === undefined ? {} : { value: modelInfo.actual, source: 'builtin_hint' }) },
+        model: modelEntry?.model || '未上报',
+        modelState: modelEntry === undefined ? { status: 'unreported' } : { status: 'reported', value: modelEntry.model, source: 'usage' },
         auth: { status: 'unreported', label: '未上报' },
-        account: agent.origin === 'legacy' ? (agent.id === 'codex' ? (quota.plan || '—') : agent.id === 'antigravity' ? 'Google 账号（由 agy 管理）' : agent.id === 'pi' ? '由 Pi 自身配置决定' : 'zcode 账号') : '由 Provider 管理',
+        account: '由 Provider 管理',
         quota,
         usage7,
         note: quota.note || '',
@@ -783,15 +642,6 @@ export function apply(ctx, rawConfig) {
     })
   }
 
-  function importLegacyUsage() {
-    if (legacyUsageFile === usageFile || !existsSync(legacyUsageFile)) return
-    try {
-      const parsed = JSON.parse(readFileSync(legacyUsageFile, 'utf8'))
-      if (!Array.isArray(parsed?.entries)) return
-      for (const entry of parsed.entries) ledger.add(entry)
-    } catch { ctx.logger?.warn?.('dsh-subagent-router: legacy usage import skipped (safe diagnostic)') }
-  }
-
   function createAttemptForFailure(taskId, agent, candidateId, slot, message) {
     try {
       const attempt = store.addAttempt(taskId, {
@@ -805,9 +655,8 @@ export function apply(ctx, rawConfig) {
     } catch { /* the outer delegate reports persistence safely */ }
   }
 
-  async function launchAgent({ agent, slot, taskId, taskText, title, parent, signal, provider }) {
+  async function launchAgent({ agent, slot, taskId, taskText, title, parent, signal }) {
     const name = childName()
-    const model = legacyModelValue(agent, provider)
     let attempt
     try {
       attempt = store.addAttempt(taskId, {
@@ -817,7 +666,6 @@ export function apply(ctx, rawConfig) {
         bindingEpoch: agent.bindingEpoch,
         slot,
         childName: name,
-        model,
         status: 'starting',
       })
     } catch {
@@ -859,7 +707,7 @@ export function apply(ctx, rawConfig) {
       void Promise.resolve(started.result).catch(() => {
         ctx.logger?.warn?.('dsh-subagent-router: activation result capture failed (safe diagnostic)')
       })
-      return { attempt, started, name: started.name, model }
+      return { attempt, started, name: started.name }
     } catch (error) {
       if (error instanceof RouterError && error.code === 'START_FAILED') throw error
       const aborted = signal?.aborted === true
@@ -873,39 +721,6 @@ export function apply(ctx, rawConfig) {
     }
   }
 
-  async function executeDelegation(spec, invocation) {
-    const taskText = invocation.rawInput.trim()
-    if (taskText.length === 0) return { kind: 'error', text: usageText(spec) }
-    if (invocation.signal?.aborted) return { kind: 'error', text: '命令已取消。' }
-    const settings = store.getSettings()
-    const agent = settings.agents.find((entry) => entry.id === spec.command)
-    if (agent === undefined) {
-      return { kind: 'error', text: `无法执行 /${spec.command}：当前没有已接入的兼容旧实例「${spec.command}」。请在「接入 Agent」中先手动接入。` }
-    }
-    const pre = preflightAgent(agent)
-    if (!pre.ok) return { kind: 'error', text: `无法执行 /${spec.command}：${pre.message}` }
-    let task
-    try {
-      task = store.createTask({ title: taskLabel(taskText), type: 'command', sessionId: sessionIdOf(invocation.agent), prompt: taskText })
-    } catch {
-      return { kind: 'error', text: `无法执行 /${spec.command}：无法记录任务，未启动子代理。` }
-    }
-    try {
-      const signal = new AbortController().signal
-      const launched = await launchAgent({ agent, slot: 'command', taskId: task.id, taskText, title: taskLabel(taskText), parent: invocation.agent, signal, provider: pre.ps.provider })
-      if (isBlankAgent(ctx, invocation.agent) && typeof invocation.agent.followup === 'function') {
-        try { invocation.agent.followup(blankSessionKickoff(spec.command, agent.displayName, taskText, launched.name, launched.model)) } catch { ctx.logger?.warn?.('dsh-subagent-router: blank-session kickoff failed') }
-      }
-      return {
-        kind: 'success',
-        text: `已启动 ${agent.displayName} 子智能体「${launched.name}」${launched.model === undefined ? '' : `（模型：${launched.model}）`}。完成后结果会回到当前会话。`,
-      }
-    } catch (error) {
-      const safe = error instanceof RouterError ? error.message : '启动子代理失败（结果可能未知，未自动重试）'
-      return { kind: 'error', text: `无法执行 /${spec.command}：${safe}` }
-    }
-  }
-
   if (ctx.tools !== undefined && typeof ctx.tools.register === 'function') {
     const delegateTool = defineTool({
       name: 'delegate',
@@ -914,7 +729,7 @@ export function apply(ctx, rawConfig) {
       parameters: {
         task_type: { type: 'string', required: true, description: '任务类型 ID（当前已定义的任务类型见系统提示「子代理委派」或 delegation_router_get）' },
         task: { type: 'string', required: true, description: '完整自包含的任务说明：目标、背景/关键文件、约束、验收标准和期望输出' },
-        provider: { type: 'string', description: '可选：子智能体 ID 或兼容旧别名；普通主 Agent 仅能选择当前路由主/备中 allowMainAgentRouting 为 true 的实例' },
+        provider: { type: 'string', description: '可选：子智能体 ID；普通主 Agent 仅能选择当前路由主/备中 allowMainAgentRouting 为 true 的实例' },
       },
       output: {
         schema: {
@@ -982,7 +797,7 @@ export function apply(ctx, rawConfig) {
             continue
           }
           try {
-            const launched = await launchAgent({ agent, slot: candidate.slot, taskId: task.id, taskText, title, parent: exec.agent, signal: exec.signal, provider: pre.ps.provider })
+            const launched = await launchAgent({ agent, slot: candidate.slot, taskId: task.id, taskText, title, parent: exec.agent, signal: exec.signal })
             return { name: launched.name, provider: agent.id, fallback: candidate.slot === 'backup' }
           } catch (error) {
             lastError = error instanceof RouterError ? new Error(error.message) : new Error('无法启动子代理（结果可能未知，未自动重试）')
@@ -1114,15 +929,6 @@ export function apply(ctx, rawConfig) {
     if (required === undefined) throw new RouterError('FORBIDDEN', '不允许主 Agent 执行该操作')
     if (MODE_RANK[config.agentRouterManagement] < MODE_RANK[required]) throw new RouterError('FORBIDDEN', '当前 agentRouterManagement 不允许该级操作')
     if (op?.op === 'delete_task_type' && config.agentRouterAllowDelete !== true) throw new RouterError('FORBIDDEN', '当前配置不允许删除任务类型')
-  }
-
-  for (const spec of SPECS) {
-    ctx.commands.register({
-      name: spec.command,
-      description: '显式把任务交给兼容子智能体实例执行',
-      input: { hint: '任务描述（纯文本）' },
-      handler: (invocation) => executeDelegation(spec, invocation),
-    })
   }
 
   // Settings/usage HTTP API follows webServer lifetime. Headless has no API.
@@ -1282,37 +1088,6 @@ export function apply(ctx, rawConfig) {
             } catch (error) { sendRouterError(res, error) }
           },
         }))
-        disposers.push(webCtx.webServer.register({
-          kind: 'exact', path: ROUTER_MIGRATE_API_PATH, auth: 'required',
-          handler: async (req, res, peer) => {
-            if (!requireOwner(peer, res)) return
-            if (req.method !== 'POST') { sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: '只允许 POST' }, { allow: 'POST' }); return }
-            if (!requireWriteSecurity(req, res)) return
-            try {
-              const body = await readBody(req)
-              const action = body.action
-              if (action === 'importLegacy' || action === 'import_legacy') {
-                try {
-                  const imported = store.importLegacy()
-                  importLegacyUsage()
-                  refreshPromptSection()
-                  sendJson(res, 200, { ok: true, imported: true, revision: imported.revision, store: store.getStateInfo(), settings: store.getSettings(), agents: buildAgentViews(store.getSettings(), ledger.snapshot()) })
-                } catch (error) {
-                  if (error instanceof RouterError && error.code === 'MIGRATION_CONFLICT') {
-                    sendJson(res, 409, { ok: false, code: 'MIGRATION_CONFLICT', error: error.message, store: store.getStateInfo() })
-                  } else { throw error }
-                }
-              } else if (action === 'resolveConflicts' || action === 'resolve_conflicts') {
-                const revision = body.expectedRevision ?? body.revision
-                const result = store.resolveMigrationConflicts(body.choices || {}, { expectedRevision: revision })
-                refreshPromptSection()
-                sendJson(res, 200, { ok: true, updated: result.applied, revision: result.revision, changes: result.changes, settings: result.settings, agents: buildAgentViews(result.settings, ledger.snapshot()), store: store.getStateInfo() })
-              } else {
-                throw new RouterError('VALIDATION_ERROR', '未知的迁移操作')
-              }
-            } catch (error) { sendRouterError(res, error) }
-          },
-        }))
         return () => {
           for (const dispose of disposers) { try { if (typeof dispose === 'function') dispose() } catch { /* auxiliary */ } }
         }
@@ -1320,5 +1095,5 @@ export function apply(ctx, rawConfig) {
     })
   }
 
-  console.log('[dsh-subagent-router] plugin ready (commands: /' + SPECS.map((spec) => spec.command).join(', /') + '; dynamic delegate router)')
+  console.log('[dsh-subagent-router] plugin ready (dynamic delegate router)')
 }

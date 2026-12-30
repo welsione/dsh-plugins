@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Config, SPECS, apply, inject, modelHint, name, readAntigravityCliModel, readCodexModelInfo, resolveConfig, taskLabel } from '../lib/index.js'
+import { Config, apply, inject, name, resolveConfig, taskLabel } from '../lib/index.js'
 import { defaultSettings } from '../lib/router-store.js'
 import { USAGE_API_PATH } from '../lib/usage-ledger.js'
 import {
@@ -19,29 +19,28 @@ function writeState(file, { agents = [], routes = {}, tasks = [], revision = 0 }
   writeFileSync(file, JSON.stringify({ version: 3, revision, settings, tasks, retiredAgentIds: [] }), 'utf8')
 }
 
-function legacyAgent(id, providerName = id, extra = {}) {
-  return { id, displayName: id === 'codex' ? 'Codex' : id === 'pi' ? 'Pi' : id, providerName, enabled: true, origin: 'legacy', allowMainAgentRouting: true, bindingEpoch: 1, ...extra }
+function manualAgent(id, providerName = id, extra = {}) {
+  return { id, displayName: id === 'codex' ? 'Codex' : id === 'pi' ? 'Pi' : id, providerName, enabled: true, allowMainAgentRouting: true, bindingEpoch: 1, ...extra }
 }
 
-test('plugin entry exports expected configuration and legacy command specs', () => {
+test('plugin entry exports expected configuration and task label helper', () => {
   assert.equal(name, 'subagent-router')
-  assert.deepEqual([...inject].sort(), ['commands', 'subagents', 'systemPrompt', 'tools'])
+  assert.deepEqual([...inject].sort(), ['subagents', 'systemPrompt', 'tools'])
   assert.equal(typeof Config, 'function')
   assert.equal(typeof apply, 'function')
   assert.equal(typeof resolveConfig, 'function')
-  assert.equal(SPECS.length, 4)
   assert.equal(taskLabel('  first line\nsecond'), 'first line')
 })
 
-test('apply registers four legacy commands, dynamic tooling, owner APIs and capability gates', async () => {
+test('apply registers dynamic tooling, owner APIs and capability gates without slash commands', async () => {
   const context = createRouterContext()
   const mounted = mountRouter(context)
   try {
-    assert.deepEqual(context.commands.map((command) => command.name).sort(), ['antigravity', 'codex', 'pi', 'zcode'])
+    assert.equal(context.commands.length, 0)
     assert.ok(context.tools.some((tool) => tool.name === 'delegate'))
     assert.ok(context.tools.some((tool) => tool.name === 'delegation_router_get'))
     assert.ok(context.tools.some((tool) => tool.name === 'delegation_router_update'))
-    for (const path of ['/api/delegation-router/state', '/api/delegation-router/settings', '/api/delegation-router/agents/check', '/api/delegation-router/agents/update', '/api/delegation-router/migrate', '/api/delegation-router/preview', USAGE_API_PATH]) {
+    for (const path of ['/api/delegation-router/state', '/api/delegation-router/settings', '/api/delegation-router/agents/check', '/api/delegation-router/agents/update', '/api/delegation-router/preview', USAGE_API_PATH]) {
       assert.ok(context.routes.some((route) => route.path === path), path)
     }
     const state = await stateRequest(context)
@@ -125,10 +124,10 @@ test('manual binding validates registration, compatibility, duplicates and carri
 })
 
 test('state view separates missing observations from availability', async () => {
-  const context = createRouterContext({ providers: ['codex'], providerInfo: { codex: { model: 'gpt-test' } } })
+  const context = createRouterContext({ providers: ['codex'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-observations-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')] })
+  writeState(stateFile, { agents: [manualAgent('codex')] })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     const state = await stateRequest(context)
@@ -136,54 +135,20 @@ test('state view separates missing observations from availability', async () => 
     assert.equal(view.status, 'unverified')
     assert.equal(view.statusLabel, '已注册·待验证')
     assert.equal(view.routable, true)
-    assert.equal(view.modelState.status, 'reported')
+    assert.equal(view.modelState.status, 'unreported')
+    assert.equal(view.model, '未上报')
     assert.deepEqual(view.auth, { status: 'unreported', label: '未上报' })
     assert.equal(view.quota.summary, '未上报')
     assert.equal(view.usage7.count, 0)
-    assert.equal(view.usage7.unreportedCount, 0)
+    context.emit('subagent/start', { id: 'native-child', runId: 'native-run', provider: 'codex', parentSessionId: 'parent-session', local: false })
+    context.emit('session/event', { id: 'parent-session' }, settlementEvent(CODEX_LINE, 'native-child', 'completed', 'native-child'))
+    context.emit('subagent/end', { id: 'native-child', runId: 'native-run', provider: 'codex', parentSessionId: 'parent-session', stopReason: 'completed' })
+    const after = await stateRequest(context)
+    assert.equal(after.agents[0].modelState.status, 'reported')
+    assert.equal(after.agents[0].modelState.source, 'usage')
+    assert.equal(after.agents[0].model, 'gpt-test')
+    assert.equal(after.agents[0].usage7.count, 1)
   } finally { cleanup(holder) }
-})
-
-test('legacy /codex works only with a legacy binding and can be disabled without aborting accepted work', async () => {
-  const context = createRouterContext({ providers: ['codex'] })
-  const holder = mkdtempSync(join(tmpdir(), 'dsh-router-legacy-'))
-  const stateFile = join(holder, 'state.json')
-  writeState(stateFile, {
-    agents: [legacyAgent('codex')],
-    routes: { plan: { primary: 'codex', backup: 'none', enabled: true } },
-  })
-  const mounted = mountRouter(context, { dir: holder, stateFile })
-  try {
-    const command = context.commands.find((entry) => entry.name === 'codex')
-    const first = await command.handler({ rawInput: '', agent: rootAgent(), signal: new AbortController().signal })
-    assert.equal(first.kind, 'error')
-    assert.match(first.text, /用法：\/codex/)
-    const result = await command.handler({ rawInput: 'say hi', agent: rootAgent(), signal: new AbortController().signal })
-    assert.equal(result.kind, 'success')
-    assert.equal(context.starts.length, 1)
-    assert.equal(context.starts[0].provider, 'codex')
-    assert.match(context.starts[0].name, /^sa-[0-9a-f]{8}$/)
-    const state = await stateRequest(context)
-    assert.equal(state.tasks[0].status, 'running')
-    assert.equal(state.tasks[0].attempts[0].status, 'running')
-    const signal = context.starts[0].signal
-    assert.equal(signal.aborted, false)
-    for (const dispose of context.disposers) dispose()
-    assert.equal(signal.aborted, false)
-  } finally { cleanup(holder) }
-})
-
-test('new manual legacy-style binding does not silently restore /codex shortcut', async () => {
-  const context = createRouterContext({ providers: ['codex'] })
-  const mounted = mountRouter(context)
-  try {
-    await bindAgent(context, { providerName: 'codex', displayName: 'Codex' })
-    const command = context.commands.find((entry) => entry.name === 'codex')
-    const result = await command.handler({ rawInput: 'say hi', agent: rootAgent(), signal: new AbortController().signal })
-    assert.equal(result.kind, 'error')
-    assert.match(result.text, /没有已接入的兼容旧实例/)
-    assert.equal(context.starts.length, 0)
-  } finally { cleanup(mounted.dir) }
 })
 
 test('delegate starts the preferred route, records an attempt, and settles via events with stable identity', async () => {
@@ -191,7 +156,7 @@ test('delegate starts the preferred route, records an attempt, and settles via e
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-delegate-'))
   const stateFile = join(holder, 'state.json')
   writeState(stateFile, {
-    agents: [legacyAgent('codex')],
+    agents: [manualAgent('codex')],
     routes: { plan: { primary: 'codex', backup: 'none', enabled: true } },
   })
   const mounted = mountRouter(context, { dir: holder, stateFile })
@@ -227,7 +192,7 @@ test('auto route falls back only on pre-start deterministic precheck failures, n
   const context = createRouterContext({ providers: ['codex', 'pi'], providerInfo: { pi: { model: 'pi-model' } } })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-fallback-'))
   const stateFile = join(holder, 'state.json')
-  const agents = [legacyAgent('codex', 'codex', { enabled: false }), legacyAgent('pi')]
+  const agents = [manualAgent('codex', 'codex', { enabled: false }), manualAgent('pi')]
   writeState(stateFile, { agents, routes: { plan: { primary: 'codex', backup: 'pi', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
@@ -258,7 +223,7 @@ test('startActivation failure after call never retries the backup and does not l
   // The helper already pushes starts on custom start; keep a single count by resetting.
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-startfail-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex'), legacyAgent('pi')], routes: { plan: { primary: 'codex', backup: 'pi', enabled: true } } })
+  writeState(stateFile, { agents: [manualAgent('codex'), manualAgent('pi')], routes: { plan: { primary: 'codex', backup: 'pi', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     context.starts.length = 0
@@ -279,7 +244,7 @@ test('explicit provider requires route membership and allowMainAgentRouting; rou
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-perm-'))
   const stateFile = join(holder, 'state.json')
   writeState(stateFile, {
-    agents: [legacyAgent('codex'), legacyAgent('pi', 'pi', { allowMainAgentRouting: false })],
+    agents: [manualAgent('codex'), manualAgent('pi', 'pi', { allowMainAgentRouting: false })],
     routes: { plan: { primary: 'codex', backup: 'pi', enabled: true } },
   })
   const mounted = mountRouter(context, { dir: holder, stateFile })
@@ -305,7 +270,7 @@ test('event race: start before startActivation returns is matched by childId/run
   }
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-race-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
+  writeState(stateFile, { agents: [manualAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     context.starts.length = 0
@@ -334,7 +299,7 @@ test('two concurrent runs on the same provider stay separately attributed by chi
   }
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-concurrent-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
+  writeState(stateFile, { agents: [manualAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     context.starts.length = 0
@@ -360,7 +325,7 @@ test('native subagent run is attributed by start identity and unknown settlement
   const context = createRouterContext({ providers: ['codex'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-native-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')] })
+  writeState(stateFile, { agents: [manualAgent('codex')] })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     context.emit('subagent/start', { id: 'native-child', runId: 'native-run', provider: 'codex', parentSessionId: 'parent-session', local: false })
@@ -383,7 +348,7 @@ test('prompt and reminder projection omit dead routes, untrusted display names, 
   const context = createRouterContext({ providers: ['codex'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-prompt-'))
   const stateFile = join(holder, 'state.json')
-  const agent = legacyAgent('codex', 'codex', { displayName: 'SECRET_DISPLAY_NAME' })
+  const agent = manualAgent('codex', 'codex', { displayName: 'SECRET_DISPLAY_NAME' })
   writeState(stateFile, { agents: [agent], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
@@ -408,7 +373,7 @@ test('settings and agent APIs keep dangling references, enforce CSRF/revision, a
   const context = createRouterContext({ providers: ['codex', 'pi'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-api-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex'), legacyAgent('pi')] })
+  writeState(stateFile, { agents: [manualAgent('codex'), manualAgent('pi')] })
   const mounted = mountRouter(context, { dir: holder, stateFile })
   try {
     const token = await csrfFor(context)
@@ -426,51 +391,11 @@ test('settings and agent APIs keep dangling references, enforce CSRF/revision, a
   } finally { cleanup(holder) }
 })
 
-test('legacy shared state can be imported only through explicit owner action', async () => {
-  const context = createRouterContext({ providers: ['codex'] })
-  const holder = mkdtempSync(join(tmpdir(), 'dsh-router-import-'))
-  const profile = join(holder, 'profile')
-  const dshHome = join(holder, 'dsh-home')
-  const tokenState = join(profile, 'delegation-router-state.json')
-  const legacyFile = join(dshHome, 'delegation-router-state.json')
-  context.ctx.get = (service) => service === 'profileContext' ? { dir: profile } : undefined
-  const originalHome = process.env.DSH_HOME
-  process.env.DSH_HOME = dshHome
-  try {
-    await import('node:fs').then(({ mkdirSync }) => { mkdirSync(profile, { recursive: true }); mkdirSync(dshHome, { recursive: true }) })
-    writeFileSync(legacyFile, JSON.stringify({ version: 2, revision: 3, settings: { routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } }, tasks: [] }), 'utf8')
-    writeFileSync(join(dshHome, 'subagent-usage.json'), JSON.stringify({ version: 1, entries: [{ id: 'legacy-usage-1', at: Date.now(), provider: 'codex', total: 42 }] }), 'utf8')
-    const logs = []; const log = console.log; console.log = (...args) => logs.push(args.join(' '))
-    try { apply(context.ctx, { usageLedgerFile: join(profile, 'usage.json') }) } finally { console.log = log }
-    const before = await stateRequest(context)
-    assert.equal(before.agents.length, 0)
-    assert.equal(before.store.legacyImportAvailable, true)
-    assert.equal(existsSync(tokenState), false)
-    const token = await csrfFor(context)
-    const wrong = await callRoute(context.routes, '/api/delegation-router/migrate', { method: 'POST', body: { action: 'importLegacy' }, headers: { 'x-dsh-router-csrf': 'bad' } })
-    assert.equal(wrong.status, 403)
-    const imported = await callRoute(context.routes, '/api/delegation-router/migrate', { method: 'POST', body: { action: 'importLegacy' }, headers: { 'x-dsh-router-csrf': token } })
-    assert.equal(imported.status, 200)
-    assert.equal(imported.body.imported, true)
-    assert.equal(imported.body.agents.some((agent) => agent.id === 'codex'), true)
-    assert.equal(existsSync(tokenState), true)
-    assert.equal(existsSync(legacyFile), true)
-    const after = await stateRequest(context)
-    assert.equal(after.agents.length, 3)
-    assert.equal(after.agents.some((agent) => agent.id === 'codex'), true)
-    assert.equal(after.store.state, 'loaded')
-    assert.equal(after.records.some((record) => record.id === 'legacy-usage-1'), true)
-  } finally {
-    if (originalHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = originalHome
-    cleanup(holder)
-  }
-})
-
 test('management tools enforce root/mode/revision and never expose Agent operations', async () => {
   const context = createRouterContext({ providers: ['codex'] })
   const holder = mkdtempSync(join(tmpdir(), 'dsh-router-tools-'))
   const stateFile = join(holder, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
+  writeState(stateFile, { agents: [manualAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
   const mounted = mountRouter(context, { dir: holder, stateFile, config: { agentRouterManagement: 'read' } })
   try {
     assert.equal(context.tools.some((tool) => tool.name === 'delegation_router_update'), false)
@@ -482,23 +407,23 @@ test('management tools enforce root/mode/revision and never expose Agent operati
   } finally { cleanup(holder) }
 })
 
-test('headless profile has no owner API but still loads existing bindings and runs commands/delegation', async () => {
+test('headless profile has no owner API but still loads existing bindings and delegates', async () => {
   const context = createRouterContext({ providers: ['codex'] })
   context.ctx.inject = undefined
   const mounted = mkdtempSync(join(tmpdir(), 'dsh-router-headless-'))
   const stateFile = join(mounted, 'state.json')
-  writeState(stateFile, { agents: [legacyAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
+  writeState(stateFile, { agents: [manualAgent('codex')], routes: { plan: { primary: 'codex', backup: 'none', enabled: true } } })
   try {
     const logs = []
     const log = console.log
     console.log = (...args) => logs.push(args.join(' '))
     try { apply(context.ctx, { stateFile, usageLedgerFile: join(mounted, 'usage.json') }) } finally { console.log = log }
     assert.equal(context.routes.length, 0)
-    assert.equal(context.commands.length, 4)
+    assert.equal(context.commands.length, 0)
     assert.ok(context.tools.some((tool) => tool.name === 'delegate'))
-    const command = context.commands.find((entry) => entry.name === 'codex')
-    const result = await command.handler({ rawInput: 'offline run', agent: rootAgent(), signal: new AbortController().signal })
-    assert.equal(result.kind, 'success')
+    const delegate = toolByName(context, 'delegate')
+    const result = await delegate.execute({ task_type: 'plan', task: 'offline run' }, execFor())
+    assert.equal(result.provider, 'codex')
     const raw = JSON.parse(readFileSync(stateFile, 'utf8'))
     assert.equal(raw.tasks.length, 1)
     assert.equal(raw.tasks[0].attempts[0].agentId, 'codex')

@@ -9,15 +9,9 @@ import {
   EditOutlined, DeleteOutlined, ReloadOutlined,
 } from '@ant-design/icons';
 import zhCN from 'antd/locale/zh_CN';
-import codexIcon from '../assets/codex-mark.svg';
-import agyIcon from '../assets/antigravity-symbol-full-color.svg';
-import piIcon from '../assets/pi-logo.svg';
-import zcodeIcon from '../assets/zcode-app-icon.png';
 
 const { Title, Text, Paragraph } = Typography;
 const NL = String.fromCharCode(10);
-const LEGACY_ICONS = { codex: codexIcon, antigravity: agyIcon, pi: piIcon, zcode: zcodeIcon };
-const LEGACY_LABELS = { codex: 'Codex', antigravity: 'Antigravity', pi: 'Pi', zcode: 'ZCode' };
 const BUILTIN_TASK_IDS = ['plan', 'review', 'hard_debug', 'second_opinion', 'summarize', 'extract', 'boilerplate'];
 const TASK_ID_PATTERN = /^[a-z][a-z0-9_]{0,47}$/;
 const TAB_KEYS = ['agents', 'routing', 'tasks', 'usage'];
@@ -112,17 +106,15 @@ function PromptBox({ children }) {
   const { token } = theme.useToken();
   return <div style={{ padding: '8px 10px', border: '1px solid ' + token.colorBorderSecondary, borderRadius: token.borderRadiusSM, background: token.colorFillAlter, color: token.colorTextSecondary, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{children}</div>;
 }
-function AgentAvatar({ agentId, name, size = 18 }) {
-  const icon = LEGACY_ICONS[agentId];
-  if (icon) return <img src={icon} width={size} height={size} alt="" draggable={false} style={{ display: 'block', flex: 'none' }} />;
-  const letter = String(name || agentId || '?').trim().slice(0, 1).toUpperCase();
+function AgentAvatar({ name, size = 18 }) {
+  const letter = String(name || '?').trim().slice(0, 1).toUpperCase();
   return <Avatar size={size} style={{ flex: 'none', fontSize: Math.max(10, size - 8), background: 'rgba(128,128,128,.18)' }}>{letter}</Avatar>;
 }
 function AgentCell({ agentId, fallbackName, meta }) {
-  const label = fallbackName || LEGACY_LABELS[agentId] || agentId || '—';
+  const label = fallbackName || agentId || '—';
   return (
     <Flex align="center" gap={8}>
-      <AgentAvatar agentId={agentId} name={label} size={18} />
+      <AgentAvatar name={label} size={18} />
       <div style={{ minWidth: 0 }}>
         <Text strong style={{ fontWeight: 500 }}>{label}</Text>
         {meta ? <div><Meta>{meta}</Meta></div> : null}
@@ -195,8 +187,6 @@ function RouterPage({ embedded = false }) {
   const [contentWidth, setContentWidth] = useState(0);
   const [draftPromptOpen, setDraftPromptOpen] = useState(false);
   const draftResolver = useRef(null);
-  const [conflictOpen, setConflictOpen] = useState(false);
-  const [conflictChoices, setConflictChoices] = useState({});
   const contentRef = useRef(null);
 
   function errorText(error) { return (error && error.code ? error.code + '：' : '') + (error instanceof Error ? error.message : String(error)); }
@@ -506,46 +496,6 @@ function RouterPage({ embedded = false }) {
     });
   }
 
-  function openConflictModal(storeInfo = stateRef.current?.store) {
-    const conflicts = storeInfo?.migrationConflicts || [];
-    const choices = {};
-    for (const group of conflicts) choices[group.providerName] = group.keys[0];
-    setConflictChoices(choices); setConflictOpen(true);
-  }
-  async function resolveConflicts() {
-    const conflicts = stateRef.current?.store?.migrationConflicts || [];
-    const choices = {};
-    for (const group of conflicts) {
-      const canonical = conflictChoices[group.providerName] || group.keys[0];
-      for (const key of group.keys) if (key !== canonical) choices[key] = canonical;
-    }
-    setAgentBusy(true);
-    try {
-      await apiRequest('/api/delegation-router/migrate', { method: 'POST', body: { action: 'resolveConflicts', expectedRevision: stateRef.current.revision, choices } });
-      setConflictOpen(false); message.success('已解决迁移冲突'); await refreshState(true);
-    } catch (error) { message.error(errorText(error)); }
-    finally { setAgentBusy(false); }
-  }
-  function importLegacy() {
-    modal.confirm({
-      title: '导入旧共享状态',
-      content: <Paragraph>仅导入当前 profile，旧共享源文件保留。导入会按旧语义迁移为 State v3，并保留任务历史。</Paragraph>,
-      okText: '导入到当前 profile',
-      onOk: async () => {
-        setAgentBusy(true);
-        try {
-          await apiRequest('/api/delegation-router/migrate', { method: 'POST', body: { action: 'importLegacy' } });
-          message.success('已导入旧状态'); await refreshState(true);
-        } catch (error) {
-          if (error.code === 'MIGRATION_CONFLICT') {
-            message.warning('导入后发现旧配置冲突，需要选择规范映射');
-            const data = await fetchState(); stateRef.current = data; setState(data); setActiveTab('agents'); openConflictModal(data.store);
-          } else message.error(errorText(error));
-        } finally { setAgentBusy(false); }
-      },
-    });
-  }
-
   const agents = state?.agents || [];
   const records = state?.records || [];
   const tasks = state?.tasks || [];
@@ -553,15 +503,15 @@ function RouterPage({ embedded = false }) {
   const readOnly = state?.store?.writable === false;
   const busy = saving || agentBusy;
   const agentById = useMemo(() => Object.fromEntries(agents.map((agent) => [agent.id, agent])), [agents]);
-  const agentLabel = (id, fallback) => agentById[id]?.name || LEGACY_LABELS[id] || fallback || id || '未归属';
-  const typeLabel = (type, fallback) => type === 'command' ? '命令' : (taskTypes[type] || fallback || type || '委派');
+  const agentLabel = (id, fallback) => agentById[id]?.name || fallback || id || '未归属';
+  const typeLabel = (type, fallback) => (taskTypes[type] || fallback || type || '委派');
   const groupLabel = (groupId) => (draftGroups.find((group) => group.id === groupId)?.label) || (state?.settings?.groups || []).find((group) => group.id === groupId)?.label || groupId || '—';
-  const agentOptions = agents.map((agent) => ({ value: agent.id, label: <Flex align="center" gap={8}><AgentAvatar agentId={agent.id} name={agent.name} size={16} /><span>{agent.name}</span></Flex> }));
+  const agentOptions = agents.map((agent) => ({ value: agent.id, label: <Flex align="center" gap={8}><AgentAvatar name={agent.name} size={16} /><span>{agent.name}</span></Flex> }));
 
   function optionsForRoute(current, includeNone) {
     const options = includeNone ? [{ value: 'none', label: '不设置' }] : [{ value: '', label: '未配置' }];
     for (const option of agentOptions) options.push(option);
-    if (current && current !== 'none' && current !== '' && !agentById[current]) options.push({ value: current, label: (LEGACY_LABELS[current] || current) + '（已删除/不存在）', disabled: true });
+    if (current && current !== 'none' && current !== '' && !agentById[current]) options.push({ value: current, label: current + '（已删除/不存在）', disabled: true });
     return options;
   }
   function renderRouteOption(option) {
@@ -569,7 +519,7 @@ function RouterPage({ embedded = false }) {
     if (option.value === '') return <span>未配置</span>;
     const agent = agentById[option.value];
     if (!agent) return <span>{option.label || option.value}</span>;
-    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar agentId={agent.id} name={agent.name} size={18} /><Flex vertical gap={0} style={{ minWidth: 0 }}><Text style={{ lineHeight: 1.35 }}>{agent.name}</Text><Meta>{agent.statusLabel}{agent.routable ? ' · ' + (agent.model || '模型未上报') : ''}</Meta></Flex></Flex>);
+    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} size={18} /><Flex vertical gap={0} style={{ minWidth: 0 }}><Text style={{ lineHeight: 1.35 }}>{agent.name}</Text><Meta>{agent.statusLabel}{agent.routable ? ' · ' + (agent.model || '模型未上报') : ''}</Meta></Flex></Flex>);
   }
   const narrow = contentWidth > 0 && contentWidth < 600;
   const tiny = contentWidth > 0 && contentWidth < 420;
@@ -653,7 +603,7 @@ function RouterPage({ embedded = false }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: 12 }}>
           {agents.map((agent) => (
             <div key={agent.id} style={{ border: '1px solid ' + token.colorBorderSecondary, borderRadius: token.borderRadiusLG, background: token.colorBgContainer, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Flex justify="space-between" align="flex-start" gap={10}><Flex align="center" gap={10} style={{ minWidth: 0 }}><AgentAvatar agentId={agent.id} name={agent.name} size={32} /><Flex vertical gap={2} style={{ minWidth: 0 }}><Flex align="center" gap={6} wrap><Text strong style={{ fontSize: 15 }}>{agent.name}</Text><Tag bordered={false}>{agent.origin === 'legacy' ? '迁移预设' : '手动接入'}</Tag></Flex><Space size={6} wrap><Badge status={agent.statusBadge} text={agent.statusLabel} /><Meta>引用 {(agent.usedByRoutes || []).length} 条路由</Meta></Space></Flex></Flex><Switch checked={agent.enabled} onChange={(checked) => { void setAgentEnabled(agent, checked); }} disabled={busy || readOnly} aria-label={'启用或停用' + agent.name} /></Flex>
+              <Flex justify="space-between" align="flex-start" gap={10}><Flex align="center" gap={10} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} size={32} /><Flex vertical gap={2} style={{ minWidth: 0 }}><Flex align="center" gap={6} wrap><Text strong style={{ fontSize: 15 }}>{agent.name}</Text></Flex><Space size={6} wrap><Badge status={agent.statusBadge} text={agent.statusLabel} /><Meta>引用 {(agent.usedByRoutes || []).length} 条路由</Meta></Space></Flex></Flex><Switch checked={agent.enabled} onChange={(checked) => { void setAgentEnabled(agent, checked); }} disabled={busy || readOnly} aria-label={'启用或停用' + agent.name} /></Flex>
               <div style={{ display: 'grid', gridTemplateColumns: tiny ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 8 }}><div><Meta style={{ display: 'block' }}>模型</Meta><Text style={{ wordBreak: 'break-word' }}>{agent.model || '未上报'}</Text></div><div><Meta style={{ display: 'block' }}>额度</Meta><Text style={{ wordBreak: 'break-word' }}>{agent.quota?.staleNotice || agent.quota?.summary || '未上报'}</Text></div><div><Meta style={{ display: 'block' }}>近 7 天</Meta><Text>{usageTextFor(agent)}</Text></div></div>
               {!agent.enabled ? <Meta>已停用 · 原生工具仍可用</Meta> : null}
               {agent.status === 'unregistered' ? <Meta>尚未检测到 Provider 注册；请确认插件已安装并启用。</Meta> : null}
@@ -677,7 +627,7 @@ function RouterPage({ embedded = false }) {
     const attempts = Array.isArray(task.attempts) ? task.attempts : [];
     const last = [...attempts].reverse().find((attempt) => attempt.status === 'running' || attempt.status === 'starting') || attempts[attempts.length - 1];
     const id = last?.agentId || last?.provider || task.agentId || task.provider;
-    const fallback = last?.agentDisplayName || LEGACY_LABELS[id] || last?.providerName || id;
+    const fallback = last?.agentDisplayName || last?.providerName || id;
     let meta = attempts.length > 0 ? attempts.length + ' 次尝试' : '未派发';
     if (attempts.some((attempt) => attempt.slot === 'backup')) meta += ' · 已启用备选';
     if (attempts.some((attempt) => attempt.slot === 'command')) meta = '命令委派';
@@ -692,7 +642,7 @@ function RouterPage({ embedded = false }) {
   const usageColumns = [
     { title: '时间', key: 'at', width: 120, render: (_, record) => <Text style={{ whiteSpace: 'nowrap' }}>{formatClock(record.at)}</Text> },
     { title: '任务', key: 'task', render: (_, record) => (<Flex vertical gap={2}><Button type="link" size="small" style={{ padding: 0, height: 'auto', justifyContent: 'flex-start', fontWeight: 500 }} onClick={() => setDrawer({ type: 'record', id: record.id })}>{record.title}</Button><Meta>{typeLabel(record.type, record.typeLabel)}</Meta></Flex>) },
-    { title: '执行方', key: 'provider', width: 170, render: (_, record) => <AgentCell agentId={record.agentId} fallbackName={record.agentLabel} meta={record.source === 'native' ? '原生工具' : record.source === 'legacy' ? '历史旧标识' : record.source === 'unassigned' ? '未归属' : ''} /> },
+    { title: '执行方', key: 'provider', width: 170, render: (_, record) => <AgentCell agentId={record.agentId} fallbackName={record.agentLabel} meta={record.source === 'native' ? '原生工具' : record.source === 'unassigned' ? '未归属' : ''} /> },
     { title: '模型', key: 'model', width: 170, render: (_, record) => <Text>{record.model || '未上报'}</Text> },
     { title: 'Tokens', key: 'total', align: 'right', width: 90, render: (_, record) => <Text>{num(record.total)}</Text> },
     { title: '耗时', key: 'duration', align: 'right', width: 80, render: (_, record) => <Text>{clock(record.duration)}</Text> },
@@ -734,7 +684,7 @@ function RouterPage({ embedded = false }) {
     const groups = [];
     if (current.length) groups.push({ label: '当前已接入', options: current });
     if (historical.length) groups.push({ label: '历史已删除', options: historical });
-    groups.push({ label: '来源', options: [{ value: 'source:router', label: '路由委派' }, { value: 'source:native', label: '原生工具运行' }, { value: 'source:unassigned', label: '未归属记录' }, { value: 'source:legacy', label: '历史旧记录' }] });
+    groups.push({ label: '来源', options: [{ value: 'source:router', label: '路由委派' }, { value: 'source:native', label: '原生工具运行' }, { value: 'source:unassigned', label: '未归属记录' }] });
     return [{ value: 'all', label: '全部执行方' }, ...groups];
   }, [agents, records]);
 
@@ -782,7 +732,6 @@ function RouterPage({ embedded = false }) {
         <Descriptions size="small" column={1} bordered items={[
           { key: 'status', label: '状态', children: <Badge status={agent.statusBadge} text={agent.statusLabel} /> },
           { key: 'providerId', label: 'Provider 标识', children: <CopyText text={agent.providerName} label="复制 Provider 标识" /> },
-          { key: 'origin', label: '来源', children: agent.origin === 'legacy' ? '迁移预设' : '手动接入' },
           { key: 'model', label: '模型', children: agent.model || '未上报' },
           { key: 'auth', label: '认证', children: agent.auth?.label || '未上报' },
           { key: 'routes', label: '被路由引用', children: (agent.usedByRoutes || []).length > 0 ? agent.usedByRoutes.join('、') : '无' },
@@ -843,7 +792,7 @@ function RouterPage({ embedded = false }) {
           { key: 'task', label: '任务', children: record.title },
           { key: 'type', label: '类型', children: typeLabel(record.type, record.typeLabel) },
           { key: 'agent', label: '执行方', children: label },
-          { key: 'source', label: '来源', children: record.source === 'native' ? '原生工具运行' : record.source === 'router' ? '路由委派' : record.source === 'legacy' ? '历史旧记录' : '未归属' },
+          { key: 'source', label: '来源', children: record.source === 'native' ? '原生工具运行' : record.source === 'router' ? '路由委派' : '未归属' },
           ...(record.agentId ? [{ key: 'agentId', label: '子智能体 ID', children: <CopyText text={record.agentId} label="复制子智能体 ID" /> }] : []),
           ...(record.providerName ? [{ key: 'providerId', label: 'Provider 标识', children: <CopyText text={record.providerName} label="复制 Provider 标识" /> }] : []),
           { key: 'model', label: '模型', children: record.model || '未上报' },
@@ -888,13 +837,12 @@ function RouterPage({ embedded = false }) {
   const shell = (children) => (<div style={{ color: token.colorText, minHeight: embedded ? undefined : "100%" }}><div ref={contentRef} style={embedded ? undefined : { maxWidth: 960, margin: "0 auto", padding: "8px 0 32px" }}>{header}{children}</div></div>);
 
   const draftModal = (<Modal open={draftPromptOpen} title="路由页有未保存修改" onCancel={() => answerDraft('cancel')} maskClosable={false} footer={[<Button key="cancel" onClick={() => answerDraft('cancel')}>取消</Button>, <Button key="discard" danger onClick={() => answerDraft('discard')}>放弃路由草稿并继续</Button>, <Button key="save" type="primary" onClick={() => answerDraft('save')}>保存路由草稿并继续</Button>]}><Paragraph>接入页操作会修改当前配置 revision。请先处理路由页的草稿，避免覆盖未保存的路由修改。</Paragraph></Modal>);
-  const conflictModal = (<Modal open={conflictOpen} title="解决旧配置迁移冲突" onCancel={() => setConflictOpen(false)} footer={[<Button key="cancel" onClick={() => setConflictOpen(false)} disabled={agentBusy}>取消</Button>, <Button key="resolve" type="primary" loading={agentBusy} onClick={() => { void resolveConflicts(); }}>确认规范映射</Button>]}><Flex vertical gap={12}><Paragraph>多个旧 Provider 配置指向了同一个真实 Provider。请为每个冲突组选择一个规范实例；其余旧引用会统一重映射到它，历史记录保持原样。</Paragraph>{(state?.store?.migrationConflicts || []).map((group) => (<div key={group.providerName}><Text strong>{group.providerName}</Text><Select style={{ width: '100%', marginTop: 4 }} value={conflictChoices[group.providerName] || group.keys[0]} onChange={(value) => setConflictChoices((prev) => ({ ...prev, [group.providerName]: value }))} options={group.keys.map((key) => ({ value: key, label: key + '（' + (LEGACY_LABELS[key] || key) + '）' }))} /></div>))}</Flex></Modal>);
 
   if (!state) { return shell(loadError ? <Result status="warning" title="无法读取子智能体状态" subTitle={loadError} extra={<Button onClick={() => { void loadInitial(); }}>重试</Button>} /> : <div style={{ marginTop: embedded ? 0 : 16 }}><Skeleton active paragraph={{ rows: 6 }} /></div>); }
 
-  const storeNotices = (<Flex vertical gap={8} style={{ marginBottom: 12 }}>{readOnly ? (<Alert type={state.store?.state === 'migration_conflict' ? 'warning' : 'error'} showIcon message={state.store?.state === 'migration_conflict' ? '需要解决旧配置迁移冲突' : state.store?.state === 'unsupported' ? '状态文件版本过高，已进入只读' : state.store?.state === 'unscoped' ? '无法确定当前 profile 归属，已进入只读' : '状态文件不可用，已进入只读'} description={state.store?.error || '所有持久化修改已禁用；已有任务和历史仍可只读查看。'} action={state.store?.state === 'migration_conflict' ? <Button size="small" onClick={() => openConflictModal(state.store)}>解决冲突</Button> : undefined} />) : null}{state.store?.legacyImportAvailable ? (<Alert type="info" showIcon message="发现未归属的旧共享状态" description="请由 Owner 显式导入当前 profile；源文件会保留，不会把共享文件自动当成本 profile 的权威配置。" action={<Button size="small" loading={agentBusy} disabled={readOnly} onClick={importLegacy}>导入旧状态</Button>} />) : null}</Flex>);
+  const storeNotices = (<Flex vertical gap={8} style={{ marginBottom: 12 }}>{readOnly ? (<Alert type="error" showIcon message={state.store?.state === 'unsupported' ? '状态文件版本不受支持，已进入只读' : state.store?.state === 'unscoped' ? '无法确定当前 profile 归属，已进入只读' : '状态文件不可用，已进入只读'} description={state.store?.error || '所有持久化修改已禁用；已有任务和历史仍可只读查看。'} />) : null}</Flex>);
 
-  return shell(<> {nav} <div style={{ marginTop: 12 }}>{storeNotices}{activeTab === 'agents' ? agentsPanel : activeTab === 'routing' ? routingPanel : activeTab === 'tasks' ? tasksPanel : usagePanel}</div> <Drawer open={!!drawer} onClose={() => setDrawer(null)} width="min(480px, 100vw)" title={<div style={{ fontSize: 16, fontWeight: 600 }}>{drawerTitle}</div>}>{drawerBody}</Drawer> {draftModal} {conflictModal} </>);
+  return shell(<> {nav} <div style={{ marginTop: 12 }}>{storeNotices}{activeTab === 'agents' ? agentsPanel : activeTab === 'routing' ? routingPanel : activeTab === 'tasks' ? tasksPanel : usagePanel}</div> <Drawer open={!!drawer} onClose={() => setDrawer(null)} width="min(480px, 100vw)" title={<div style={{ fontSize: 16, fontWeight: 600 }}>{drawerTitle}</div>}>{drawerBody}</Drawer> {draftModal} </>);
 }
 
 function cssVariable(name) { try { return getComputedStyle(document.body || document.documentElement).getPropertyValue(name).trim(); } catch (e) { return ''; } }

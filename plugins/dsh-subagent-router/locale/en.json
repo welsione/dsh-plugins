@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Subagent delegation",
-    "description": "Onboard registered subagent Providers, configure dynamic routing, and inspect truthful status, models, quotas and usage; legacy slash commands remain compatible."
+    "description": "Onboard registered subagent Providers, configure dynamic routing, and inspect truthful status, models, quotas and usage."
   }
 }

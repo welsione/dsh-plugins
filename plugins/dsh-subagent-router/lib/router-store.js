@@ -1,6 +1,6 @@
 /**
- * Persistent router state (schema v3), profile-scoped data handling, legacy
- * migration, optimistic settings revision, and crash-safe task coordination.
+ * Persistent router state (schema v3), profile-scoped data handling,
+ * optimistic settings revision, and crash-safe task coordination.
  *
  * @module dsh-subagent-router/router-store
  */
@@ -15,16 +15,6 @@ export const ROUTER_STATE_VERSION = 3
 export const TASK_ID_PATTERN = /^[a-z][a-z0-9_]{0,47}$/u
 export const AGENT_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u
 export const MAX_TASK_TYPES = 64
-export const LEGACY_PROVIDER_KEYS = Object.freeze(['codex', 'antigravity', 'zcode', 'pi'])
-const LEGACY_DEFAULT_ROUTES = Object.freeze({
-  plan: Object.freeze({ primary: 'codex', backup: 'antigravity' }),
-  review: Object.freeze({ primary: 'codex', backup: 'antigravity' }),
-  hard_debug: Object.freeze({ primary: 'codex', backup: 'antigravity' }),
-  second_opinion: Object.freeze({ primary: 'antigravity', backup: 'codex' }),
-  summarize: Object.freeze({ primary: 'pi', backup: 'none' }),
-  extract: Object.freeze({ primary: 'pi', backup: 'none' }),
-  boilerplate: Object.freeze({ primary: 'pi', backup: 'none' }),
-})
 export const DEFAULT_GROUPS = Object.freeze([
   Object.freeze({ id: 'engineering', label: '研发与规划', order: 10 }),
   Object.freeze({ id: 'content', label: '内容处理', order: 20 }),
@@ -55,7 +45,6 @@ const RESERVED_TASK_IDS = new Set(['command', 'none', '__proto__', 'constructor'
 const RESERVED_AGENT_IDS = new Set(['lead', 'none', 'all', '__proto__', 'constructor', 'prototype'])
 const TASK_STATUSES = new Set(['running', 'done', 'failed', 'interrupted'])
 const ATTEMPT_STATUSES = new Set(['starting', 'running', 'success', 'failed', 'interrupted', 'unknown'])
-const AGENT_ORIGINS = new Set(['legacy', 'manual'])
 
 export class RouterError extends Error {
   constructor(code, message) {
@@ -124,15 +113,6 @@ function normalizeKeywords(raw) {
   return out
 }
 
-function upgradeLegacyPlanPreset(entry, builtin) {
-  if (builtin?.id !== 'plan' || !isRecord(entry)) return entry
-  const description = typeof entry.description === 'string' ? entry.description.trim() : ''
-  const promptHint = typeof entry.promptHint === 'string' ? entry.promptHint.trim() : ''
-  const keywords = normalizeKeywords(entry.keywords)
-  if (description !== '方案设计、架构选型、复杂需求拆解' || promptHint !== '' || keywords.length > 0) return entry
-  return { ...entry, description: builtin.description, promptHint: builtin.promptHint, keywords: [...builtin.keywords] }
-}
-
 function normalizeTaskType(raw, fallback, groupIds) {
   const builtin = fallback !== undefined
   const rawId = isRecord(raw) && typeof raw.id === 'string' ? raw.id.trim() : undefined
@@ -179,7 +159,6 @@ function validateAgentFields(agent, seenIds, seenProviderNames) {
   if (seenProviderNames.has(agent.providerName)) throw new RouterError('DUPLICATE_BINDING', 'Provider 标识已被绑定：' + agent.providerName)
   if (typeof agent.enabled !== 'boolean') throw new RouterError('VALIDATION_ERROR', 'Agent enabled 必须是布尔值')
   if (typeof agent.allowMainAgentRouting !== 'boolean') throw new RouterError('VALIDATION_ERROR', 'Agent allowMainAgentRouting 必须是布尔值')
-  if (!AGENT_ORIGINS.has(agent.origin)) throw new RouterError('VALIDATION_ERROR', '无效的 Agent 来源：' + String(agent.origin))
   if (!Number.isInteger(agent.bindingEpoch) || agent.bindingEpoch < 1) throw new RouterError('VALIDATION_ERROR', 'Agent bindingEpoch 必须是正整数')
   seenIds.add(agent.id)
   seenProviderNames.add(agent.providerName)
@@ -284,7 +263,6 @@ function normalizeAgentsRaw(raw) {
       displayName: agent.displayName,
       providerName: agent.providerName,
       enabled: agent.enabled,
-      origin: agent.origin,
       allowMainAgentRouting: agent.allowMainAgentRouting,
       bindingEpoch: agent.bindingEpoch,
     }
@@ -306,209 +284,6 @@ export function defaultSettings() {
   }
 }
 
-function legacyDefaultRouteFor(id) {
-  const def = LEGACY_DEFAULT_ROUTES[id]
-  if (def !== undefined) return { primary: def.primary, backup: def.backup, enabled: true }
-  return { primary: LEGACY_PROVIDER_KEYS[0], backup: 'none', enabled: true }
-}
-
-function normalizeLegacyRoute(rawRoute, fallback) {
-  const route = isRecord(rawRoute) ? rawRoute : {}
-  const primary = typeof route.primary === 'string' && route.primary.trim() !== '' ? route.primary : fallback.primary
-  let backup = route.backup === 'none' || (typeof route.backup === 'string' && route.backup.trim() !== '') ? route.backup : fallback.backup
-  if (backup === primary) backup = 'none'
-  return {
-    primary,
-    backup,
-    enabled: typeof route.enabled === 'boolean' ? route.enabled : true,
-  }
-}
-
-function normalizeLegacySettings(rawSettings) {
-  const groups = normalizeGroups(isRecord(rawSettings) ? rawSettings.groups : undefined)
-  const groupIds = new Set(groups.map((group) => group.id))
-  const rawTaskTypes = isRecord(rawSettings) && Array.isArray(rawSettings.taskTypes) ? rawSettings.taskTypes : undefined
-  const taskTypes = []
-  const seen = new Set()
-  if (rawTaskTypes !== undefined) {
-    for (const entry of rawTaskTypes) {
-      if (!isRecord(entry)) continue
-      const id = typeof entry.id === 'string' ? entry.id.trim() : ''
-      if (id === '') continue
-      const builtin = builtinTaskType(id)
-      if (!builtin && (RESERVED_TASK_IDS.has(id) || !TASK_ID_PATTERN.test(id))) continue
-      if (seen.has(id)) continue
-      const normalized = normalizeTaskType(upgradeLegacyPlanPreset(entry, builtin), builtin, groupIds)
-      if (normalized === undefined) continue
-      seen.add(id)
-      taskTypes.push(normalized)
-    }
-  }
-  for (const builtin of BUILTIN_TASK_TYPES) {
-    if (!seen.has(builtin.id)) {
-      seen.add(builtin.id)
-      taskTypes.push(normalizeTaskType(builtin, builtin, groupIds))
-    }
-  }
-  taskTypes.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-  if (taskTypes.length > MAX_TASK_TYPES) {
-    const kept = taskTypes.slice(0, MAX_TASK_TYPES)
-    const keptIds = new Set(kept.map((type) => type.id))
-    for (const builtin of BUILTIN_TASK_TYPES) {
-      if (!keptIds.has(builtin.id)) {
-        kept.push(normalizeTaskType(builtin, builtin, groupIds))
-        keptIds.add(builtin.id)
-      }
-    }
-    taskTypes.length = 0
-    taskTypes.push(...kept.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)))
-  }
-  const rawRoutes = isRecord(rawSettings) && isRecord(rawSettings.routes) ? rawSettings.routes : {}
-  const routes = {}
-  for (const type of taskTypes) {
-    routes[type.id] = normalizeLegacyRoute(rawRoutes[type.id], legacyDefaultRouteFor(type.id))
-  }
-  const triggersIn = isRecord(rawSettings) && isRecord(rawSettings.triggers) ? rawSettings.triggers : {}
-  const triggers = {
-    systemPrompt: typeof triggersIn.systemPrompt === 'boolean' ? triggersIn.systemPrompt : true,
-    reminder: typeof triggersIn.reminder === 'boolean' ? triggersIn.reminder : true,
-  }
-  return { taskTypes, groups, routes, triggers }
-}
-
-function migrateLegacyTasks(rawTasks, agents) {
-  if (!Array.isArray(rawTasks)) return []
-  const agentsById = new Map(agents.map((agent) => [agent.id, agent]))
-  const tasks = []
-  for (const raw of rawTasks) {
-    if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') continue
-    const attempts = Array.isArray(raw.attempts)
-      ? raw.attempts.filter((a) => isRecord(a) && typeof a.id === 'string').map((a) => {
-          const rawProvider = typeof a.provider === 'string' ? a.provider : (typeof raw.provider === 'string' ? raw.provider : 'codex')
-          const agentId = agentsById.has(rawProvider) ? rawProvider : undefined
-          const childSessionId = typeof a.childSessionId === 'string' ? a.childSessionId : undefined
-          return {
-            id: a.id,
-            at: typeof a.at === 'number' ? a.at : Date.now(),
-            provider: rawProvider,
-            legacyProvider: rawProvider,
-            ...(agentId === undefined ? {} : { agentId }),
-            ...(agentId === undefined ? {} : { agentDisplayName: agentsById.get(agentId).displayName }),
-            bindingEpoch: 1,
-            slot: a.slot === 'backup' || a.slot === 'command' ? a.slot : 'primary',
-            childName: typeof a.childName === 'string' ? a.childName : '',
-            ...(childSessionId === undefined ? {} : { childSessionId, childId: childSessionId }),
-            status: a.status === 'success' || a.status === 'failed' ? a.status : 'running',
-            error: typeof a.error === 'string' ? a.error : undefined,
-            stopReason: typeof a.stopReason === 'string' ? a.stopReason : undefined,
-            model: typeof a.model === 'string' ? a.model : undefined,
-            total: typeof a.total === 'number' ? a.total : undefined,
-            input: typeof a.input === 'number' ? a.input : undefined,
-            cached: typeof a.cached === 'number' ? a.cached : undefined,
-            output: typeof a.output === 'number' ? a.output : undefined,
-            reasoning: typeof a.reasoning === 'number' ? a.reasoning : undefined,
-            contextWindow: typeof a.contextWindow === 'number' ? a.contextWindow : undefined,
-            durationSeconds: typeof a.durationSeconds === 'number' ? a.durationSeconds : undefined,
-            limit: typeof a.limit === 'string' ? a.limit : undefined,
-            updatedAt: typeof a.updatedAt === 'number' ? a.updatedAt : undefined,
-          }
-        })
-      : []
-    const rawProvider = typeof raw.provider === 'string' ? raw.provider : 'codex'
-    const agentId = agentsById.has(rawProvider) ? rawProvider : undefined
-    tasks.push({
-      id: raw.id,
-      title: raw.title.slice(0, 120),
-      type: typeof raw.type === 'string' && raw.type !== '' ? raw.type.slice(0, 64) : 'plan',
-      typeLabel: typeof raw.typeLabel === 'string' ? raw.typeLabel.slice(0, 80) : undefined,
-      status: raw.status === 'done' || raw.status === 'failed' || raw.status === 'interrupted' ? raw.status : 'running',
-      provider: rawProvider,
-      legacyProvider: rawProvider,
-      ...(agentId === undefined ? {} : { agentId }),
-      sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : undefined,
-      prompt: typeof raw.prompt === 'string' ? raw.prompt : undefined,
-      error: typeof raw.error === 'string' ? raw.error : undefined,
-      createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
-      updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
-      attempts,
-    })
-  }
-  return tasks
-}
-
-function migrateLegacyState(parsed, version, options) {
-  const rawSettings = isRecord(parsed.settings) ? parsed.settings : {}
-  const base = normalizeLegacySettings(rawSettings)
-  const legacyProviders = isRecord(options.legacyProviders) ? options.legacyProviders : {}
-  const providerFor = (key) => {
-    const configured = typeof legacyProviders[key] === 'string' ? legacyProviders[key].trim() : ''
-    return configured === '' ? key : configured
-  }
-  const referenced = new Set()
-  for (const route of Object.values(base.routes)) {
-    if (LEGACY_PROVIDER_KEYS.includes(route.primary)) referenced.add(route.primary)
-    if (route.backup !== 'none' && LEGACY_PROVIDER_KEYS.includes(route.backup)) referenced.add(route.backup)
-  }
-  const agents = []
-  const seenProviders = new Map()
-  for (const key of LEGACY_PROVIDER_KEYS) {
-    const providerName = providerFor(key)
-    let registered = false
-    try { registered = options.providerRegistered?.(providerName) === true } catch { registered = false }
-    if (!referenced.has(key) && !registered) continue
-    const agent = { id: key, displayName: key === 'pi' ? 'Pi' : key === 'zcode' ? 'ZCode' : key === 'antigravity' ? 'Antigravity' : 'Codex', providerName, enabled: true, origin: 'legacy', allowMainAgentRouting: true, bindingEpoch: 1 }
-    agents.push(agent)
-    if (seenProviders.has(providerName)) {
-      seenProviders.get(providerName).push(key)
-    } else {
-      seenProviders.set(providerName, [key])
-    }
-  }
-  const conflicts = []
-  for (const [providerName, keys] of seenProviders) {
-    if (keys.length > 1) conflicts.push({ providerName, keys })
-  }
-  const revision = typeof parsed.revision === 'number' && Number.isFinite(parsed.revision) && parsed.revision >= 0
-    ? Math.floor(parsed.revision) : 0
-  return {
-    version: ROUTER_STATE_VERSION,
-    revision,
-    settings: { agents, taskTypes: base.taskTypes, groups: base.groups, routes: base.routes, triggers: base.triggers },
-    tasks: migrateLegacyTasks(parsed.tasks, agents),
-    retiredAgentIds: [],
-    migrated: true,
-    sourceVersion: version,
-    conflicts,
-  }
-}
-
-function resolveLegacyConflicts(candidate, conflicts, choices) {
-  const settings = clone(candidate.settings)
-  const agents = new Map(settings.agents.map((agent) => [agent.id, agent]))
-  for (const conflict of conflicts) {
-    const set = new Set(conflict.keys)
-    const mapped = new Set()
-    for (const key of conflict.keys) {
-      const target = isRecord(choices) && typeof choices[key] === 'string' ? choices[key] : key
-      if (!set.has(target)) throw new RouterError('VALIDATION_ERROR', '冲突映射必须指向同一冲突组内的旧 Agent ID：' + key)
-      mapped.add(target)
-    }
-    if (mapped.size !== 1) throw new RouterError('MIGRATION_CONFLICT', '冲突组必须指定唯一规范 Agent：' + conflict.providerName)
-    const canonical = [...mapped][0]
-    for (const key of conflict.keys) {
-      if (key === canonical) continue
-      agents.delete(key)
-      for (const route of Object.values(settings.routes)) {
-        if (route.primary === key) route.primary = canonical
-        if (route.backup === key) route.backup = canonical
-      }
-    }
-  }
-  settings.agents = settings.agents.filter((agent) => agents.has(agent.id))
-  validateSettings(settings)
-  return { ...candidate, settings }
-}
-
 function assertOptionalString(value, label) {
   if (value !== undefined && typeof value !== 'string') throw new RouterError('STATE_INVALID', label + ' 必须是字符串')
 }
@@ -524,10 +299,10 @@ function validateTasks(tasks) {
     }
     if (!Array.isArray(task.attempts)) throw new RouterError('STATE_INVALID', '任务 attempts 必须是数组')
     assertOptionalString(task.type, 'task.type'); assertOptionalNumber(task.createdAt, 'task.createdAt'); assertOptionalNumber(task.updatedAt, 'task.updatedAt')
-    assertOptionalString(task.error, 'task.error'); assertOptionalString(task.agentId, 'task.agentId'); assertOptionalString(task.providerName, 'task.providerName'); assertOptionalString(task.provider, 'task.provider'); assertOptionalString(task.legacyProvider, 'task.legacyProvider')
+    assertOptionalString(task.error, 'task.error'); assertOptionalString(task.agentId, 'task.agentId'); assertOptionalString(task.providerName, 'task.providerName'); assertOptionalString(task.provider, 'task.provider');
     for (const attempt of task.attempts) {
       if (!isRecord(attempt) || typeof attempt.id !== 'string' || !ATTEMPT_STATUSES.has(attempt.status)) throw new RouterError('STATE_INVALID', '任务尝试结构无效')
-      assertOptionalString(attempt.agentId, 'attempt.agentId'); assertOptionalString(attempt.providerName, 'attempt.providerName'); assertOptionalString(attempt.provider, 'attempt.provider'); assertOptionalString(attempt.legacyProvider, 'attempt.legacyProvider'); assertOptionalString(attempt.slot, 'attempt.slot'); assertOptionalString(attempt.childName, 'attempt.childName'); assertOptionalString(attempt.childId, 'attempt.childId'); assertOptionalString(attempt.childSessionId, 'attempt.childSessionId'); assertOptionalString(attempt.runId, 'attempt.runId'); assertOptionalString(attempt.error, 'attempt.error'); assertOptionalString(attempt.stopReason, 'attempt.stopReason'); assertOptionalString(attempt.model, 'attempt.model'); assertOptionalString(attempt.limit, 'attempt.limit')
+      assertOptionalString(attempt.agentId, 'attempt.agentId'); assertOptionalString(attempt.providerName, 'attempt.providerName'); assertOptionalString(attempt.provider, 'attempt.provider'); assertOptionalString(attempt.slot, 'attempt.slot'); assertOptionalString(attempt.childName, 'attempt.childName'); assertOptionalString(attempt.childId, 'attempt.childId'); assertOptionalString(attempt.childSessionId, 'attempt.childSessionId'); assertOptionalString(attempt.runId, 'attempt.runId'); assertOptionalString(attempt.error, 'attempt.error'); assertOptionalString(attempt.stopReason, 'attempt.stopReason'); assertOptionalString(attempt.model, 'attempt.model'); assertOptionalString(attempt.limit, 'attempt.limit')
       assertOptionalString(attempt.agentDisplayName, 'attempt.agentDisplayName')
       assertOptionalNumber(attempt.at, 'attempt.at'); assertOptionalNumber(attempt.updatedAt, 'attempt.updatedAt'); assertOptionalNumber(attempt.bindingEpoch, 'attempt.bindingEpoch'); assertOptionalNumber(attempt.total, 'attempt.total'); assertOptionalNumber(attempt.input, 'attempt.input'); assertOptionalNumber(attempt.cached, 'attempt.cached'); assertOptionalNumber(attempt.output, 'attempt.output'); assertOptionalNumber(attempt.reasoning, 'attempt.reasoning'); assertOptionalNumber(attempt.contextWindow, 'attempt.contextWindow'); assertOptionalNumber(attempt.durationSeconds, 'attempt.durationSeconds')
     }
@@ -540,9 +315,9 @@ function parseDiskState(text, options, sourceFile) {
   try { parsed = JSON.parse(text) } catch { throw new RouterError('STATE_CORRUPT', '路由状态文件不是有效 JSON') }
   if (!isRecord(parsed)) throw new RouterError('STATE_CORRUPT', '路由状态文件格式无效')
   const version = typeof parsed.version === 'number' ? parsed.version : 1
-  if (version > ROUTER_STATE_VERSION) throw new RouterError('UNSUPPORTED_STATE_VERSION', '路由状态文件版本 ' + version + ' 高于支持的版本 ' + ROUTER_STATE_VERSION + '；请升级插件后再修改')
-  if (version < ROUTER_STATE_VERSION) {
-    return migrateLegacyState(parsed, version, options)
+  if (version !== ROUTER_STATE_VERSION) {
+    if (version > ROUTER_STATE_VERSION) throw new RouterError('UNSUPPORTED_STATE_VERSION', '路由状态文件版本 ' + version + ' 高于支持的版本 ' + ROUTER_STATE_VERSION + '；请升级插件后再修改')
+    throw new RouterError('UNSUPPORTED_STATE_VERSION', '路由状态文件版本 ' + version + ' 已不再兼容；当前仅支持版本 ' + ROUTER_STATE_VERSION + '。请备份并移走旧状态文件后重新配置')
   }
   if (!isRecord(parsed.settings)) throw new RouterError('STATE_INVALID', 'settings 必须是对象')
   const settings = {
@@ -560,7 +335,7 @@ function parseDiskState(text, options, sourceFile) {
   if (new Set(retiredAgentIds).size !== retiredAgentIds.length) throw new RouterError('STATE_INVALID', 'retiredAgentIds 重复')
   const active = new Set(settings.agents.map((agent) => agent.id))
   if (retiredAgentIds.some((id) => active.has(id))) throw new RouterError('STATE_INVALID', 'Active Agent 不能同时是已退役 ID')
-  return { version: ROUTER_STATE_VERSION, revision, settings, tasks, retiredAgentIds: [...retiredAgentIds], migrated: false, conflicts: [] }
+  return { version: ROUTER_STATE_VERSION, revision, settings, tasks, retiredAgentIds: [...retiredAgentIds] }
 }
 
 /** Resolve default profile-scoped state path. */
@@ -757,13 +532,11 @@ function applyRouteInput(settings, typeId, patch) {
 
 /**
  * Create the JSON-file router store.
- * @param {{ file: string, legacyFile?: string, legacyProviders?: Record<string,string>, providerRegistered?: (name: string) => boolean, onError?: (error: Error) => void, readOnlyReason?: string }} options
+ * @param {{ file: string, onError?: (error: Error) => void, readOnlyReason?: string }} options
  */
 export function createRouterStore(options) {
   let state = emptyState()
-  let health = { state: 'fresh', error: undefined, migrated: false }
-  let legacySourceInfo = undefined
-  let pendingMigration = undefined
+  let health = { state: 'fresh', error: undefined }
   let warned = false
   const lockFile = options.file + '.lock'
 
@@ -774,7 +547,7 @@ export function createRouterStore(options) {
   }
 
   function isHealthy() {
-    return health.state === 'fresh' || health.state === 'loaded' || health.state === 'migrated'
+    return health.state === 'fresh' || health.state === 'loaded'
   }
 
   function readDesiredState() {
@@ -783,32 +556,14 @@ export function createRouterStore(options) {
   }
 
   function applyLoaded(next) {
-    if (next.conflicts && next.conflicts.length > 0) {
-      pendingMigration = next
-      state = emptyState(next.revision)
-      health = {
-        state: 'migration_conflict',
-        error: '检测到旧 Provider 配置冲突，需要 Owner 选择规范映射后才能写入 v3',
-        migrated: true,
-        sourceVersion: next.sourceVersion,
-        conflicts: clone(next.conflicts),
-      }
-      return
-    }
-    pendingMigration = undefined
     state = stateFromParsed(next)
-    health = {
-      state: next.migrated ? 'migrated' : 'loaded',
-      error: undefined,
-      migrated: next.migrated === true,
-      ...(next.migrated ? { sourceVersion: next.sourceVersion } : {}),
-    }
+    health = { state: 'loaded', error: undefined }
   }
 
   function load() {
     if (options.readOnlyReason !== undefined) {
       state = emptyState()
-      health = { state: 'unscoped', error: options.readOnlyReason, migrated: false }
+      health = { state: 'unscoped', error: options.readOnlyReason }
       return
     }
     try {
@@ -816,32 +571,16 @@ export function createRouterStore(options) {
     } catch (error) {
       if (error?.code === 'ENOENT') {
         state = emptyState()
-        health = { state: 'fresh', error: undefined, migrated: false }
-        legacySourceInfo = inspectLegacySource()
+        health = { state: 'fresh', error: undefined }
         return
       }
       const code = error instanceof RouterError ? error.code : 'STATE_CORRUPT'
       health = {
         state: code === 'UNSUPPORTED_STATE_VERSION' ? 'unsupported' : 'corrupt',
         error: messageOf(error),
-        migrated: false,
       }
       state = emptyState()
       warn(error)
-    }
-  }
-
-  function inspectLegacySource() {
-    if (typeof options.legacyFile !== 'string' || options.legacyFile === '' || options.legacyFile === options.file) return undefined
-    try {
-      if (!existsSync(options.legacyFile)) return undefined
-      const parsed = JSON.parse(readFileSync(options.legacyFile, 'utf8'))
-      if (!isRecord(parsed)) return { available: false, error: '旧共享状态文件格式无效' }
-      const version = typeof parsed.version === 'number' ? parsed.version : 1
-      if (version >= ROUTER_STATE_VERSION) return { available: false, error: '旧共享状态文件已是 v' + version }
-      return { available: true, version }
-    } catch (error) {
-      return { available: false, error: messageOf(error) }
     }
   }
 
@@ -849,17 +588,13 @@ export function createRouterStore(options) {
     if (options.readOnlyReason !== undefined) return
     if (!isHealthy()) return
     try {
-      const next = readDesiredState()
-      const previousMigrated = health.migrated === true
-      applyLoaded(next)
-      if (previousMigrated && next.migrated === false && health.state === 'loaded') health.migrated = false
+      applyLoaded(readDesiredState())
     } catch (error) {
       if (error?.code === 'ENOENT') return
       const code = error instanceof RouterError ? error.code : 'STATE_CORRUPT'
       health = {
         state: code === 'UNSUPPORTED_STATE_VERSION' ? 'unsupported' : 'corrupt',
         error: messageOf(error),
-        migrated: false,
       }
       warn(error)
     }
@@ -867,42 +602,12 @@ export function createRouterStore(options) {
 
   function ensureWritable() {
     if (isHealthy()) return
-    if (health.state === 'migration_conflict') throw new RouterError('MIGRATION_CONFLICT', health.error || '需要解决迁移冲突')
     if (health.state === 'unsupported') throw new RouterError('UNSUPPORTED_STATE_VERSION', '路由状态文件版本过高，已停止写入：' + (health.error || ''))
     if (health.state === 'unscoped') throw new RouterError('STATE_UNAVAILABLE', '无法确定 profile 归属，已停止写入：' + (health.error || ''))
     throw new RouterError('STATE_UNAVAILABLE', '路由状态文件不可用，已停止写入：' + (health.error || '未知错误'))
   }
 
-  function backupFileFor(sourceFile, sourceVersion) {
-    const base = options.file + '.v' + sourceVersion + '.bak'
-    if (!existsSync(base)) return base
-    let same = false
-    try { same = statSync(base).size === statSync(sourceFile).size && readFileSync(base).equals(readFileSync(sourceFile)) } catch { same = false }
-    if (same) return base
-    return options.file + '.v' + sourceVersion + '.' + Date.now() + '.' + randomUUID().slice(0, 8) + '.bak'
-  }
-
-  function ensureMigrationBackup(sourceFile, sourceVersion) {
-    try {
-      if (!existsSync(sourceFile)) return
-      const backup = backupFileFor(sourceFile, sourceVersion)
-      if (existsSync(backup)) {
-        if (statSync(backup).size !== statSync(sourceFile).size || !readFileSync(backup).equals(readFileSync(sourceFile))) throw new Error('已有备份与源文件不一致')
-      } else {
-        copyFileSync(sourceFile, backup)
-        chmodSync(backup, 0o600)
-      }
-      if (!readFileSync(backup).equals(readFileSync(sourceFile))) throw new Error('备份校验失败')
-      chmodSync(backup, 0o600)
-    } catch (error) {
-      throw new RouterError('PERSIST_FAILED', '无法创建迁移备份：' + messageOf(error))
-    }
-  }
-
-  function persistState(nextState, migration) {
-    if (migration?.migrated === true) {
-      ensureMigrationBackup(migration.sourceFile, migration.sourceVersion)
-    }
+  function persistState(nextState) {
     const temporary = options.file + '.' + process.pid + '.' + randomUUID().slice(0, 8) + '.tmp'
     try {
       mkdirSync(dirname(options.file), { recursive: true, mode: 0o700 })
@@ -920,12 +625,6 @@ export function createRouterStore(options) {
       if (error instanceof RouterError) throw error
       throw new RouterError('PERSIST_FAILED', '无法保存路由状态：' + messageOf(error))
     }
-  }
-
-  function migrationMeta() {
-    if (health.migrated !== true) return undefined
-    const sourceFile = pendingMigration?.sourceFile || (legacySourceInfo?.importing ? options.legacyFile : options.file)
-    return { migrated: true, sourceFile, sourceVersion: health.sourceVersion ?? 1 }
   }
 
   function commitSettings(transform, opts = {}) {
@@ -951,9 +650,9 @@ export function createRouterStore(options) {
       const retiredAgentIds = [...new Set([...state.retiredAgentIds, ...retire])]
       if (retiredAgentIds.some((agentId) => candidate.agents.some((agent) => agent.id === agentId))) throw new RouterError('VALIDATION_ERROR', 'Active Agent 不能同时是已退役 ID')
       const nextState = { ...state, revision: nextRevision, settings: candidate, retiredAgentIds }
-      persistState(nextState, migrationMeta())
+      persistState(nextState)
       state = nextState
-      health = { state: 'loaded', error: undefined, migrated: false }
+      health = { state: 'loaded', error: undefined }
       return { settings: clone(candidate), revision: nextRevision, changes: result.changes || [], applied: true }
     }
     if (dryRun) return execute(false)
@@ -980,9 +679,9 @@ export function createRouterStore(options) {
       }
       next.tasks.unshift(task)
       validateTasks(next.tasks)
-      persistState(next, migrationMeta())
+      persistState(next)
       state = next
-      health = { state: 'loaded', error: undefined, migrated: false }
+      health = { state: 'loaded', error: undefined }
       return clone(task)
     }, { timeoutMs: options.lockTimeoutMs, staleMs: options.lockStaleMs })
   }
@@ -994,9 +693,9 @@ export function createRouterStore(options) {
       const next = clone(state)
       const result = fn(next)
       validateTasks(next.tasks)
-      persistState(next, migrationMeta())
+      persistState(next)
       state = next
-      health = { state: 'loaded', error: undefined, migrated: false }
+      health = { state: 'loaded', error: undefined }
       return result
     }, { timeoutMs: options.lockTimeoutMs, staleMs: options.lockStaleMs })
   }
@@ -1017,7 +716,7 @@ export function createRouterStore(options) {
         ...(typeof input.agentId === 'string' ? { agentId: input.agentId } : {}),
         ...(typeof input.agentDisplayName === 'string' && input.agentDisplayName !== '' ? { agentDisplayName: input.agentDisplayName } : {}),
         bindingEpoch: typeof input.bindingEpoch === 'number' ? input.bindingEpoch : 1,
-        slot: input.slot === 'backup' || input.slot === 'command' ? input.slot : 'primary',
+        slot: input.slot === 'backup' ? 'backup' : 'primary',
         childName: typeof input.childName === 'string' ? input.childName : '',
         ...(typeof input.status === 'string' && ATTEMPT_STATUSES.has(input.status) ? { status: input.status } : { status: 'starting' }),
         ...(typeof input.model === 'string' && input.model !== '' ? { model: input.model } : {}),
@@ -1153,7 +852,6 @@ export function createRouterStore(options) {
     const displayName = typeof input.displayName === 'string' && input.displayName.trim() !== '' ? input.displayName.trim() : validateProviderName(input.providerName)
     if (displayName.length > MAX_AGENT_NAME_CHARS || /[\u0000-\u001f\u007f]/u.test(displayName)) throw new RouterError('VALIDATION_ERROR', '显示名称无效或过长')
     const providerName = validateProviderName(input.providerName)
-    const origin = input.origin === 'legacy' ? 'legacy' : 'manual'
     const enabled = input.enabled === undefined ? true : input.enabled
     if (typeof enabled !== 'boolean') throw new RouterError('VALIDATION_ERROR', 'enabled 必须是布尔值')
     const allowMainAgentRouting = input.allowMainAgentRouting === true
@@ -1161,7 +859,7 @@ export function createRouterStore(options) {
     const result = commitSettings((candidate) => {
       if (candidate.agents.some((agent) => agent.providerName === providerName)) throw new RouterError('DUPLICATE_BINDING', 'Provider 标识已被绑定：' + providerName)
       const id = generateAgentId(new Set(candidate.agents.map((agent) => agent.id)), new Set(state.retiredAgentIds))
-      created = { id, displayName, providerName, enabled, origin, allowMainAgentRouting, bindingEpoch: 1 }
+      created = { id, displayName, providerName, enabled, allowMainAgentRouting, bindingEpoch: 1 }
       candidate.agents.push(created)
       return { settings: candidate, changes: ['接入子智能体 ' + displayName + '（' + providerName + '）'] }
     }, { expectedRevision: opts.expectedRevision })
@@ -1203,50 +901,6 @@ export function createRouterStore(options) {
       candidate.agents = candidate.agents.filter((entry) => entry.id !== id)
       return { settings: candidate, changes: ['移除子智能体 ' + agent.displayName + '（' + id + '）'], retireAgentIds: [id] }
     }, { expectedRevision: opts.expectedRevision })
-  }
-
-  function importLegacy() {
-    if (typeof options.legacyFile !== 'string' || options.legacyFile === '') throw new RouterError('LEGACY_IMPORT_UNAVAILABLE', '没有可导入的旧共享状态')
-    return withFileLockSync(lockFile, () => {
-      if (existsSync(options.file)) throw new RouterError('LEGACY_IMPORT_UNAVAILABLE', '当前 profile 已存在状态文件')
-      const parsed = parseDiskState(readFileSync(options.legacyFile, 'utf8'), options, options.legacyFile)
-      if (parsed.conflicts && parsed.conflicts.length > 0) {
-        pendingMigration = { ...parsed, sourceFile: options.legacyFile }
-        state = emptyState(parsed.revision)
-        health = { state: 'migration_conflict', error: '检测到旧 Provider 配置冲突，需要 Owner 选择规范映射后才能写入 v3', migrated: true, sourceVersion: parsed.sourceVersion, conflicts: clone(parsed.conflicts) }
-        legacySourceInfo = { available: false, imported: true, error: '需要解决迁移冲突' }
-        throw new RouterError('MIGRATION_CONFLICT', '检测到旧 Provider 配置冲突，需要 Owner 选择规范映射')
-      }
-      const nextState = stateFromParsed(parsed)
-      persistState(nextState, { migrated: true, sourceFile: options.legacyFile, sourceVersion: parsed.sourceVersion })
-      state = nextState
-      health = { state: 'loaded', error: undefined, migrated: false }
-      legacySourceInfo = undefined
-      return { imported: true, revision: nextState.revision, state: storeInfo() }
-    }, { timeoutMs: options.lockTimeoutMs, staleMs: options.lockStaleMs })
-  }
-
-  function resolveMigrationConflicts(choices, opts = {}) {
-    return withFileLockSync(lockFile, () => {
-      let parsed
-      if (pendingMigration?.sourceFile !== undefined && !existsSync(options.file)) {
-        parsed = parseDiskState(readFileSync(pendingMigration.sourceFile, 'utf8'), options, pendingMigration.sourceFile)
-      } else {
-        parsed = readDesiredState()
-      }
-      if (parsed.conflicts === undefined || parsed.conflicts.length === 0) throw new RouterError('MIGRATION_CONFLICT', '当前没有待解决的迁移冲突')
-      if (opts.expectedRevision === undefined) throw new RouterError('EXPECTED_REVISION_REQUIRED', '解决迁移冲突必须提供 expected_revision')
-      if (opts.expectedRevision !== parsed.revision) throw new RouterError('REVISION_CONFLICT', '迁移版本冲突：期望 revision ' + opts.expectedRevision + '，当前为 ' + parsed.revision)
-      const candidate = resolveLegacyConflicts(parsed, parsed.conflicts, choices)
-      const nextState = stateFromParsed(candidate)
-      const sourceFile = pendingMigration?.sourceFile ?? options.file
-      persistState(nextState, { migrated: true, sourceFile, sourceVersion: parsed.sourceVersion })
-      state = nextState
-      pendingMigration = undefined
-      health = { state: 'loaded', error: undefined, migrated: false }
-      legacySourceInfo = undefined
-      return { settings: clone(nextState.settings), revision: nextState.revision, changes: ['已解决迁移冲突'], applied: true }
-    }, { timeoutMs: options.lockTimeoutMs, staleMs: options.lockStaleMs })
   }
 
   function updateSettings(input, opts = {}) {
@@ -1294,11 +948,7 @@ export function createRouterStore(options) {
     return {
       state: health.state,
       ...(health.error === undefined ? {} : { error: health.error }),
-      migrated: health.migrated === true,
-      ...(health.sourceVersion === undefined ? {} : { sourceVersion: health.sourceVersion }),
-      ...(health.conflicts === undefined ? {} : { migrationConflicts: clone(health.conflicts) }),
       writable: isHealthy(),
-      ...(legacySourceInfo === undefined ? {} : { legacyImportAvailable: legacySourceInfo.available === true, legacyImportNote: legacySourceInfo.error || (legacySourceInfo.available ? '已发现未归属旧共享状态，可经 Owner 确认导入' : undefined) }),
     }
   }
 
@@ -1327,8 +977,6 @@ export function createRouterStore(options) {
     bindAgent,
     updateAgent,
     removeAgent,
-    importLegacy,
-    resolveMigrationConflicts,
     createTask,
     addAttempt,
     bindAttempt,

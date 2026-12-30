@@ -1,8 +1,8 @@
 {
   "name": "dsh-subagent-router",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "displayName": "Subagent delegation",
-  "description": "Dynamic subagent onboarding and delegation router for DeepSeek Harness: manual Provider binding, truthful Agent status, profile-scoped State v3, Owner APIs, legacy shortcuts and a four-tab settings page.",
+  "description": "Dynamic subagent onboarding and delegation router for DeepSeek Harness: manual Provider binding, truthful Agent status, profile-scoped State v3, Owner APIs and a four-tab settings page.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
@@ -17,7 +17,6 @@
   },
   "files": [
     "lib",
-    "assets",
     "locale",
     "cordis.patch.yml",
     "icon.svg",
@@ -41,9 +40,8 @@
     "deepseek-harness",
     "dsh",
     "subagent",
-    "slash-command",
-    "codex",
-    "antigravity"
+    "subagent-onboarding",
+    "delegation-router"
   ],
   "dsh": {
     "bundle": {
@@ -53,9 +51,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-commands",
-        "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     },
     "manifestVersion": 1
