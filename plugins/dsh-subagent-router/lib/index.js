@@ -348,17 +348,18 @@ function buildPromptText(settings) {
   }
   if (!any) return ''
   lines.push('先读必要上下文，再把目标、约束、验收标准写进 task；同一任务只派一次。')
-  lines.push('调用 delegate 后结束本轮并等待完成通知。简单明确的单点修改、补测试、改文档、格式化和小问答由主模型直接处理，无需委派。')
+  lines.push('若首选子代理在执行中途失败，可用同一 task_type 再次调用 delegate 并传 provider=该路由的备选提供方 key 重试；这属于同一次委派重试，不算重复派发，不要绕过 delegate 直接调用底层子代理工具。')
+  lines.push('调用 delegate 后结束本轮并等待完成通知。简单明确的单点修改、补测试、改文档、格式化和小问答由主模型直接处理，无需委派；但涉及下一步规划、路线或优先级建议的请求属于规划类，不要当作简单小问答跳过。')
   return lines.join('\n')
 }
 
 function buildToolDescription() {
   return [
-    '把任务委派给子代理并按当前任务类型路由启动：首选不可用时仅在启动失败时自动启用备选。',
+    '把任务委派给子代理并按当前任务类型路由启动：默认先试首选，启动失败时自动启用备选；若首选在执行中途失败，可用同一 task_type 再次调用并传 provider=该路由的备选提供方 key 重试。',
     'task_type 必须是当前已启用的任务类型 ID；可参考系统提示中的「子代理委派」列表，或调用 delegation_router_get 查看当前任务类型与路由。',
     '当请求属于方案设计、代码/设计评审、疑难排查、第二意见、摘要/提取/样板或其它已定义任务类型时优先调用；简单明确的单点修改、补测试、改文档和小问答由主模型直接完成。',
     '调用前先读必要上下文；task 必须是自包含的完整说明（目标、背景/关键文件、约束、验收标准和期望输出）。',
-    '调用后结束本轮并等待完成通知；不要重复启动同一任务。',
+    '调用后结束本轮并等待完成通知；同一任务不要重复启动（首选中途失败后的备选重试除外）。',
   ].join('\n')
 }
 
@@ -861,6 +862,10 @@ export function apply(ctx, rawConfig) {
           required: true,
           description: '完整自包含的任务说明：目标、背景/关键文件、约束、验收标准和期望输出',
         },
+        provider: {
+          type: 'string',
+          description: '可选：本次委派指定提供方 key（codex/antigravity/pi/zcode）；仅允许当前任务路由的首选或备选，用于首选运行中途失败后的备选重试',
+        },
       },
       output: {
         schema: {
@@ -894,6 +899,14 @@ export function apply(ctx, rawConfig) {
         if (route === undefined || route.enabled === false) {
           throw new Error('任务类型 ' + taskType + ' 的路由已停用；请自行完成或先在设置中启用')
         }
+        const routeKeys = [route.primary]
+        if (route.backup !== 'none' && route.backup !== route.primary) routeKeys.push(route.backup)
+        const requestedProvider = typeof args.provider === 'string' && args.provider.trim() !== ''
+          ? args.provider.trim().toLowerCase()
+          : undefined
+        if (requestedProvider !== undefined && !routeKeys.includes(requestedProvider)) {
+          throw new Error('provider 必须是当前任务路由的提供方 key（' + routeKeys.join('、') + '）：' + String(args.provider))
+        }
         const title = taskLabel(taskText)
         const task = store.createTask({
           title,
@@ -902,10 +915,9 @@ export function apply(ctx, rawConfig) {
           sessionId: sessionIdOf(exec.agent),
           prompt: taskText,
         })
-        const candidates = [{ slot: 'primary', key: route.primary }]
-        if (route.backup !== 'none' && route.backup !== route.primary) {
-          candidates.push({ slot: 'backup', key: route.backup })
-        }
+        const candidates = requestedProvider === undefined
+          ? routeKeys.map((key) => ({ slot: key === route.primary ? 'primary' : 'backup', key }))
+          : [{ slot: requestedProvider === route.primary ? 'primary' : 'backup', key: requestedProvider }]
 
         let lastError
         for (const candidate of candidates) {

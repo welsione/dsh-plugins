@@ -38,6 +38,30 @@ function settlementEvent(line, name, stopReason = 'completed', senderSessionId =
   }
 }
 
+function failureSettlementEvent(name, senderSessionId = 'child-failed-session', stopReason = 'error') {
+  return {
+    type: 'user/message',
+    time: Date.now(),
+    seq: 11,
+    data: {
+      content: [
+        { type: 'text', text: 'Background subagent ' + name + ' failed before it finished.' },
+        { type: 'text', text: 'It left no closing message.' },
+        { type: 'text', text: 'Product subagent failure (product: Codex; stage: turn; category: product-error)' },
+      ],
+      source: {
+        kind: 'subagent-settled',
+        form: 'notice',
+        summary: 'Background subagent ' + name + ' failed before it finished.',
+        stopReason,
+        senderSessionId,
+      },
+      role: 'user',
+      id: 'notice-failure',
+    },
+  }
+}
+
 function createRouterContext(options = {}) {
   const commands = []
   const starts = []
@@ -177,6 +201,31 @@ test('default routing settings cover all task types and normalize invalid input'
   assert.equal(normalized.routes.unknown, undefined)
   assert.equal(normalized.triggers.systemPrompt, false)
   assert.equal(normalized.triggers.reminder, false)
+
+  const defaultPlan = defaults.taskTypes.find((type) => type.id === 'plan')
+  assert.match(defaultPlan.description, /下一步规划/)
+  assert.match(defaultPlan.promptHint, /不要当作简单问答直接回答/)
+  assert.ok(defaultPlan.keywords.includes('下一步'))
+
+  const legacy = normalizeSettings({
+    taskTypes: [{
+      id: 'plan', label: '规划与架构', description: '方案设计、架构选型、复杂需求拆解',
+      promptHint: '', keywords: [], groupId: 'engineering', order: 10,
+    }],
+  })
+  const legacyPlan = legacy.taskTypes.find((type) => type.id === 'plan')
+  assert.match(legacyPlan.description, /下一步规划、路线与优先级建议/)
+  assert.match(legacyPlan.promptHint, /必须优先委派/)
+  assert.deepEqual(legacyPlan.keywords, ['下一步', '接下来', '优先级', '路线', '安排建议', 'next step', 'prioritize'])
+
+  const custom = normalizeSettings({
+    taskTypes: [{
+      id: 'plan', label: '规划与架构', description: '自定义规划',
+      promptHint: '自定义提示', keywords: ['自定义词'], groupId: 'engineering', order: 10,
+    }],
+  })
+  assert.equal(custom.taskTypes.find((type) => type.id === 'plan').description, '自定义规划')
+  assert.deepEqual(custom.taskTypes.find((type) => type.id === 'plan').keywords, ['自定义词'])
 })
 
 test('apply registers the delegate tool, system prompt section and owner-only routes', () => {
@@ -189,13 +238,16 @@ test('apply registers the delegate tool, system prompt section and owner-only ro
     assert.deepEqual(delegate.parameters.required, ['task_type', 'task'])
     assert.equal(delegate.parameters.properties.task_type.type, 'string')
     assert.equal(delegate.parameters.properties.task.type, 'string')
+    assert.equal(delegate.parameters.properties.provider.type, 'string')
+    assert.match(delegate.description, /provider=/)
 
     assert.equal(sections.length, 1)
     assert.equal(sections[0].definition.name, 'delegation-router')
     assert.match(sections[0].definition.text, /## 子代理委派/)
-    assert.match(sections[0].definition.text, /规划与架构 \[plan\]（方案设计、架构选型、复杂需求拆解）：首选 Codex，不可用时启用备选 Antigravity/)
+    assert.match(sections[0].definition.text, /规划与架构 \[plan\]（方案设计、架构选型、复杂需求拆解、下一步规划、路线与优先级建议；当用户询问下一步做什么、接下来怎么安排、路线规划或优先级建议时，属于 plan 任务，必须优先委派，不要当作简单问答直接回答）：首选 Codex，不可用时启用备选 Antigravity/)
     assert.match(sections[0].definition.text, /摘要 \[summarize\]（日志摘要、要点总结）：首选 Pi，不设备选/)
     assert.match(sections[0].definition.text, /请先调用 delegate/)
+    assert.match(sections[0].definition.text, /provider=该路由的备选提供方 key/)
 
     assert.deepEqual(routes.map((r) => r.path).sort(), [
       '/api/delegation-router/preview',
@@ -276,7 +328,7 @@ test('delegate starts the preferred provider, records the task, and enriches set
     assert.equal(pi.quota.summary, '未上报')
     const zcode = state.providers.find((p) => p.key === 'zcode')
     assert.equal(zcode.quota.summary, '未上报')
-    assert.equal(state.promptPreview.includes('规划与架构 [plan]（方案设计、架构选型、复杂需求拆解）：首选 Codex'), true)
+    assert.equal(state.promptPreview.includes('规划与架构 [plan]（方案设计、架构选型、复杂需求拆解、下一步规划、路线与优先级建议'), true)
 
     const denied = await callRoute(env.routes, '/api/delegation-router/state', { peer: { principal: { kind: 'other' } } })
     assert.equal(denied.statusCode, 403)
@@ -318,6 +370,58 @@ test('delegate falls back to the backup provider only when the primary fails to 
     assert.equal(ledger.entries[0].attemptNumber, 2)
     const updated = JSON.parse(readFileSync(env.stateFile, 'utf8'))
     assert.equal(updated.tasks[0].status, 'done')
+  } finally { rmSync(env.dir, { recursive: true, force: true }) }
+})
+
+test('failed subagent settlement marks the task failed with a safe diagnostic', async () => {
+  const env = setup()
+  try {
+    const tool = env.tools[0]
+    const value = await tool.execute({ task_type: 'plan', task: '规划下一步' }, execFor({ session: { id: 'parent-failed' } }))
+    env.ctx.emit('session/event', { id: 'parent-failed' }, failureSettlementEvent(value.name))
+    const state = JSON.parse(readFileSync(env.stateFile, 'utf8'))
+    const task = state.tasks[0]
+    assert.equal(task.status, 'failed')
+    assert.match(task.error, /Product subagent failure/)
+    assert.equal(task.attempts[0].status, 'failed')
+    assert.equal(task.attempts[0].stopReason, 'error')
+    assert.equal(task.attempts[0].childSessionId, 'child-failed-session')
+    assert.match(task.attempts[0].error, /Product subagent failure/)
+  } finally { rmSync(env.dir, { recursive: true, force: true }) }
+})
+
+test('delegate provider override routes a mid-run failure retry through the router', async () => {
+  const env = setup()
+  try {
+    const tool = env.tools[0]
+    const primary = await tool.execute({ task_type: 'plan', task: '规划下一步' }, execFor({ session: { id: 'parent-retry' } }))
+    assert.equal(primary.provider, 'codex')
+    assert.equal(primary.fallback, false)
+    env.ctx.emit('session/event', { id: 'parent-retry' }, failureSettlementEvent(primary.name, 'child-primary-fail'))
+
+    await assert.rejects(
+      () => tool.execute({ task_type: 'plan', task: '规划下一步', provider: 'zcode' }, execFor({ session: { id: 'parent-retry' } })),
+      /provider 必须是当前任务路由的提供方 key/,
+    )
+    const retry = await tool.execute({ task_type: 'plan', task: '规划下一步', provider: 'antigravity' }, execFor({ session: { id: 'parent-retry' } }))
+    assert.equal(retry.provider, 'antigravity')
+    assert.equal(retry.fallback, true)
+    assert.deepEqual(env.starts.map((spec) => spec.provider), ['codex', 'antigravity'])
+    const afterRetry = JSON.parse(readFileSync(env.stateFile, 'utf8'))
+    assert.equal(afterRetry.tasks.length, 2)
+    assert.equal(afterRetry.tasks[0].status, 'running')
+    assert.equal(afterRetry.tasks[0].attempts.length, 1)
+    assert.equal(afterRetry.tasks[0].attempts[0].slot, 'backup')
+    assert.equal(afterRetry.tasks[0].attempts[0].provider, 'antigravity')
+    assert.equal(afterRetry.tasks[1].status, 'failed')
+
+    env.ctx.emit('session/event', { id: 'parent-retry' }, settlementEvent(AGY_LINE, retry.name, 'completed', 'child-retry-ok'))
+    const done = JSON.parse(readFileSync(env.stateFile, 'utf8'))
+    assert.equal(done.tasks[0].status, 'done')
+    assert.equal(done.tasks[0].attempts[0].status, 'success')
+    const ledger = JSON.parse(readFileSync(env.usageFile, 'utf8'))
+    assert.equal(ledger.entries.length, 1)
+    assert.equal(ledger.entries[0].fallbackUsed, true)
   } finally { rmSync(env.dir, { recursive: true, force: true }) }
 })
 
@@ -394,7 +498,7 @@ test('settings API validates, persists, refreshes the prompt section and respect
     })
     assert.equal(reenabled.statusCode, 200)
     assert.equal(env.sections.length, 2)
-    assert.match(env.sections[1].definition.text, /规划与架构 \[plan\]（方案设计、架构选型、复杂需求拆解）：首选 Pi，不可用时启用备选 Antigravity/)
+    assert.match(env.sections[1].definition.text, /规划与架构 \[plan\]（方案设计、架构选型、复杂需求拆解、下一步规划、路线与优先级建议.*?）：首选 Pi，不可用时启用备选 Antigravity/)
     assert.match(env.sections[1].definition.text, /代码评审 \[review\]（代码\/设计评审、风险检查）：首选 Codex，不可用时启用备选 Antigravity/)
 
     const badBody = await callRoute(env.routes, '/api/delegation-router/settings', {
@@ -434,6 +538,12 @@ test('agent/pre-step injects a removable reminder for matching human requests', 
     assert.equal((await run(simple)).messages.length, 1)
     const slash = makeHuman('human-3', '/codex 评审这个方案')
     assert.equal((await run(slash)).messages.length, 1)
+
+    const nextStep = makeHuman('human-4', '当前下一步要做什么')
+    const nextStepDecision = await run(nextStep)
+    assert.equal(nextStepDecision.messages.length, 2)
+    assert.equal(nextStepDecision.messages[1].source.kind, 'delegation-reminder')
+    assert.match(nextStepDecision.messages[1].source.summary, /规划与架构/)
 
     const toggled = await callRoute(env.routes, '/api/delegation-router/settings', {
       method: 'POST', body: { triggers: { reminder: false } },
@@ -687,6 +797,7 @@ test('main Agent management tools respect config modes, root identity, revision 
     assert.ok(updateTool, 'update tool registered')
     const root = { id: 'lead-agent', session: { id: 'parent-1' } }
     const initial = await getTool.execute({ include_providers: true }, execFor(root))
+    assert.deepEqual(JSON.parse(JSON.stringify(initial)), initial)
     assert.equal(initial.revision, 0)
     assert.equal(initial.permissions.mode, 'manage')
     assert.equal(initial.providers.length, 4)
@@ -697,6 +808,7 @@ test('main Agent management tools respect config modes, root identity, revision 
       dry_run: true,
       operations: [{ op: 'set_route', task_type: 'review', primary: 'zcode', backup: 'codex' }],
     }, execFor(root))
+    assert.deepEqual(JSON.parse(JSON.stringify(dry)), dry)
     assert.equal(dry.applied, false)
     assert.equal(dry.revision, 0)
     assert.equal(dry.changes.length, 1)
@@ -708,6 +820,7 @@ test('main Agent management tools respect config modes, root identity, revision 
     assert.equal(applied.applied, true)
     assert.equal(applied.revision, 1)
     const readBack = await getTool.execute({ task_type: 'review' }, execFor(root))
+    assert.deepEqual(JSON.parse(JSON.stringify(readBack)), readBack)
     assert.equal(readBack.routes.review.primary, 'zcode')
     assert.equal(readBack.revision, 1)
 
@@ -730,6 +843,7 @@ test('main Agent management tools respect config modes, root identity, revision 
     assert.equal(created.applied, true)
     assert.equal(created.revision, 2)
     const afterCreate = await getTool.execute({ task_type: 'translate' }, execFor(root))
+    assert.deepEqual(JSON.parse(JSON.stringify(afterCreate)), afterCreate)
     assert.equal(afterCreate.taskTypes[0].label, '翻译')
     await assert.rejects(
       () => updateTool.execute({ expected_revision: 2, operations: [{ op: 'delete_task_type', id: 'translate' }] }, execFor(root)),

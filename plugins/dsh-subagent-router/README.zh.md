@@ -91,6 +91,7 @@ dsh plugin --profile desktop remove dsh-subagent-router
 - 保存会以 `operations` 批量提交并携带 `revision`；若配置被其他页面或主 Agent 修改，保存返回 `REVISION_CONFLICT`，草稿保留，需刷新后重试。
 - `delegation_router_get({ task_type?, include_disabled?, include_providers? })` 返回当前 `revision`、任务类型、路由、触发开关、权限和可选提供方注册状态。
 - `delegation_router_update({ expected_revision, operations, dry_run?, reason? })` 仅主 Agent 可调用；支持 `set_route`、`set_enabled`、`set_triggers`、`create_task_type`、`update_task_type`、`delete_task_type`、`reset_task_type`。`agentRouterManagement` 可选 `off` / `read` / `routes` / `manage`（默认 `manage`）；`routes` 只允许修改路由与启停，`manage` 额外允许任务类型与提示开关。`agentRouterAllowDelete=false`（默认）时不能删除任务类型。
+- `delegate({ task_type, task, provider? })` 按任务路由启动子代理：默认先试首选，启动失败时自动尝试备选；若首选运行中途失败，可在同一次委派重试中传 `provider` 指定该路由的备选提供方 key。失败完成通知会更新任务状态并记录安全诊断（例如 `Product subagent failure (product: Codex; stage: turn; category: product-error)`）。
 - 路由状态保存在 `$DSH_HOME/delegation-router-state.json`（v2，可用 `stateFile` 覆盖）。v1 文件首次写入前会备份为 `.v1.bak`；损坏或未来版本文件会进入只读错误状态，不会被自动覆盖。
 
 ## 配置 Configuration

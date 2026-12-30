@@ -23,7 +23,7 @@ export const DEFAULT_GROUPS = Object.freeze([
   Object.freeze({ id: 'general', label: '通用任务', order: 30 }),
 ])
 export const BUILTIN_TASK_TYPES = Object.freeze([
-  Object.freeze({ id: 'plan', label: '规划与架构', description: '方案设计、架构选型、复杂需求拆解', promptHint: '', keywords: Object.freeze([]), groupId: 'engineering', order: 10 }),
+  Object.freeze({ id: 'plan', label: '规划与架构', description: '方案设计、架构选型、复杂需求拆解、下一步规划、路线与优先级建议', promptHint: '当用户询问下一步做什么、接下来怎么安排、路线规划或优先级建议时，属于 plan 任务，必须优先委派，不要当作简单问答直接回答', keywords: Object.freeze(['下一步', '接下来', '优先级', '路线', '安排建议', 'next step', 'prioritize']), groupId: 'engineering', order: 10 }),
   Object.freeze({ id: 'review', label: '代码评审', description: '代码/设计评审、风险检查', promptHint: '', keywords: Object.freeze([]), groupId: 'engineering', order: 20 }),
   Object.freeze({ id: 'hard_debug', label: '疑难排查', description: '根因不明的问题定位、跨模块排查', promptHint: '', keywords: Object.freeze([]), groupId: 'engineering', order: 30 }),
   Object.freeze({ id: 'second_opinion', label: '第二意见', description: '交叉验证、独立第二意见', promptHint: '', keywords: Object.freeze([]), groupId: 'engineering', order: 40 }),
@@ -115,6 +115,15 @@ function normalizeKeywords(raw) {
     if (out.length >= MAX_KEYWORDS) break
   }
   return out
+}
+
+function upgradeLegacyPlanPreset(entry, builtin) {
+  if (builtin?.id !== 'plan' || !isRecord(entry)) return entry
+  const description = typeof entry.description === 'string' ? entry.description.trim() : ''
+  const promptHint = typeof entry.promptHint === 'string' ? entry.promptHint.trim() : ''
+  const keywords = normalizeKeywords(entry.keywords)
+  if (description !== '方案设计、架构选型、复杂需求拆解' || promptHint !== '' || keywords.length > 0) return entry
+  return { ...entry, description: builtin.description, promptHint: builtin.promptHint, keywords: [...builtin.keywords] }
 }
 
 function normalizeTaskType(raw, fallback, groupIds) {
@@ -209,7 +218,7 @@ export function normalizeSettings(raw, providerKeys = PROVIDER_KEYS) {
       const builtin = builtinTaskType(id)
       if (!builtin && (RESERVED_TASK_IDS.has(id) || !TASK_ID_PATTERN.test(id))) continue
       if (seen.has(id)) continue
-      const normalized = normalizeTaskType(entry, builtin, groupIds)
+      const normalized = normalizeTaskType(upgradeLegacyPlanPreset(entry, builtin), builtin, groupIds)
       if (normalized === undefined) continue
       seen.add(id)
       taskTypes.push(normalized)
@@ -761,7 +770,7 @@ export function createRouterStore(options) {
     getStateInfo() {
       return {
         state: health.state,
-        error: health.error,
+        ...(health.error === undefined ? {} : { error: health.error }),
         migrated: health.migrated === true,
         writable: isHealthy(),
       }
@@ -940,11 +949,20 @@ export function createRouterStore(options) {
       const source = event.data?.source
       if (source?.kind !== 'subagent-settled') return undefined
       const summary = typeof source.summary === 'string' ? source.summary : ''
-      const name = /^Background subagent ([^\s]+) finished/u.exec(summary)?.[1]
+      const name = /^Background subagent ([^\s]+)/u.exec(summary)?.[1]
       if (name === undefined && typeof source.senderSessionId !== 'string') return undefined
       refreshForTaskWrite()
       const stopReason = typeof source.stopReason === 'string' ? source.stopReason : undefined
       const senderSessionId = typeof source.senderSessionId === 'string' ? source.senderSessionId : undefined
+      const failed = stopReason !== 'completed'
+      let detail
+      if (failed) {
+        const content = Array.isArray(event.data?.content) ? event.data.content : []
+        detail = content
+          .map((block) => block?.type === 'text' && typeof block.text === 'string' ? block.text.trim() : '')
+          .find((text) => text !== '' && text !== summary && /failure|failed|error|cancel|abort/iu.test(text))
+        if (detail === undefined) detail = '子代理未正常完成' + (stopReason === undefined ? '' : '：' + stopReason)
+      }
       let matched
       for (const task of state.tasks) {
         if (task.sessionId !== undefined && session?.id !== undefined && task.sessionId !== session.id) continue
@@ -956,12 +974,17 @@ export function createRouterStore(options) {
       const { task, attempt } = matched
       const alreadyFinal = attempt.status === 'success' || attempt.status === 'failed'
       if (!alreadyFinal) {
-        attempt.status = stopReason === 'completed' ? 'success' : 'failed'
+        attempt.status = failed ? 'failed' : 'success'
         if (stopReason !== undefined) attempt.stopReason = stopReason
         if (senderSessionId !== undefined) attempt.childSessionId = senderSessionId
+        if (failed) {
+          attempt.error = detail.slice(0, 500)
+          task.error = attempt.error
+        } else {
+          task.provider = attempt.provider
+        }
         attempt.updatedAt = Date.now()
-        task.status = attempt.status === 'success' ? 'done' : 'failed'
-        if (attempt.status === 'success') task.provider = attempt.provider
+        task.status = failed ? 'failed' : 'done'
         task.updatedAt = attempt.updatedAt
         persistTasks()
       }

@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- `plan`（规划与架构）默认描述和提示词现在明确包含下一步规划、路线与优先级建议，并说明这类问题不要当作简单问答直接回答；同时补充 `下一步`、`接下来`、`优先级`、`路线`、`安排建议` 等兜底提醒关键词。升级时只自动更新仍保持旧版默认值的 `plan` 配置，用户自定义内容不变。
+- `delegate` 新增可选 `provider` 参数（仅允许当前任务路由的首选/备选提供方 key），用于首选中途失败后的备选重试；系统提示与工具描述同步说明该重试路径仍走 router，保证任务账本和用量记录连续。
+
+### Fixed
+
+- 子代理失败结算通知（如 `Background subagent <name> failed before it finished.`）现在会正确匹配对应 attempt/task，记录安全失败诊断并将任务从 `running` 收敛为 `failed`。
+- `delegation_router_get` 不再返回带 `undefined` 的 `store.error` 字段，修复 DSH PTC 会话中的 `value is not lossless JSON` 错误。
+
 ### Verified
 
 - Audited against DSH `0.4.1-alpha.1` (no plugin code change): the Host and Client APIs used here (`ctx.commands.register`, `ctx.subagents.getProvider` / `startActivation`, `ctx.tools.register` + `defineTool`, `ctx.systemPrompt.section`, `ctx.on('agent/pre-step'|'session/event')`, `ctx.inject(['webServer'])`, `ctx.commandUi.candidates()`, `ctx.slots`, `ctx.locale`) are unchanged from `0.4.0-rc.2`; `dsh-tool-subagent`'s new optional `allowParentModel` setting keeps the existing `cordis.patch.yml` rows (`provider`, `toolName`, `maxDepth: provider-managed`) valid; Cordis `bail`/`serial` false handling, `FiberError`, fiber liveness/signal and the unrelated `agentPresets.select`, DeepSeek account split, binary browser results, session inbox/admitting, sidebar preview and workspace installation-directory changes do not require edits. `@deepseek-ai/dsh-tools`/`dsh-llm` imported helpers are unchanged, and the plugin does not use `ctx.fs`; the target startup log confirms commands, tools and settings routes register and the plugin reports ready.
