@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-router",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "displayName": "Subagent delegation",
   "description": "Dynamic subagent onboarding and delegation router for DeepSeek Harness: manual Provider binding, truthful Agent status, profile-scoped State v3, Owner APIs and a four-tab settings page.",
   "license": "MIT",

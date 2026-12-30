@@ -1,6 +1,6 @@
 # dsh-subagent-router（子智能体委派）
 
-> **0.6.1 — 动态子智能体接入**：支持手动绑定或由主 Agent 自动配置任意已注册的 DSH Provider、动态路由、真实的注册/兼容/观测状态、Profile 隔离的 State v3，以及 Owner 专属的四页签设置页。
+> **0.6.2 — 动态子智能体接入**：支持手动绑定或由主 Agent 自动配置任意已注册的 DSH Provider、动态路由、真实的注册/兼容/观测状态、Profile 隔离的 State v3，以及 Owner 专属的四页签设置页。
 
 [English](README.md) | 中文
 
@@ -87,8 +87,8 @@ Router 以当前 DSH profile 为数据隔离单元，从宿主 `profileContext.d
 安装（仓库根）：
 
 ```bash
-npm pack --workspace dsh-subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.1.tgz
-dsh plugin --profile desktop add ./dsh-subagent-router-0.6.1.tgz
+npm pack --workspace dsh-subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.2.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 ```
 
 ## 权限与接口

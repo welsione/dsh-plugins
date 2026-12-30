@@ -24,9 +24,10 @@
 | <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 子智能体 | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
 | <img src="plugins/dsh-subagent-zcode/icon.svg" width="28" height="28" align="center"> [dsh-subagent-zcode](plugins/dsh-subagent-zcode/README.zh.md) | `0.1.0` | 子智能体 | 把 `zcode` 作为一次性编码子智能体接入 DSH，提供 `subagent_zcode` 工具 |
 | <img src="plugins/dsh-subagent-pi/icon.svg" width="28" height="28" align="center"> [dsh-subagent-pi](plugins/dsh-subagent-pi/README.zh.md) | `0.1.0` | 子智能体 | 把 `pi` 作为一次性编码子智能体接入 DSH，提供 `subagent_pi` 工具 |
-| <img src="plugins/dsh-subagent-router/icon.svg" width="28" height="28" align="center"> [dsh-subagent-router](plugins/dsh-subagent-router/README.zh.md) | `0.6.1` | 子智能体委派 | 通用子智能体接入：手动绑定或由主 Agent 自动配置任意已注册 DSH Provider、动态路由与状态展示、Profile 隔离 State v3、稳定任务/用量归因、主 Agent 受限管理与配置、四页签设置页（接入 Agent / 路由 / 任务 / 用量记录）；使用 `delegate`，不再保留旧版兼容或斜杠命令 |
+| <img src="plugins/dsh-subagent-router/icon.svg" width="28" height="28" align="center"> [dsh-subagent-router](plugins/dsh-subagent-router/README.zh.md) | `0.6.2` | 子智能体委派 | 通用子智能体接入：手动绑定或由主 Agent 自动配置任意已注册 DSH Provider、动态路由与状态展示、Profile 隔离 State v3、稳定任务/用量归因、主 Agent 受限管理与配置、四页签设置页（接入 Agent / 路由 / 任务 / 用量记录）；使用 `delegate`，不再保留旧版兼容或斜杠命令 |
 | <img src="plugins/dsh-model-router/icon.svg" width="28" height="28" align="center"> [dsh-model-router](plugins/dsh-model-router/README.md) | `0.0.10` | 模型路由 | 一个逻辑 ModelID 汇聚多家供应商候选链：首 token 前故障转移与冷却、三档候选链、设置面板管理 |
 | <img src="plugins/dsh-mmx-bridge/icon.svg" width="28" height="28" align="center"> [dsh-mmx-bridge](plugins/dsh-mmx-bridge/README.md) | `1.0.10` | 多模态桥接 | 一个 `mmx_bridge` 工具覆盖 MiniMax 全模态：看图、画图、视频、语音、音乐、翻唱、搜索、查额度 |
+| <img src="plugins/dsh-sidechat-pro/icon.svg" width="28" height="28" align="center"> [dsh-sidechat-pro](plugins/dsh-sidechat-pro/README.zh.md) | `0.1.0` | 旁侧对话 | 右侧栏「开始」页入口：复用原生 Chat UI 的侧聊 tab，实时读取主对话上下文，并把旁侧回答直接发送到主对话 |
 
 每个插件都是可独立安装的 Cordis bundle，兼容性、配置、权限、卸载与故障排查见各自 README（English 版在各自的 `README.md` / `README.en.md`）。未来还会有更多类型的 DSH 插件持续合入；`plugins/*` 下的每个插件都会自动纳入 `npm test` 与 DSH 自动升级流程。
 
@@ -46,12 +47,13 @@ npm run pack:antigravity && dsh plugin --profile desktop add ./dsh-subagent-anti
 npm run pack:codex      && dsh plugin --profile desktop add ./deepseek-ai-dsh-subagent-codex-0.4.0-rc.1-dsh.1.tgz
 npm run pack:zcode       && dsh plugin --profile desktop add ./dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi          && dsh plugin --profile desktop add ./dsh-subagent-pi-0.1.0.tgz
-npm run pack:subagent-router && dsh plugin --profile desktop add ./dsh-subagent-router-0.6.1.tgz
+npm run pack:subagent-router && dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 npm run pack:model-router && dsh plugin --profile desktop add ./welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge   && dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz
+npm run pack:sidechat-pro && dsh plugin --profile desktop add ./dsh-sidechat-pro-0.1.0.tgz
 ```
 
-- Router 0.6.1 可手动在设置页「接入 Agent」绑定已注册的 Provider 并配置路由，也可在默认 `manage` 模式下由主 Agent 通过管理工具自动绑定与配置；它只通过 `delegate` 委派，不再提供旧版斜杠命令，也不保留旧状态迁移或旧 Provider 配置兼容。先按需安装上面的子智能体插件，其它插件的依赖与配置见各自 README。
+- Router 0.6.2 可手动在设置页「接入 Agent」绑定已注册的 Provider 并配置路由，也可在默认 `manage` 模式下由主 Agent 通过管理工具自动绑定与配置；它只通过 `delegate` 委派，不再提供旧版斜杠命令，也不保留旧状态迁移或旧 Provider 配置兼容。先按需安装上面的子智能体插件，其它插件的依赖与配置见各自 README。
 - 默认配置允许 Antigravity / ZCode / pi 自主改文件、执行命令，请在可信工作区使用（[Antigravity](plugins/dsh-subagent-antigravity/README.zh.md#权限与数据-permissions--data) · [ZCode](plugins/dsh-subagent-zcode/README.zh.md#权限与数据-permissions--data) · [pi](plugins/dsh-subagent-pi/README.zh.md#权限与数据-permissions--data)）。
 - 也可以在 DSH Desktop 的 **插件 → 添加插件** 里选择插件目录。
 
@@ -80,13 +82,15 @@ npm run test:pi             # pi 子智能体插件
 npm run test:subagent-router # 子智能体委派路由插件
 npm run test:model-router   # 模型路由插件
 npm run test:mmx-bridge     # 多模态桥接插件
+npm run test:sidechat-pro   # 旁侧对话 Pro 插件
 npm run test:upgrade        # DSH 自动升级脚本
 npm run pack:antigravity    # 产出 dsh-subagent-antigravity-0.2.0.tgz
 npm run pack:zcode          # 产出 dsh-subagent-zcode-0.1.0.tgz
 npm run pack:pi             # 产出 dsh-subagent-pi-0.1.0.tgz
-npm run pack:subagent-router # 产出 dsh-subagent-router-0.6.1.tgz
+npm run pack:subagent-router # 产出 dsh-subagent-router-0.6.2.tgz
 npm run pack:model-router   # 产出 welsione-dsh-model-router-0.0.10.tgz
 npm run pack:mmx-bridge     # 产出 dsh-mmx-bridge-1.0.10.tgz
+npm run pack:sidechat-pro   # 产出 dsh-sidechat-pro-0.1.0.tgz
 ```
 
 `npm run smoke:antigravity` 会真实调用 `agy`（期望 `PONG`，需已登录），不包含在 `npm test` 中。新增插件规范、提交检查、版本发布与 CI 模板见 [贡献指南](CONTRIBUTING.md) 与 [统一 CI 模板](docs/github-actions-ci.yml)（尚未启用）。
@@ -98,5 +102,6 @@ npm run pack:mmx-bridge     # 产出 dsh-mmx-bridge-1.0.10.tgz
 - `dsh-subagent-zcode`、`dsh-subagent-pi`：本仓库新增；ZCode 图标取自 ZCode 应用图标，pi 图标取自 pi.dev 官方 logo。
 - `dsh-model-router`：原独立仓库 [welsione/dsh-model-router](https://github.com/welsione/dsh-model-router)，已合入本仓库；MIT，npm 包名 `@welsione/dsh-model-router`。
 - `dsh-mmx-bridge`：原独立仓库 [welsione/dsh-mmx-bridge](https://github.com/welsione/dsh-mmx-bridge)，已合入本仓库；MIT，npm 包名 `dsh-mmx-bridge`。
+- `dsh-sidechat-pro`：本仓库新增。请求期快照思路参考 MIT 许可的社区插件 [YuanX1a0/dsh-side-chat](https://github.com/YuanX1a0/dsh-side-chat) 与 [rannyrjjy/dsh-sidechat](https://github.com/rannyrjjy/dsh-sidechat)；原生侧栏/开始页接入参考官方 `@deepseek-ai/dsh-client-ui-sidechat` 0.4.0-rc.2。
 
 根仓库采用 [MIT License](LICENSE)。各插件目录保留自己的 `LICENSE` 与上游署名；第三方名称与商标归其权利人所有。

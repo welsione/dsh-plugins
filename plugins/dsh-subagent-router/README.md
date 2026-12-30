@@ -1,6 +1,6 @@
 # dsh-subagent-router (Subagent delegation)
 
-> **0.6.1 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
+> **0.6.2 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
 
 English | [中文](README.zh.md)
 
@@ -87,8 +87,8 @@ Router uses the current DSH profile as its data isolation unit, resolving the di
 Install from repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.1.tgz
-dsh plugin --profile desktop add ./dsh-subagent-router-0.6.1.tgz
+npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.2.tgz
+dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 ```
 
 ## Permissions and APIs

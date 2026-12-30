@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.6.2] - 2026-12-30
+
+### Changed
+
+- Route primary/backup selectors are now single-line and show only the official Provider icon + Agent name. Registration/verification status remains on the 接入 Agent page instead of repeating under every route row.
+- Package version is `0.6.2`; README install/pack references updated.
+
+### Verified
+
+- `npm test --workspace dsh-subagent-router`: 39/39 passed.
+- `npm run test:upgrade`: 19/19 passed.
+- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router`: pack, isolated-profile install, bundle registration, config layer and web boot smoke passed on real DSH 0.4.0-rc.2.
+
+
 ## [0.6.1] - 2026-12-30
 
 ### Changed

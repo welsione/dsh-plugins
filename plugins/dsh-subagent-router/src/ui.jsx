@@ -526,7 +526,7 @@ function RouterPage({ embedded = false }) {
     if (option.value === '') return <span>未配置</span>;
     const agent = agentById[option.value];
     if (!agent) return <span>{option.label || option.value}</span>;
-    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} providerName={agent.providerName} size={18} /><Flex vertical gap={0} style={{ minWidth: 0 }}><Text style={{ lineHeight: 1.35 }}>{agent.name}</Text><Meta>{agent.statusLabel}{agent.routable && agent.model && agent.model !== '未上报' ? ' · ' + agent.model : ''}</Meta></Flex></Flex>);
+    return (<Flex align="center" gap={8} style={{ minWidth: 0 }}><AgentAvatar name={agent.name} providerName={agent.providerName} size={18} /><Text style={{ lineHeight: 1.35 }} ellipsis>{agent.name}</Text></Flex>);
   }
   const narrow = contentWidth > 0 && contentWidth < 600;
   const tiny = contentWidth > 0 && contentWidth < 420;
