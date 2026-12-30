@@ -1,7 +1,8 @@
 /**
  * Profile-named Codex one-shot subagent provider. Every accepted run starts a
- * fresh official package-local Codex wrapper with `app-server --stdio` in the
- * delegating Session's workspace and publishes only after an ephemeral thread exists.
+ * fresh host Codex CLI (or bundled payload fallback) with `app-server --stdio`
+ * in the delegating Session's workspace and publishes only after an ephemeral
+ * thread exists.
  *
  * @module @deepseek-ai/dsh-subagent-codex
  */
@@ -22,10 +23,23 @@ import {
   DEFAULT_CODEX_PERMISSION_MODE,
   DEFAULT_DISPOSE_GRACE_MS,
   codexStartupFailure,
+  resolveCodexLaunch,
   startCodexRun,
+  type CodexLaunch,
   type CodexPermissionMode,
   type CodexRunSpec,
 } from './run.ts'
+export {
+  CODEX_ENV_OVERRIDE,
+  MIN_HOST_CODEX_VERSION,
+  executableNames,
+  parseCodexVersion,
+  probeCodexVersion,
+  resolveCodexExecutable,
+  searchDirectories,
+  versionAtLeast,
+} from './resolve.ts'
+export { codexAppServerArgv, resolveCodexLaunch } from './run.ts'
 
 export const name = 'subagent-codex'
 export const inject = ['subagents', 'subprocess']
@@ -38,6 +52,10 @@ export interface Config {
   providerName?: string
   /** Native Codex model fixed for this instance; omitted to inherit Codex settings. */
   model?: string
+  /** Optional Codex executable path or command name; empty auto-detects the host CLI, then the bundled payload. */
+  command?: string
+  /** Use the bundled Codex payload when no usable host CLI is found (default true). */
+  allowBundledFallback?: boolean
   /**
    * Explicit environment entries layered over the subprocess seam's
    * credential-scrubbed parent environment.
@@ -52,6 +70,8 @@ export interface Config {
 export const Config: z<Config> = z.object({
   providerName: z.string().min(1).default(DEFAULT_PROVIDER_NAME),
   model: z.string().min(1),
+  command: z.string().default(''),
+  allowBundledFallback: z.boolean().default(true),
   env: z.dict(z.string()).default({}),
   permissionMode: z.union([...CODEX_PERMISSION_MODES])
     .default(DEFAULT_CODEX_PERMISSION_MODE),
@@ -63,12 +83,24 @@ type ResolvedConfig = Omit<Required<Config>, 'model'> & Pick<Config, 'model'>
 class CodexProvider implements SubagentProvider {
   readonly capabilities: SubagentCapabilities = NO_START_CAPABILITIES
   readonly inheritsParentContext = false
+  private resolvedLaunch: CodexLaunch | undefined
 
   constructor(
     readonly name: string,
     private readonly ctx: Context,
     private readonly config: ResolvedConfig,
   ) {}
+
+  private resolveLaunch(): CodexLaunch {
+    if (this.resolvedLaunch !== undefined) return this.resolvedLaunch
+    const resolved = resolveCodexLaunch({
+      command: this.config.command,
+      allowBundledFallback: this.config.allowBundledFallback,
+    })
+    if (!resolved.ok) throw new Error('subagent-codex: ' + resolved.error)
+    this.resolvedLaunch = resolved.launch
+    return this.resolvedLaunch
+  }
 
   start(request: ResolvedSubagentStartRequest) {
     let cwd: string
@@ -82,12 +114,14 @@ class CodexProvider implements SubagentProvider {
       }
       throw codexStartupFailure(error)
     }
+    const launch = this.resolveLaunch()
     const spec: CodexRunSpec = {
       cwd,
       ...this.config.model === undefined ? {} : { model: this.config.model },
       permissionMode: this.config.permissionMode,
       env: this.config.env,
       disposeGraceMs: this.config.disposeGraceMs,
+      launch,
       spawn: spawnSpec => this.ctx.subprocess.spawn(spawnSpec),
       onError: (error, stopReason) => {
         this.ctx.logger.warn(
@@ -108,6 +142,8 @@ export function apply(ctx: Context, config: Config): void {
   const resolved: ResolvedConfig = {
     providerName: config.providerName ?? DEFAULT_PROVIDER_NAME,
     ...config.model === undefined ? {} : { model: config.model },
+    command: config.command ?? '',
+    allowBundledFallback: config.allowBundledFallback ?? true,
     env: config.env as Record<string, string>,
     permissionMode: config.permissionMode ?? DEFAULT_CODEX_PERMISSION_MODE,
     disposeGraceMs: config.disposeGraceMs as number,

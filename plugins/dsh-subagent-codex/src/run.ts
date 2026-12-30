@@ -15,6 +15,11 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import {
+  selectCodexLaunch,
+  type CodexLaunch,
+  type ResolveCodexLaunchOptions,
+} from './resolve.ts'
+import {
   settleRunResult,
   subprocessRunHandle,
   type SubagentResult,
@@ -36,6 +41,7 @@ import {
 export const DEFAULT_DISPOSE_GRACE_MS = 3_000
 
 interface CodexPackageManifest {
+  readonly version?: string
   readonly bin: {
     readonly codex: string
   }
@@ -51,6 +57,7 @@ const CODEX_PACKAGE_BIN = resolve(
   dirname(codexPackageJsonPath),
   codexPackageManifest.bin.codex,
 )
+const CODEX_PACKAGE_VERSION = codexPackageManifest.version ?? 'unknown'
 
 /** Profile-selectable non-interactive Codex permission mode. */
 export type CodexPermissionMode =
@@ -128,12 +135,35 @@ export function codexStartupFailure(cause: unknown): Error {
   }, cause)
 }
 
+function bundledCodexLaunch(): CodexLaunch {
+  return {
+    kind: 'bundled',
+    command: CODEX_PACKAGE_BIN,
+    version: CODEX_PACKAGE_VERSION,
+    source: 'bundled',
+  }
+}
+
+export type CodexLaunchOptions = Omit<ResolveCodexLaunchOptions, 'bundled'>
+
+/** Resolve a host Codex CLI first, falling back to the bundled payload on absence/old version. */
+export function resolveCodexLaunch(
+  options: CodexLaunchOptions = {},
+): { ok: true; launch: CodexLaunch } | { ok: false; error: string } {
+  return selectCodexLaunch({
+    ...options,
+    bundled: { command: CODEX_PACKAGE_BIN, version: CODEX_PACKAGE_VERSION },
+  })
+}
+
 /**
- * Fixed package-local app-server command, independent of the host `PATH`.
- * @returns Node, the official wrapper, and the fixed app-server arguments.
+ * Build the app-server argv for the selected host CLI or the bundled payload.
+ * @param launch - resolved executable; defaults to the bundled payload for compatibility.
+ * @returns executable argv ending in `app-server --stdio`.
  */
-export function codexAppServerArgv(): string[] {
-  return [process.execPath, CODEX_PACKAGE_BIN, 'app-server', '--stdio']
+export function codexAppServerArgv(launch: CodexLaunch = bundledCodexLaunch()): string[] {
+  if (launch.kind === 'bundled') return [process.execPath, CODEX_PACKAGE_BIN, 'app-server', '--stdio']
+  return [launch.command, 'app-server', '--stdio']
 }
 
 /** Fully resolved inputs for one Codex app-server run. */
@@ -148,6 +178,8 @@ export interface CodexRunSpec {
   readonly env: Record<string, string>
   /** Subprocess termination grace passed to the shared managed-range owner. */
   readonly disposeGraceMs: number
+  /** Resolved host or bundled Codex launch for this run. */
+  readonly launch?: CodexLaunch
   /** Shared subprocess service spawn operation. */
   readonly spawn: (spec: SubprocessSpawnSpec) => SubprocessHandle
   /** Diagnostic sink for a post-publication error flattened into a result. */
@@ -234,7 +266,7 @@ export async function startCodexRun(
   let child: SubprocessHandle
   try {
     child = spec.spawn({
-      argv: codexAppServerArgv(),
+      argv: codexAppServerArgv(spec.launch),
       cwd: spec.cwd,
       stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
       graceMs: spec.disposeGraceMs,

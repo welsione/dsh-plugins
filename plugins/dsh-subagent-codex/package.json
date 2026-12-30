@@ -36,6 +36,9 @@
       "patch": "./cordis.patch.yml"
     }
   },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\""
+  },
   "dependencies": {
     "@deepseek-ai/dsh-brand": "0.4.0-rc.1",
     "@deepseek-ai/dsh-sdk-protocol": "0.4.0-rc.1",

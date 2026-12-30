@@ -14,6 +14,7 @@
     "test:antigravity": "npm test --workspace dsh-subagent-antigravity",
     "smoke:antigravity": "npm run smoke --workspace dsh-subagent-antigravity",
     "pack:antigravity": "npm pack --workspace dsh-subagent-antigravity",
+    "test:codex": "npm test --workspace @deepseek-ai/dsh-subagent-codex",
     "test:zcode": "npm test --workspace dsh-subagent-zcode",
     "pack:zcode": "npm pack --workspace dsh-subagent-zcode",
     "test:pi": "npm test --workspace dsh-subagent-pi",

@@ -8,6 +8,13 @@
 import type { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { type CodexPermissionMode } from './run.ts';
+export {
+  CODEX_ENV_OVERRIDE, MIN_HOST_CODEX_VERSION, executableNames, parseCodexVersion,
+  probeCodexVersion, resolveCodexExecutable, searchDirectories, versionAtLeast,
+} from './resolve.ts';
+export { codexAppServerArgv, resolveCodexLaunch } from './run.ts';
+export type { CodexLaunch, ResolveCodexLaunchOptions } from './resolve.ts';
+export type { CodexLaunchOptions } from './run.ts';
 export declare const name = "subagent-codex";
 export declare const inject: string[];
 /** Deployment-owned model, permission, environment, and process-release settings. */
@@ -16,6 +23,10 @@ export interface Config {
     providerName?: string;
     /** Native Codex model fixed for this instance; omitted to inherit Codex settings. */
     model?: string;
+    /** Optional Codex executable path or command name; empty auto-detects host CLI then bundled payload. */
+    command?: string;
+    /** Use the bundled Codex payload when no usable host CLI is found (default true). */
+    allowBundledFallback?: boolean;
     /**
      * Explicit environment entries layered over the subprocess seam's
      * credential-scrubbed parent environment.

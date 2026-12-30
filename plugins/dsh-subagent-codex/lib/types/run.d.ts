@@ -10,6 +10,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm';
 import { type SubagentRun, type SubagentStartRequest, type SubagentStopReason } from '@deepseek-ai/dsh-subagent';
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess';
 import { CodexAppServerWire } from './wire.ts';
+import type { CodexLaunch, ResolveCodexLaunchOptions } from './resolve.ts';
 /** Default POSIX grace between subprocess termination tiers. */
 export declare const DEFAULT_DISPOSE_GRACE_MS = 3000;
 /** Profile-selectable non-interactive Codex permission mode. */
@@ -24,11 +25,11 @@ export declare const DEFAULT_CODEX_PERMISSION_MODE: CodexPermissionMode;
  * @returns A startup failure whose message contains only fixed safe facts.
  */
 export declare function codexStartupFailure(cause: unknown): Error;
-/**
- * Fixed package-local app-server command, independent of the host `PATH`.
- * @returns Node, the official wrapper, and the fixed app-server arguments.
- */
-export declare function codexAppServerArgv(): string[];
+/** Resolve a host Codex CLI first, falling back to the bundled payload on absence/old version. */
+export type CodexLaunchOptions = Omit<ResolveCodexLaunchOptions, 'bundled'>;
+export declare function resolveCodexLaunch(options?: CodexLaunchOptions): { ok: true; launch: CodexLaunch } | { ok: false; error: string };
+/** Build the app-server argv for the selected host CLI or the bundled payload. */
+export declare function codexAppServerArgv(launch?: CodexLaunch): string[];
 /** Fully resolved inputs for one Codex app-server run. */
 export interface CodexRunSpec {
     /** Selected child working directory, also supplied to `thread/start`. */
@@ -41,6 +42,8 @@ export interface CodexRunSpec {
     readonly env: Record<string, string>;
     /** Subprocess termination grace passed to the shared managed-range owner. */
     readonly disposeGraceMs: number;
+    /** Resolved host or bundled Codex launch for this run. */
+    readonly launch?: CodexLaunch;
     /** Shared subprocess service spawn operation. */
     readonly spawn: (spec: SubprocessSpawnSpec) => SubprocessHandle;
     /** Diagnostic sink for a post-publication error flattened into a result. */

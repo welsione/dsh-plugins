@@ -20,7 +20,7 @@
 
 | 插件 | 版本 | 类型 | 能力 |
 |---|---|---|---|
-| <img src="plugins/dsh-subagent-codex/icon.svg" width="28" height="28" align="center"> [dsh-subagent-codex](plugins/dsh-subagent-codex/README.zh.md) | `0.4.0-rc.1-dsh.1` | 子智能体 | 官方 Codex 提供方的 fork：在完成通知中回传 model、token 用量、context window、账号额度与耗时 |
+| <img src="plugins/dsh-subagent-codex/icon.svg" width="28" height="28" align="center"> [dsh-subagent-codex](plugins/dsh-subagent-codex/README.zh.md) | `0.4.0-rc.1-dsh.1` | 子智能体 | 官方 Codex 提供方的 fork：自动发现宿主 Codex CLI（内置 0.180.0 回退），在完成通知中回传 model、token 用量、context window、账号额度与耗时 |
 | <img src="plugins/dsh-subagent-antigravity/icon.svg" width="28" height="28" align="center"> [dsh-subagent-antigravity](plugins/dsh-subagent-antigravity/README.zh.md) | `0.2.0` | 子智能体 | 把 `agy` 作为一次性编码子智能体接入 DSH，提供 `subagent_antigravity` 工具 |
 | <img src="plugins/dsh-subagent-zcode/icon.svg" width="28" height="28" align="center"> [dsh-subagent-zcode](plugins/dsh-subagent-zcode/README.zh.md) | `0.1.0` | 子智能体 | 把 `zcode` 作为一次性编码子智能体接入 DSH，提供 `subagent_zcode` 工具 |
 | <img src="plugins/dsh-subagent-pi/icon.svg" width="28" height="28" align="center"> [dsh-subagent-pi](plugins/dsh-subagent-pi/README.zh.md) | `0.1.0` | 子智能体 | 把 `pi` 作为一次性编码子智能体接入 DSH，提供 `subagent_pi` 工具 |
