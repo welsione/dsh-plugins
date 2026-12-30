@@ -16,6 +16,7 @@ English | [中文](README.zh.md)
 - **Migration**: v1/v2 migrate to State v3 with old default semantics and preserved explicit unknown route refs; `.v1.bak`/`.v2.bak` backups never overwrite differing older backups; legacy Provider config fields are one-time migration inputs only.
 - **Legacy shortcuts**: `/codex`, `/antigravity`, `/zcode`, `/pi` remain, but work only for existing, enabled, compatible legacy instances. A fresh manual binding does not restore an old alias.
 - **Settings tabs**: fixed four tabs **接入 Agent / Routing / Tasks / Usage** with `#agents`, `#routing`, `#tasks`, `#usage`; old `#models` maps to `#agents`. Default is Agents when no routable instance exists, otherwise Routing; refresh/enable/disable does not force a tab change.
+- **Session-page progress**: running external subagent runs appear in a compact dock above the composer and in the Session panel's **Delegated runs** activity (with the header island count). Each entry shows provider, task title, status, and real elapsed time from the Host lifecycle events; no percentage progress is fabricated. The client polls one owner-only `GET /api/delegation-router/runs?sessionId=` snapshot per observed session, with lazy start, page-hidden pause, backoff, and cleanup on unsubscribe.
 
 ### Not in V1.0
 

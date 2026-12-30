@@ -56,6 +56,7 @@ const ROUTER_PREVIEW_API_PATH = '/api/delegation-router/preview'
 const ROUTER_AGENTS_CHECK_API_PATH = '/api/delegation-router/agents/check'
 const ROUTER_AGENTS_UPDATE_API_PATH = '/api/delegation-router/agents/update'
 const ROUTER_MIGRATE_API_PATH = '/api/delegation-router/migrate'
+const ROUTER_RUNS_API_PATH = '/api/delegation-router/runs'
 const CSRF_HEADER = 'x-dsh-router-csrf'
 const AGENT_STATUS_UI = Object.freeze({
   disabled: { label: '已停用', badge: 'default' },
@@ -489,6 +490,7 @@ export function apply(ctx, rawConfig) {
   const lastSuccess = new Map()
   const lastStartFailure = new Map()
   const csrfToken = randomUUID()
+  const runInstanceId = randomUUID()
 
   function providerStateFor(providerName) {
     try {
@@ -626,7 +628,7 @@ export function apply(ctx, rawConfig) {
 
   function resolveAgentForProvider(providerName) {
     const agent = store.getSettings().agents.find((entry) => entry.providerName === providerName)
-    return agent === undefined ? undefined : { id: agent.id, bindingEpoch: agent.bindingEpoch, displayName: agent.displayName }
+    return agent === undefined ? undefined : { id: agent.id, bindingEpoch: agent.bindingEpoch, displayName: agent.displayName, origin: agent.origin }
   }
 
   function onTerminal(terminal) {
@@ -653,6 +655,11 @@ export function apply(ctx, rawConfig) {
     onTerminal,
     onError: () => { ctx.logger?.warn?.('dsh-subagent-router: lifecycle attribution failed (safe diagnostic)') },
   })
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      try { tracker.dispose() } catch { /* auxiliary */ }
+    }, 'dsh-subagent-router: run tracker')
+  }
 
   function buildRouterState() {
     const settings = store.getSettings()
@@ -847,15 +854,28 @@ export function apply(ctx, rawConfig) {
         recordStartFailure(agent)
         throw new RouterError('START_FAILED', message)
       }
-      tracker.registerAttempt({
-        taskId,
-        attemptId: attempt.id,
-        agentId: agent.id,
-        providerName: agent.providerName,
-        bindingEpoch: agent.bindingEpoch,
-        childId: started.childId,
-        childName: started.name,
-      })
+      try {
+        tracker.registerAttempt({
+          taskId,
+          attemptId: attempt.id,
+          agentId: agent.id,
+          providerName: agent.providerName,
+          bindingEpoch: agent.bindingEpoch,
+          childId: started.childId,
+          childName: started.name,
+        })
+      } catch {
+        // Bookkeeping must never turn a successfully started child into a
+        // failed launch (which would invite an unwanted retry).
+        try {
+          store.bindAttempt(taskId, attempt.id, {
+            childId: started.childId,
+            childSessionId: started.childId,
+            childName: started.name,
+            status: 'running',
+          })
+        } catch { /* safe diagnostic only */ }
+      }
       void Promise.resolve(started.result).catch(() => {
         ctx.logger?.warn?.('dsh-subagent-router: activation result capture failed (safe diagnostic)')
       })
@@ -1197,6 +1217,35 @@ export function apply(ctx, rawConfig) {
             if (!requireOwner(peer, res)) return
             if (req.method !== 'GET') { sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: '只允许 GET' }, { allow: 'GET' }); return }
             try { sendJson(res, 200, usageSnapshot()) } catch { sendJson(res, 500, { ok: false, code: 'STATE_INVALID', error: '无法读取用量' }) }
+          },
+        }))
+        disposers.push(webCtx.webServer.register({
+          kind: 'exact', path: ROUTER_RUNS_API_PATH, auth: 'required',
+          handler: (req, res, peer) => {
+            if (!requireOwner(peer, res)) return
+            if (req.method !== 'GET') { sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: '只允许 GET' }, { allow: 'GET' }); return }
+            let sessionId
+            try {
+              const url = new URL(typeof req.url === 'string' && req.url !== '' ? req.url : '/', 'http://localhost')
+              const ids = url.searchParams.getAll('sessionId')
+              if (ids.length !== 1) {
+                sendJson(res, 400, { ok: false, code: 'INVALID_SESSION_ID', error: '必须提供唯一的 sessionId' })
+                return
+              }
+              sessionId = ids[0]
+            } catch {
+              sendJson(res, 400, { ok: false, code: 'INVALID_SESSION_ID', error: '无效的请求地址' })
+              return
+            }
+            if (typeof sessionId !== 'string' || sessionId.trim() === '' || sessionId.length > 512 || /[\u0000-\u001f\u007f]/u.test(sessionId)) {
+              sendJson(res, 400, { ok: false, code: 'INVALID_SESSION_ID', error: 'sessionId 无效' })
+              return
+            }
+            try {
+              sendJson(res, 200, { ok: true, instanceId: runInstanceId, ...tracker.snapshotRuns(sessionId) })
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'STATE_INVALID', error: '无法读取子智能体运行状态' })
+            }
           },
         }))
         disposers.push(webCtx.webServer.register({

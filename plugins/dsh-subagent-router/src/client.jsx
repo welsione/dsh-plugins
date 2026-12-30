@@ -4,6 +4,11 @@ import codexMark from '../assets/codex-mark.svg';
 import antigravitySymbol from '../assets/antigravity-symbol-full-color.svg';
 import piLogo from '../assets/pi-logo.svg';
 import zcodeAppIcon from '../assets/zcode-app-icon.png';
+import { createRunStore } from './run-store.js';
+import { RUN_LOCALES } from './run-locales.js';
+import {
+  RUNS_ACTIVITY_ID, RunsActivityIcon, createRunActivity, createRunDock,
+} from './status.jsx';
 
 const NS = 'subagent-router';
 const LOCALES = {
@@ -16,6 +21,7 @@ const LOCALES = {
     'zcode.description': '显式把任务交给 ZCode 子代理执行',
     'pi.label': 'Pi 子代理',
     'pi.description': '显式把任务交给 Pi 子代理执行',
+    ...RUN_LOCALES.zh,
   },
   en: {
     'codex.label': 'Codex subagent',
@@ -26,6 +32,7 @@ const LOCALES = {
     'zcode.description': 'Explicitly start the ZCode subagent with a task',
     'pi.label': 'Pi subagent',
     'pi.description': 'Explicitly start the Pi subagent with a task',
+    ...RUN_LOCALES.en,
   },
 };
 
@@ -123,6 +130,12 @@ export default {
         if (typeof bound === 'function') t = bound;
       } catch (e) { /* keep key fallback */ }
     }
+    const runStore = createRunStore();
+    if (typeof ctx.effect === 'function') {
+      ctx.effect(() => () => {
+        try { runStore.dispose(); } catch (error) { /* auxiliary */ }
+      }, 'subagent-router: run store');
+    }
     if (ctx.slots !== undefined) {
       // 插件详情 →「设置」：只作为 bundle 自己的配置页提供，
       // 不再占用 DSH 全局设置导航。
@@ -130,6 +143,27 @@ export default {
         name: 'plugins.bundle.config',
         key: 'dsh-subagent-router',
       }, BundleSettingsRoot));
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock',
+        id: RUNS_ACTIVITY_ID,
+        order: 20,
+        locale: NS,
+      }, createRunDock({ runStore, t, faces: FACES, locale: ctx.locale })));
+      ctx.slots.inject('conversation.session.panel.activity.icon', () => ctx.slots.register({
+        name: 'conversation.session.panel.activity.icon',
+        key: RUNS_ACTIVITY_ID,
+      }, RunsActivityIcon));
+    }
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['sessionPanelActivities'], (scope) => {
+        if (scope?.sessionPanelActivities?.register === undefined) return;
+        const activity = createRunActivity({ runStore, t, locale: ctx.locale });
+        if (typeof scope.effect === 'function') {
+          scope.effect(() => scope.sessionPanelActivities.register(activity), 'subagent-router: run activity');
+        } else {
+          scope.sessionPanelActivities.register(activity);
+        }
+      });
     }
     installCommandFaces(ctx, t);
   },

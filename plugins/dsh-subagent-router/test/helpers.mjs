@@ -141,9 +141,10 @@ export async function callRoute(routes, path, options = {}) {
   if (route === undefined) throw new Error('route not registered: ' + path)
   const method = options.method ?? 'GET'
   const headers = { host: 'router.test', ...(options.headers ?? {}) }
+  const url = options.url ?? path
   const req = method === 'GET'
-    ? { method, headers }
-    : Object.assign(Readable.from([options.body === undefined ? '' : JSON.stringify(options.body)]), { method, headers })
+    ? { method, headers, url }
+    : Object.assign(Readable.from([options.body === undefined ? '' : JSON.stringify(options.body)]), { method, headers, url })
   const res = responseObject()
   await route.handler(req, res, options.peer ?? { principal: { kind: 'owner' } })
   let body = res.body

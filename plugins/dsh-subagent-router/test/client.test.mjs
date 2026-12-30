@@ -35,9 +35,12 @@ async function loadClientModule({ fresh = true } = {}) {
 
 function createClientContext(rows) {
   let locale = 'zh'
+  let localeRevision = 0
+  const localeListeners = new Set()
   const dictionaries = new Map()
   const cleanups = []
   const slotRegistrations = []
+  const activities = []
   const originalCandidates = async () => rows
   const commandUi = { candidates: originalCandidates }
   const slots = {
@@ -56,16 +59,50 @@ function createClientContext(rows) {
       bind(namespace) {
         return (key) => dictionaries.get(namespace)?.[locale]?.[key] ?? key
       },
+      getSnapshot() {
+        return { active: locale, locales: [], revision: localeRevision }
+      },
+      subscribe(listener) {
+        localeListeners.add(listener)
+        return () => localeListeners.delete(listener)
+      },
     },
     commandUi,
     slots,
+    inject(deps, callback) {
+      if (!deps.includes('sessionPanelActivities')) return
+      const scope = {
+        sessionPanelActivities: {
+          register(activity) {
+            activities.push(activity)
+            return () => {
+              const index = activities.indexOf(activity)
+              if (index >= 0) activities.splice(index, 1)
+            }
+          },
+        },
+        effect(fn) {
+          const cleanup = fn()
+          if (typeof cleanup === 'function') cleanups.push(cleanup)
+          return cleanup
+        },
+      }
+      callback(scope)
+    },
     effect(fn) {
       const cleanup = fn()
       if (typeof cleanup === 'function') cleanups.push(cleanup)
       return cleanup
     },
   }
-  return { ctx, commandUi, slots, slotRegistrations, originalCandidates, cleanups, setLocale: (next) => { locale = next } }
+  return {
+    ctx, commandUi, slots, slotRegistrations, activities, originalCandidates, cleanups,
+    setLocale: (next) => {
+      locale = next
+      localeRevision += 1
+      for (const listener of [...localeListeners]) listener()
+    },
+  }
 }
 
 test('client module registers the expected loader id and service injection', async () => {
@@ -190,4 +227,44 @@ test('registers only the bundle config page for plugin settings', async () => {
   assert.ok(bundleConfig, 'bundle config page should be registered for the plugin detail page')
   assert.equal(bundleConfig.options.key, 'dsh-subagent-router')
   assert.equal(typeof bundleConfig.component, 'function')
+})
+
+test('registers the input dock, island icon and session panel activity with stable ids', async () => {
+  const { module } = await loadClientModule()
+  const { ctx, slotRegistrations, activities, setLocale } = createClientContext([])
+  module.apply(ctx)
+
+  const dock = slotRegistrations.find(item => item.options.name === 'conversation.input.dock')
+  assert.ok(dock, 'conversation.input.dock should be registered')
+  assert.equal(dock.options.id, 'dsh-subagent-router.runs')
+  assert.equal(dock.options.key, undefined)
+  assert.equal(dock.options.order, 20)
+  assert.equal(dock.options.locale, 'subagent-router')
+  assert.equal(typeof dock.component, 'function')
+
+  const icon = slotRegistrations.find(item => item.options.name === 'conversation.session.panel.activity.icon')
+  assert.ok(icon, 'the island activity icon slot should be registered')
+  assert.equal(icon.options.key, 'dsh-subagent-router.runs')
+  assert.equal(typeof icon.component, 'function')
+
+  assert.equal(activities.length, 1)
+  const activity = activities[0]
+  assert.equal(activity.id, 'dsh-subagent-router.runs')
+  assert.equal(activity.order, 210)
+  assert.equal(activity.showOnIsland, true)
+  assert.equal(activity.title(), '子智能体委派')
+  setLocale('en')
+  assert.equal(activity.title(), 'Delegated runs')
+  const source = activity.observe('session-1')
+  assert.equal(typeof source.getSnapshot, 'function')
+  assert.equal(typeof source.subscribe, 'function')
+  assert.deepEqual(source.getSnapshot(), [])
+})
+
+test('applies safely without the optional sessionPanelActivities injection', async () => {
+  const { module } = await loadClientModule()
+  const { ctx, activities } = createClientContext([])
+  delete ctx.inject
+  assert.doesNotThrow(() => module.apply(ctx))
+  assert.equal(activities.length, 0)
 })

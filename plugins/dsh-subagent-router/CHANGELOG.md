@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- **Session-page subagent progress**: a lightweight status dock above the composer and a Session-panel activity (with the header island count) now show running external subagent runs with provider, task title, real elapsed time, and completed/failed/canceled outcomes. A Host live-run registry consumes DSH `subagent/start`, `subagent/end`, `subagent/catalog` and settlement events; an owner-only `GET /api/delegation-router/runs?sessionId=...` snapshot feeds one shared per-session client poll loop. No fake percentage progress is shown.
+- Tests for live-run races (start-before-bind, settlement-before-end), native-run catalog visibility, session isolation, terminal retention, HTTP validation, and client polling/backoff/visibility/cleanup.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
