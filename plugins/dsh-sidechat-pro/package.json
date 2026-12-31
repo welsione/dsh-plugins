@@ -1,0 +1,70 @@
+{
+  "name": "dsh-sidechat-pro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "旁侧对话 Pro：复用原生 Chat UI 的右侧栏旁侧对话，实时读取主对话上下文，并可把旁侧回答直接发送到主对话。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "side-chat",
+    "sidechat",
+    "sidebar"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-sidechat-pro"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-sidechat-pro#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
+    "pack:check": "npm pack --dry-run"
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="dsh-sidechat-pro: a side chat beside the main conversation">
+  <defs>
+    <linearGradient id="scp-bg" x1="12" y1="10" x2="84" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0E1B3D"/>
+      <stop offset="1" stop-color="#2546B8"/>
+    </linearGradient>
+    <linearGradient id="scp-accent" x1="24" y1="26" x2="74" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9DB7FF"/>
+      <stop offset="1" stop-color="#4D6BFE"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#scp-bg)"/>
+  <rect x="18" y="23" width="60" height="38" rx="10" fill="none" stroke="#DCE7FF" stroke-width="3.5"/>
+  <path d="M30 61v11l14-11" fill="none" stroke="#DCE7FF" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M30 35h36M30 45h24" stroke="url(#scp-accent)" stroke-width="3.5" stroke-linecap="round"/>
+  <rect x="60" y="52" width="22" height="30" rx="7" fill="#0E1B3D" stroke="url(#scp-accent)" stroke-width="3"/>
+  <path d="M67 62h8M67 70h5" stroke="#9DB7FF" stroke-width="3" stroke-linecap="round"/>
+</svg>

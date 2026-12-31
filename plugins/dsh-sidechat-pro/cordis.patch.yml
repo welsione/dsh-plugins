@@ -1,0 +1,4 @@
+# dsh-sidechat-pro — DSH bundle patch
+- insert:
+    - id: dsh-sidechat-pro
+      name: dsh-sidechat-pro

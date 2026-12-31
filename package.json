@@ -26,6 +26,8 @@
     "pack:model-router": "npm pack --workspace @welsione/dsh-model-router",
     "test:mmx-bridge": "npm test --workspace dsh-mmx-bridge",
     "pack:mmx-bridge": "npm pack --workspace dsh-mmx-bridge",
+    "test:sidechat-pro": "npm test --workspace dsh-sidechat-pro",
+    "pack:sidechat-pro": "npm pack --workspace dsh-sidechat-pro",
     "dsh-upgrade:detect": "node scripts/dsh-upgrade/detect.mjs",
     "dsh-upgrade:prepare": "node scripts/dsh-upgrade/prepare.mjs",
     "dsh-upgrade:validate": "node scripts/dsh-upgrade/validate.mjs",
