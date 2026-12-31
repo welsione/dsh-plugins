@@ -1,0 +1,89 @@
+{
+  "name": "dsh-emobile-desk",
+  "version": "0.11.0",
+  "displayName": "e-mobile 跟进台",
+  "description": "e-mobile chat client + follow-up desk for DeepSeek Harness: right-sidebar messages with direct text send, followed chats with incremental catch-up, tracked issues, speaking-style profile, and an in-conversation editable reply card with a guarded Send button.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "emobile",
+    "e-mobile",
+    "inbox",
+    "reply-card"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./assets/emobile-icon.png",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./assets/emobile-icon.png",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "assets/emobile-icon.png",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"tests/**/*.test.mjs\"",
+    "build:client": "node scripts/build-client.mjs",
+    "prepack": "npm run build:client",
+    "pack:check": "npm pack --dry-run"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.0.1-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.2.0-0 || >=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/schemastery": ">=3.20.0 <4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-emobile-desk"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-emobile-desk#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-tool",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": false
+    }
+  }
+}

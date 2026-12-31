@@ -1,0 +1,15 @@
+# Profile layer for dsh-emobile-desk.
+# Override any value by row id in the profile's cordis.patch.yml:
+#   - id: emobile-desk
+#     config: { emobileCliPath: /path/to/emobile-cli, guardModelSend: true }
+- insert:
+    - id: emobile-desk
+      name: dsh-emobile-desk
+      config:
+        emobileCliPath: ''
+        stateFile: ''
+        initialLookbackDays: 3
+        maxMessagesPerCatchup: 80
+        sendGapMs: 600
+        guardModelSend: true
+        injectStylePrompt: true
