@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Side chat">
-  <path d="M9 7h10a4.5 4.5 0 0 1 4.5 4.5v6A4.5 4.5 0 0 1 19 22h-4.2l-5.3 4v-4h-.5a4.5 4.5 0 0 1-4.5-4.5v-6A4.5 4.5 0 0 1 9 7Z" fill="#4D6BFE"/>
-  <path d="M10.5 12h7.5M10.5 16h4.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
-  <rect x="24.5" y="12.5" width="8.5" height="15" rx="3.5" fill="#7DD3FC"/>
-  <path d="M27.2 18.5h2.6M27.2 22.5h1.8" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="dsh-sidechat-pro">
+  <g transform="translate(2.52 2.52) scale(0.86)">
+  <defs>
+      <linearGradient id="sc-main" x1="5" y1="6" x2="26" y2="25" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#2546B8"/><stop offset="1" stop-color="#4D6BFE"/>
+      </linearGradient>
+    </defs>
+    <path d="M8.5 5.5H24.5A3.5 3.5 0 0 1 28 9V21A3.5 3.5 0 0 1 24.5 24.5H15.5L10 29.5V24.5H8.5A3.5 3.5 0 0 1 5 21V9A3.5 3.5 0 0 1 8.5 5.5Z" fill="url(#sc-main)"/>
+    <path d="M25.5 11.5H29A3 3 0 0 1 32 14.5V27A3 3 0 0 1 29 30H27.5V33.5L23 30H18.5" fill="none" stroke="#7DD3FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M11 11.5H21M11 16H18" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
 </svg>

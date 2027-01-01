@@ -1,8 +1,8 @@
 {
   "name": "dsh-sidechat-pro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "旁侧对话 Pro：复用原生 Chat UI 的右侧栏旁侧对话，实时读取主对话上下文，并可把旁侧回答直接发送到主对话。",
+  "description": "旁侧对话 Pro：同一个原生 Chat 窗口内用 @ 精确调用私有 ACP 子 Agent（pi/codex/zcode/agy）或主会话，并行回复汇总到同一条侧聊，并可发送到主对话。",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -33,6 +33,7 @@
   "files": [
     "lib",
     "locale",
+    "assets",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
@@ -48,6 +49,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
+        "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-chat",
@@ -55,7 +57,9 @@
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-session",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-input-trigger",
+        "@deepseek-ai/dsh-client-ui-input-trigger"
       ]
     }
   },
@@ -66,5 +70,10 @@
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
     "pack:check": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "@agentclientprotocol/codex-acp": "2.18.0",
+    "@agentclientprotocol/sdk": "1.4.0",
+    "pi-acp": "0.0.36"
   }
 }

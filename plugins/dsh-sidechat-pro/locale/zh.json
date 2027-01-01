@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "旁侧对话 Pro",
-    "description": "复用原生 Chat 界面的右侧栏旁侧对话，实时读取主对话上下文，并可把回答直接发送到主对话。"
+    "description": "同一个原生 Chat 窗口内用 @ 精确调用私有 ACP 子 Agent（pi/codex/zcode/agy）或主会话：并行回复汇总到同一条侧聊，并可发送到主对话。"
   }
 }

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Side chat Pro",
-    "description": "A right-sidebar side chat built on the native Chat UI that reads the main conversation live and can send replies straight to it."
+    "description": "One native side-chat window with @-targeted private ACP subagents (pi/codex/zcode/agy) or a main-session participant, aggregated replies in the same thread, and direct send-to-main."
   }
 }

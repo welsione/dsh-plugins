@@ -10,6 +10,14 @@
  * dsh-side-chat plugin by YuanX1a0 and rannyrjjy/dsh-sidechat.
  */
 import { randomUUID } from "node:crypto";
+import { installGroup } from "./group.js";
+import { installAcp } from "./acp.js";
+import {
+  assertValidSideChatInput,
+  hasCanonicalSessionReferenceSyntax,
+  parseSideChatInput,
+  SideChatInputError,
+} from "./input-syntax.js";
 
 export const name = "dsh-side-chat-pro";
 
@@ -155,6 +163,100 @@ function findInsertionIndex(messages) {
 export function injectReferenceMessage(messages, referenceMessage) {
   const index = findInsertionIndex(messages);
   return [...messages.slice(0, index), referenceMessage, ...messages.slice(index)];
+}
+
+function userContentText(message) {
+  if (!message || message.role !== "user") return undefined;
+  const kind = message.source && message.source.kind;
+  if (kind !== undefined && kind !== "user" && kind !== "retry") return undefined;
+  const content = message.content;
+  if (typeof content === "string") {
+    const text = content.trim();
+    return text === "" ? undefined : text;
+  }
+  if (!Array.isArray(content)) return undefined;
+  const parts = [];
+  for (const block of content) {
+    if (!block || typeof block !== "object") continue;
+    if (block.type === "text" && typeof block.text === "string") parts.push(block.text);
+    else if (block.type === "image") parts.push("[image attachment]");
+    else if (block.type === "file") parts.push("[file attachment]");
+  }
+  const text = parts.join(NL).trim();
+  return text === "" ? undefined : text;
+}
+
+/**
+ * Text of the user prompt(s) in the current turn, read from a model request's
+ * durable message view. Runtime-context injections are skipped and a turn is
+ * only recognized when no assistant or tool message follows its user input.
+ */
+export function latestUserTurnText(messages) {
+  if (!Array.isArray(messages)) return undefined;
+  const parts = [];
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message) continue;
+    if (message.role === "assistant" || message.role === "tool") break;
+    if (message.role !== "user") continue;
+    const text = userContentText(message);
+    if (text !== undefined) parts.push(text);
+  }
+  if (parts.length === 0) return undefined;
+  return parts.reverse().join(NL + NL);
+}
+
+/**
+ * Whether the newest user turn already carries a DSH session-reference
+ * context message. Older references followed by an assistant/tool message do
+ * not count, so history never blocks a later ordinary prompt.
+ */
+export function latestTurnHasSessionReference(messages) {
+  if (!Array.isArray(messages)) return false;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message) continue;
+    if (message.role === "assistant" || message.role === "tool") break;
+    if (message.role !== "user") continue;
+    if (message.source && message.source.kind === "session-reference") return true;
+  }
+  return false;
+}
+
+function agentSessionId(agent) {
+  if (!agent || typeof agent !== "object") return undefined;
+  if (typeof agent.id === "string" && agent.id !== "") return agent.id;
+  if (agent.session && typeof agent.session.id === "string") return agent.session.id;
+  if (agent.session && agent.session.header && typeof agent.session.header.id === "string") return agent.session.header.id;
+  return undefined;
+}
+
+/**
+ * Keep DSH's session-reference pre-step listener from expanding a canonical
+ * reference inside a side-chat message before our own validation can reject
+ * it. Returning the untouched messages lets wrappedPrepareCall emit the
+ * visible rejection instead of silently blocking the turn.
+ */
+function needsSideChatPreStepIsolation(messages) {
+  if (!Array.isArray(messages)) return false;
+  for (const message of messages) {
+    const text = userContentText(message);
+    if (text === undefined) continue;
+    if (hasCanonicalSessionReferenceSyntax(text)) return true;
+    if (parseSideChatInput(text).diagnostics.length > 0) return true;
+  }
+  return false;
+}
+
+/** Raw text stream chunks for a synthetic assistant reply in a side Session. */
+export function syntheticAssistantChunks(text) {
+  const value = typeof text === "string" ? text : String(text);
+  return [
+    { type: "block-start", index: 0, blockType: "text" },
+    { type: "text-delta", index: 0, text: value },
+    { type: "block-end", index: 0, block: { type: "text", text: value } },
+    { type: "finish", reason: { kind: "stop" } },
+  ];
 }
 
 export function apply(ctx) {
@@ -338,6 +440,44 @@ export function apply(ctx) {
     return entry;
   };
 
+  const acp = installAcp(ctx);
+  const group = installGroup(ctx, { formatSnapshot: formatConversationSnapshot, acp });
+
+  if (typeof ctx.on === "function") {
+    ctx.on("agent/pre-step", async (payload, next) => {
+      const sessionId = payload && agentSessionId(payload.agent);
+      if (!isSideChatId(sessionId)) return next();
+      const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+      if (needsSideChatPreStepIsolation(messages)) return { kind: "enter", messages };
+      return next();
+    }, { prepend: true });
+  }
+
+  const sessionCwdOf = (sessionId) => {
+    try {
+      const live = typeof sessionId === "string" ? ctx.sessions.get(sessionId) : undefined;
+      const cwd = live && live.header && live.header.cwd;
+      return typeof cwd === "string" && cwd !== "" ? cwd : undefined;
+    } catch { return undefined; }
+  };
+
+  const mainSessionIdOfSide = async (sideSessionId) => {
+    let header;
+    try {
+      const live = ctx.sessions.get(sideSessionId);
+      header = live && live.header;
+    } catch { /* not live */ }
+    if (!header) {
+      try {
+        const snapshot = await ctx.sessionPersistence.stat(sideSessionId);
+        header = snapshot && snapshot.header;
+      } catch { /* not stored */ }
+    }
+    return header && header.origin === "side" && typeof header.parentSession === "string"
+      ? header.parentSession
+      : undefined;
+  };
+
   const llm = ctx.llm;
   const originalPrepareCall = llm.prepareCall;
   const originalInvoke = originalPrepareCall.bind(llm);
@@ -351,6 +491,52 @@ export function apply(ctx) {
         const sideSessionId = options && options.sessionId;
         if (!isSideChatId(sideSessionId) || !options || !Array.isArray(options.messages)) return originalStream(options);
         return (async function* sideChatProRequest() {
+          if (options.purpose === undefined) {
+            if (latestTurnHasSessionReference(options.messages)) {
+              const message = "**侧聊输入无法发送**" + NL + NL + "侧聊不支持 @会话 引用；请改用 @main 或 @主会话。";
+              for (const chunk of syntheticAssistantChunks(message)) yield chunk;
+              return;
+            }
+            const rawUserText = latestUserTurnText(options.messages);
+            if (rawUserText !== undefined) {
+              try {
+                assertValidSideChatInput(parseSideChatInput(rawUserText));
+              } catch (error) {
+                if (!(error instanceof SideChatInputError)) throw error;
+                const message = "**侧聊输入无法发送**" + NL + NL + error.message;
+                for (const chunk of syntheticAssistantChunks(message)) yield chunk;
+                return;
+              }
+            }
+            try {
+              const groupMainSessionId = await mainSessionIdOfSide(sideSessionId);
+              if (groupMainSessionId !== undefined) {
+                const userText = latestUserTurnText(options.messages);
+                if (userText !== undefined) {
+                  const cwd = sessionCwdOf(sideSessionId) || sessionCwdOf(groupMainSessionId);
+                  const output = await group.nativeTurn(groupMainSessionId, userText, {
+                    parentSessionId: sideSessionId,
+                    signal: options.signal,
+                    ...(cwd === undefined ? {} : { cwd }),
+                  });
+                  if (typeof output === "string") {
+                    for (const chunk of syntheticAssistantChunks(output)) yield chunk;
+                    return;
+                  }
+                }
+              }
+            } catch (error) {
+              if (error instanceof SideChatInputError) {
+                const message = "**侧聊输入无法发送**" + NL + NL + error.message;
+                for (const chunk of syntheticAssistantChunks(message)) yield chunk;
+                return;
+              }
+              ctx.logger.warn("dsh-sidechat-pro: group turn failed: " + String(error));
+              const message = "**Agent group failed**" + NL + NL + (error instanceof Error ? error.message : String(error));
+              for (const chunk of syntheticAssistantChunks(message)) yield chunk;
+              return;
+            }
+          }
           let snapshot;
           try {
             snapshot = await buildReferenceMessage(sideSessionId);
@@ -374,6 +560,7 @@ export function apply(ctx) {
   const lifecycle = () => async () => {
     disposed = true;
     if (llm.prepareCall === wrappedPrepareCall) llm.prepareCall = originalPrepareCall;
+    await group.dispose();
     const inFlight = [...locks.values()];
     if (inFlight.length > 0) await Promise.allSettled(inFlight);
     const owned = [...handles.values()];
@@ -413,6 +600,9 @@ export function apply(ctx) {
         }
       }
       default:
+        if (typeof endpoint === "string" && endpoint.startsWith("group-")) {
+          return group.handle(endpoint, payload);
+        }
         return { ok: false, error: { code: "gateway/not-found", message: "unknown method " + JSON.stringify(endpoint), details: {} } };
     }
   };

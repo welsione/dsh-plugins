@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { formatConversationSnapshot, injectReferenceMessage, name, inject } from '../lib/index.js'
+import {
+  formatConversationSnapshot,
+  injectReferenceMessage,
+  latestUserTurnText,
+  syntheticAssistantChunks,
+  name,
+  inject,
+} from '../lib/index.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -70,6 +77,29 @@ test('injectReferenceMessage places the reference after system/developer message
   const output = injectReferenceMessage(original, ref)
   assert.equal(original.length, 3)
   assert.deepEqual(output.map(m => m.id ?? m.role), ['system', 'developer', 'ref', 'user'])
+})
+
+test('latestUserTurnText reads the current user prompt and ignores history and runtime context', () => {
+  const messages = [
+    user('old prompt'),
+    assistant([{ type: 'text', text: 'old answer' }]),
+    user('current prompt'),
+    user('runtime context injection', 'runtime-context'),
+  ]
+  assert.equal(latestUserTurnText(messages), 'current prompt')
+  assert.equal(latestUserTurnText(messages.concat(assistant([{ type: 'text', text: 'already answered' }]))), undefined)
+  assert.equal(latestUserTurnText([
+    { role: 'user', content: [{ type: 'text', text: 'first part' }] },
+    { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'second part' }] },
+  ]), 'first part\n\nsecond part')
+})
+
+test('syntheticAssistantChunks describe one complete text response', () => {
+  const chunks = syntheticAssistantChunks('combined group reply')
+  assert.deepEqual(chunks.map(chunk => chunk.type), ['block-start', 'text-delta', 'block-end', 'finish'])
+  assert.equal(chunks[1].text, 'combined group reply')
+  assert.deepEqual(chunks[2].block, { type: 'text', text: 'combined group reply' })
+  assert.deepEqual(chunks[3].reason, { kind: 'stop' })
 })
 
 test('plugin metadata and bundle files are present', () => {
