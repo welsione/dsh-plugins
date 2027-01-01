@@ -1,4 +1,19 @@
-# dsh-subagent-antigravity
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-antigravity icon">
+</p>
+
+<h1 align="center">dsh-subagent-antigravity</h1>
+
+<p align="center"><strong>把 Google Antigravity CLI 变成 DSH 的一次性子智能体。</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.2.0-4D6BFE?style=flat-square" alt="version 0.2.0"></a>
+  <a href="#兼容性-compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 给 DeepSeek Harness 0.4 加一个 **Antigravity 子智能体**：父会话里的模型调用 `subagent_antigravity`，
 在独立进程里启动 Google 官方 Antigravity CLI（`agy`），在父会话工作目录中自主读写文件、执行命令，
@@ -8,8 +23,6 @@
 0.1.0 的 **0.2.0 系列**，同时支持 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.1` / `0.4.1-alpha.1` 起的 0.4 版本线（`engines.dsh`：`>=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`）。
 它位于 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity)
 的 `plugins/dsh-subagent-antigravity`，该仓库统一管理我们的多个 DSH 插件。
-
-[English](README.md) | 中文
 
 ## 概述 Overview
 
@@ -29,7 +42,7 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 的 `/antigravity` 斜杠命令端到端通过；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 保持 subagent seam 不变，仅涉及本提供方未使用的 Cordis 内部与功能变更） |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 真实安装与 `agy` 委派通过（当时经由旧版 Router 的 `/antigravity` 命令验证）；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 保持 subagent seam 不变，仅涉及本提供方未使用的 Cordis 内部与功能变更） |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |
@@ -49,7 +62,7 @@ agy login       # 如果尚未登录
 本地安装（本插件未单独发布 npm）。在 `dsh-plugins` 仓库根执行：
 
 ```bash
-npm pack --workspace dsh-subagent-antigravity
+npm run pack:antigravity
 dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 ```
 
@@ -159,7 +172,7 @@ npm run smoke -w dsh-subagent-antigravity   # 真实 agy 冒烟：期望 PONG
 对 DSH `0.4.0-alpha.1` 的验证：`npm test` 通过（46/46 单测），
 `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` 的打包、安装、
 bundle 注册、`--dump-config` 层与 web profile 启动冒烟均通过。DSH `0.3.0-rc.5` 下，
-desktop profile 的 `/antigravity` 斜杠命令端到端返回真实 `agy` 1.6.4 的答复也通过。
+DSH `0.3.0-rc.5` 下也经由旧版 Router 的 `/antigravity` 命令端到端返回过真实 `agy` 1.6.4 的答复。
 
 ## 许可证与安全 License & security
 

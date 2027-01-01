@@ -1,67 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title desc">
-  <title id="title">DSH auto-upgrade flow · release → detect → migrate → gates → merge</title>
-  <desc id="desc">浅色极简流程条：五张图标卡片以箭头串联，依次为 release（包裹）、detect（放大镜）、migrate（星芒）、gates（盾牌对勾）、merge（合入箭头的最后一张蓝色高亮）。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="dp-flow-title dp-flow-desc">
+  <title id="dp-flow-title">DSH auto-upgrade flow</title>
+  <desc id="dp-flow-desc">Five sequential steps: release, detect, migrate, gates, and merge. New DSH releases are detected, plugins are migrated by the upgrade agent, tested in isolation, and merged by an automatic pull request.</desc>
+  <defs>
+    <linearGradient id="dp-flow-final" x1="961" y1="80" x2="1135" y2="252" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4D6BFE"/><stop offset="1" stop-color="#3750D8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="28" fill="#FFFFFF"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="27.25" fill="none" stroke="#E3E8F2" stroke-width="1.5"/>
+  <text x="65" y="50" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" letter-spacing="1.2" fill="#4D6BFE">DSH auto-upgrade</text>
 
-  <rect width="1200" height="280" rx="24" fill="#FFFFFF"/>
-  <g stroke="#F0F2F5" stroke-width="1">
-    <line x1="120" y1="0" x2="120" y2="280"/>
-    <line x1="240" y1="0" x2="240" y2="280"/>
-    <line x1="360" y1="0" x2="360" y2="280"/>
-    <line x1="480" y1="0" x2="480" y2="280"/>
-    <line x1="600" y1="0" x2="600" y2="280"/>
-    <line x1="720" y1="0" x2="720" y2="280"/>
-    <line x1="840" y1="0" x2="840" y2="280"/>
-    <line x1="960" y1="0" x2="960" y2="280"/>
-    <line x1="1080" y1="0" x2="1080" y2="280"/>
-    <line x1="0" y1="40" x2="1200" y2="40"/>
-    <line x1="0" y1="80" x2="1200" y2="80"/>
-    <line x1="0" y1="120" x2="1200" y2="120"/>
-    <line x1="0" y1="160" x2="1200" y2="160"/>
-    <line x1="0" y1="200" x2="1200" y2="200"/>
-    <line x1="0" y1="240" x2="1200" y2="240"/>
+  <!-- step 01 release -->
+  <rect x="65" y="80" width="198" height="172" rx="20" fill="#FAFBFD" stroke="#E7EBF2" stroke-width="1.5"/>
+  <text x="83" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#98A2B3">01</text>
+  <g transform="translate(164 164)" fill="none" stroke="#4D6BFE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 -16L16 -7L0 2L-16 -7Z"/><path d="M-16 -7V13L0 22L16 13V-7"/><path d="M0 2V22"/>
   </g>
+  <text x="164" y="216" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="650" fill="#101828">release</text>
+  <text x="164" y="238" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7781">new DSH version</text>
 
-  <text x="56" y="54" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" letter-spacing="2.6" fill="#4D6BFE">DSH AUTO-UPGRADE</text>
+  <!-- step 02 detect -->
+  <rect x="283" y="80" width="198" height="172" rx="20" fill="#FAFBFD" stroke="#E7EBF2" stroke-width="1.5"/>
+  <text x="301" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#98A2B3">02</text>
+  <g transform="translate(382 164)" fill="none" stroke="#4D6BFE" stroke-width="2.4" stroke-linecap="round">
+    <circle cx="-4" cy="-4" r="12"/><path d="M5 5L17 17"/>
+  </g>
+  <circle cx="396" cy="148" r="3.5" fill="#7DD3FC"/>
+  <text x="382" y="216" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="650" fill="#101828">detect</text>
+  <text x="382" y="238" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7781">check npm channels</text>
 
-  <!-- 1. release -->
-  <rect x="56" y="86" width="196" height="148" rx="14" fill="#FAFBFC" stroke="#E5E8EB" stroke-width="1"/>
-  <path d="M154 120 L180 134 L154 148 L128 134 Z M128 134 V164 L154 178 L180 164 V134 M154 148 V178" fill="none" stroke="#4D6BFE" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="154" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">release</text>
+  <!-- step 03 migrate -->
+  <rect x="501" y="80" width="198" height="172" rx="20" fill="#FAFBFD" stroke="#E7EBF2" stroke-width="1.5"/>
+  <text x="519" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#98A2B3">03</text>
+  <g transform="translate(600 164)">
+    <path d="M0 -19C3 -6 10 1 23 4C10 7 3 14 0 27C-3 14 -10 7 -23 4C-10 1 -3 -6 0 -19Z" fill="none" stroke="#4D6BFE" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="17" cy="-15" r="3" fill="#7DD3FC"/><circle cx="-18" cy="-12" r="2" fill="#93C5FD"/>
+  </g>
+  <text x="600" y="216" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="650" fill="#101828">migrate</text>
+  <text x="600" y="238" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7781">guide + upgrade agent</text>
 
-  <path d="M258 152 L267 160 L258 168" fill="none" stroke="#B8C0CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- step 04 gates -->
+  <rect x="719" y="80" width="198" height="172" rx="20" fill="#FAFBFD" stroke="#E7EBF2" stroke-width="1.5"/>
+  <text x="737" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#98A2B3">04</text>
+  <g transform="translate(818 164)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-17 -17H17V0C17 10 9 18 0 22C-9 18 -17 10 -17 0Z" stroke="#4D6BFE" stroke-width="2.4"/>
+    <path d="M-8 3L-2 9L9 -4" stroke="#2AB67B" stroke-width="2.8"/>
+  </g>
+  <text x="818" y="216" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="650" fill="#101828">gates</text>
+  <text x="818" y="238" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7781">tests + isolated boot</text>
 
-  <!-- 2. detect -->
-  <rect x="279" y="86" width="196" height="148" rx="14" fill="#FAFBFC" stroke="#E5E8EB" stroke-width="1"/>
-  <circle cx="371" cy="148" r="20" fill="none" stroke="#4D6BFE" stroke-width="3"/>
-  <line x1="386" y1="163" x2="402" y2="179" stroke="#4D6BFE" stroke-width="3.5" stroke-linecap="round"/>
-  <circle cx="371" cy="148" r="3" fill="#4D6BFE"/>
-  <text x="377" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">detect</text>
+  <!-- step 05 merge -->
+  <rect x="937" y="80" width="198" height="172" rx="20" fill="url(#dp-flow-final)"/>
+  <text x="955" y="106" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#FFFFFF" opacity="0.62">05</text>
+  <g transform="translate(1036 164)" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round">
+    <path d="M-12 -17V17"/><circle cx="-12" cy="-17" r="4" fill="#FFFFFF" stroke="none"/><circle cx="-12" cy="17" r="4" fill="#FFFFFF" stroke="none"/>
+    <path d="M-12 0H16"/><path d="M9 -7L16 0L9 7"/>
+  </g>
+  <text x="1036" y="216" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="650" fill="#FFFFFF">merge</text>
+  <text x="1036" y="238" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#FFFFFF" opacity="0.82">automatic PR</text>
 
-  <path d="M481 152 L490 160 L481 168" fill="none" stroke="#B8C0CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- 3. migrate -->
-  <rect x="502" y="86" width="196" height="148" rx="14" fill="#FAFBFC" stroke="#E5E8EB" stroke-width="1"/>
-  <path d="M600 118 C604 138 614 148 634 152 C614 156 604 166 600 186 C596 166 586 156 566 152 C586 148 596 138 600 118 Z" fill="none" stroke="#4D6BFE" stroke-width="2.5" stroke-linejoin="round"/>
-  <circle cx="631" cy="124" r="3.5" fill="#4D6BFE" opacity="0.7"/>
-  <circle cx="570" cy="180" r="3" fill="#93C5FD"/>
-  <text x="600" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">migrate</text>
-
-  <path d="M704 152 L713 160 L704 168" fill="none" stroke="#B8C0CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- 4. gates -->
-  <rect x="725" y="86" width="196" height="148" rx="14" fill="#FAFBFC" stroke="#E5E8EB" stroke-width="1"/>
-  <path d="M795 118 H851 V142 C851 158 839 170 823 180 C807 170 795 158 795 142 Z" fill="none" stroke="#4D6BFE" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M807 148 L818 159 L839 136" fill="none" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="823" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">gates</text>
-
-  <path d="M927 152 L936 160 L927 168" fill="none" stroke="#B8C0CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- 5. merge (highlighted) -->
-  <rect x="948" y="86" width="196" height="148" rx="14" fill="#F4F7FF" stroke="#4D6BFE" stroke-width="1.5"/>
-  <line x1="1030" y1="128" x2="1030" y2="172" stroke="#4D6BFE" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="1030" cy="128" r="5.5" fill="#4D6BFE"/>
-  <circle cx="1030" cy="172" r="5.5" fill="#4D6BFE"/>
-  <line x1="1030" y1="150" x2="1068" y2="150" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round"/>
-  <polygon points="1064,142 1078,150 1064,158" fill="#4D6BFE"/>
-  <text x="1046" y="214" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#1B1F24">merge</text>
+  <!-- connectors -->
+  <g fill="none" stroke="#B6C0D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M270 166H278M274 162L278 166L274 170"/>
+    <path d="M488 166H496M492 162L496 166L492 170"/>
+    <path d="M706 166H714M710 162L714 166L710 170"/>
+    <path d="M924 166H932M928 162L932 166L928 170"/>
+  </g>
 </svg>

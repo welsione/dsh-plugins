@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="dsh-mmx-bridge: multimodal media bridge">
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="dsh-mmx-bridge">
+  <g transform="translate(2.52 2.52) scale(0.86)">
   <defs>
-    <linearGradient id="mmx-bg" x1="10" y1="8" x2="86" y2="90" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF4D5E"/>
-      <stop offset="1" stop-color="#FF8A3D"/>
-    </linearGradient>
-  </defs>
-  <rect width="96" height="96" rx="22" fill="url(#mmx-bg)"/>
-  <path d="M36 28 C36 24.7 39.6 22.7 42.4 24.4 L68.2 44.4 C70.6 46.1 70.6 49.9 68.2 51.6 L42.4 71.6 C39.6 73.3 36 71.3 36 68 Z" fill="#FFFFFF"/>
-  <circle cx="72" cy="25" r="7" fill="#7DD3FC"/>
-  <path d="M20 76 H43" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+      <linearGradient id="mmx-play" x1="9" y1="7" x2="27" y2="30" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#FF4D5E"/><stop offset="1" stop-color="#FF8A3D"/>
+      </linearGradient>
+    </defs>
+    <path d="M11 8.2C11 6.5 12.8 5.4 14.3 6.3L28.2 17.4C29.4 18.3 29.4 20.2 28.2 21.1L14.3 32.2C12.8 33.1 11 32 11 30.3Z" fill="url(#mmx-play)"/>
+    <circle cx="27.5" cy="7.5" r="3.2" fill="#7DD3FC"/>
+    <path d="M5.5 29.5H12.5M5.5 24.5H9" fill="none" stroke="#FFB26B" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
 </svg>

@@ -1,4 +1,19 @@
-# dsh-subagent-antigravity
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-antigravity icon">
+</p>
+
+<h1 align="center">dsh-subagent-antigravity</h1>
+
+<p align="center"><strong>Run the Google Antigravity CLI as a one-shot DSH subagent.</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.2.0-4D6BFE?style=flat-square" alt="version 0.2.0"></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
 Give DeepSeek Harness 0.4 an **Antigravity subagent**: the parent model calls `subagent_antigravity`
 and a fresh Google Antigravity CLI (`agy`) process works in the parent workspace with its own tools,
@@ -10,8 +25,6 @@ built for both DSH `0.3.0-rc.5` and the 0.4 line from `0.4.0-alpha.1` (`engines.
 It lives at `plugins/dsh-subagent-antigravity` in
 [welsione/dsh-plugins](https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-antigravity),
 the monorepo that manages our DSH plugins.
-
-[中文](README.zh.md) | English
 
 ## Overview
 
@@ -37,7 +50,7 @@ the monorepo that manages our DSH plugins.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: the desktop profile `/antigravity` slash command passed end-to-end; `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` keeps the subagent seam unchanged and only changes Cordis internals/features this provider does not use) |
+| DeepSeek Harness | `0.3.0-rc.5`: desktop-profile install and real `agy` delegation passed (verified through the legacy `/antigravity` command of the earlier router generation); `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` keeps the subagent seam unchanged and only changes Cordis internals/features this provider does not use) |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |
@@ -57,7 +70,7 @@ agy login       # if not signed in yet
 Install this local build (not published to npm separately). Run from the `dsh-plugins` repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-antigravity
+npm run pack:antigravity
 dsh plugin --profile desktop add ./dsh-subagent-antigravity-0.2.0.tgz
 ```
 
@@ -164,8 +177,7 @@ npm run smoke -w dsh-subagent-antigravity     # real agy smoke; expects PONG
 
 Verification against DSH `0.4.0-alpha.1`: `npm test` passes (46/46 unit tests) and
 `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-alpha.1 --dsh <target>` passes pack, install,
-bundle registration, `--dump-config` layer and web profile boot smoke. On DSH `0.3.0-rc.5` the desktop
-profile `/antigravity` slash command also returned a real `agy` 1.6.4 answer end-to-end.
+bundle registration, `--dump-config` layer and web profile boot smoke. DSH `0.3.0-rc.5` also returned a real `agy` 1.6.4 answer end-to-end through the legacy `/antigravity` command of the earlier router generation.
 
 ## License & security
 

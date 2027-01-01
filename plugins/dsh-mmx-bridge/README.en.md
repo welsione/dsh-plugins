@@ -1,20 +1,25 @@
 <p align="center">
-  <img src="./docs/banner.png" alt="dsh-mmx-bridge banner" width="100%" />
+  <img src="./icon.svg" width="56" height="56" alt="dsh-mmx-bridge icon">
 </p>
 
-# dsh-mmx-bridge
+<h1 align="center">dsh-mmx-bridge</h1>
 
-> **One tool = all MiniMax multimodal capabilities.** Give DeepSeek Harness (DSH) the ability to see images, generate art, create videos, speak, sing, search the web, and more.
+<p align="center"><strong>One tool for every MiniMax modality.</strong></p>
 
-[![npm version](https://img.shields.io/npm/v/dsh-mmx-bridge.svg)](https://www.npmjs.com/package/dsh-mmx-bridge)
-[![npm downloads](https://img.shields.io/npm/dm/dsh-mmx-bridge.svg)](https://www.npmjs.com/package/dsh-mmx-bridge)
-[![GitHub stars](https://img.shields.io/github/stars/welsione/dsh-mmx-bridge.svg)](https://github.com/welsione/dsh-mmx-bridge)
-[![DSH version](https://img.shields.io/badge/DSH-0.1.5--0.4-brightgreen)](https://github.com/deepseek-ai/deepseek-harness)
-[![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
-[![minimax](https://img.shields.io/badge/power_minimax--cli-blueviolet)](https://github.com/MiniMax-AI/cli)
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-mmx-bridge"><img src="https://img.shields.io/npm/v/dsh-mmx-bridge?style=flat-square" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/dsh-mmx-bridge"><img src="https://img.shields.io/npm/dm/dsh-mmx-bridge?style=flat-square" alt="npm downloads"></a>
+  <img src="https://img.shields.io/badge/DSH-0.1%20%E2%80%93%200.4-4D6BFE?style=flat-square" alt="DSH 0.1 to 0.4">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A518-2AB67B?style=flat-square" alt="Node &gt;= 18">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+  <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin"></a>
+</p>
 
-English · [中文 README](README.md)
+<p align="center">English · <a href="README.md">简体中文</a></p>
+
+<p align="center">
+  <img src="./docs/banner.png" alt="dsh-mmx-bridge banner" width="100%">
+</p>
 
 ---
 
@@ -48,20 +53,27 @@ DSH is text-only by default — **no images, no speech, no video**. `dsh-mmx-bri
 
 ### Install
 
+From the repository root, pack and install into the `desktop` profile (substitute your profile name when different):
+
 ```bash
-dsh plugin --profile web add dsh-mmx-bridge
+npm pack --workspace dsh-mmx-bridge
+dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz
 ```
 
-> ⚠️ npm unreachable? Use `dsh plugin --profile web add github:welsione/dsh-mmx-bridge`
+The version published to npm can also be installed directly (use the local pack above when npm is unreachable):
+
+```bash
+dsh plugin --profile desktop add dsh-mmx-bridge
+```
 
 **Restart dsh** after installing (server-side ESM cache does not hot-reload), then refresh the Web GUI. See [AGENT.md](AGENT.md) for details.
 
 #### Have your agent install it (paste this prompt to your agent)
 
 ```text
-Install the DSH plugin dsh-mmx-bridge for me (repo https://github.com/welsione/dsh-mmx-bridge ):
+Install the DSH plugin dsh-mmx-bridge for me (repository https://github.com/welsione/dsh-plugins , directory plugins/dsh-mmx-bridge):
 
-Run `dsh plugin --profile web add dsh-mmx-bridge` to install into the web GUI profile; if npm is unreachable, use `dsh plugin --profile web add github:welsione/dsh-mmx-bridge` instead. Verify the plugin is mounted after installing, then remind me to restart dsh (the settings-page card only appears after a restart).
+From the repository root, run `npm run pack:mmx-bridge`, then `dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz` to install it into the desktop profile. Verify that the plugin is mounted after installing and remind me to restart dsh (the settings-page card only appears after a restart).
 ```
 
 ### Uninstall
@@ -143,7 +155,7 @@ The plugin closes the full mmx-cli discovery / config / install / login loop:
 <details>
 <summary><b>Q: Don't see the mmx_bridge tool after install?</b></summary>
 
-Verify DSH version ≥ 0.1.0-rc.7 and mmx-cli is installed (`mmx --version`). Refresh the Web GUI page.
+Verify that the DSH version is within the compatibility range (see above) and mmx-cli is installed (`mmx --version`). Refresh the Web GUI page.
 </details>
 
 <details>

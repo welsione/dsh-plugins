@@ -1,25 +1,27 @@
-# dsh-model-router
-
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="dsh-model-router：一个逻辑 ModelID 汇聚多家供应商，按套餐三档候选链自动故障转移">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-model-router icon">
 </p>
 
+<h1 align="center">dsh-model-router</h1>
+
+<p align="center"><strong>一个逻辑 ModelID，多家供应商，自动故障转移。</strong></p>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/DSH-0.1.0--rc.8-4D6BFE" alt="DSH 0.1.0-rc.8">
-  <img src="https://img.shields.io/npm/v/@welsione%2Fdsh-model-router" alt="npm version">
-  <img src="https://img.shields.io/npm/dm/@welsione%2Fdsh-model-router" alt="npm downloads">
-  <img src="https://img.shields.io/badge/license-MIT-6E7781" alt="MIT">
-  <img src="https://img.shields.io/badge/Node-%3E%3D22-2AB67B" alt="Node &gt;=22">
+  <a href="https://www.npmjs.com/package/@welsione/dsh-model-router"><img src="https://img.shields.io/npm/v/@welsione%2Fdsh-model-router?style=flat-square" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@welsione/dsh-model-router"><img src="https://img.shields.io/npm/dm/@welsione%2Fdsh-model-router?style=flat-square" alt="npm downloads"></a>
+  <img src="https://img.shields.io/badge/DSH-0.1%20%E2%80%93%200.4-4D6BFE?style=flat-square" alt="DSH 0.1 to 0.4">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A522-2AB67B?style=flat-square" alt="Node &gt;= 22">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
   <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin"></a>
 </p>
 
-> 统一模型路由插件：一个逻辑 **ModelID** 汇聚多家供应商的同名模型，按**套餐**组织候选链（每套餐三档 `tier1/2/3`）——首 token 前失败自动切换并冷却、健康度择优、每候选思考级别；对话窗口可手动选档，设置面板改路由与模型能力**自动保存、即时生效**。
->
-> 📦 已发布 npm：[`@welsione/dsh-model-router`](https://www.npmjs.com/package/@welsione/dsh-model-router)
+<p align="center"><a href="README.en.md">English</a> · 简体中文</p>
 
-```sh
-dsh plugin --profile web add @welsione/dsh-model-router
-```
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="dsh-model-router：一个逻辑 ModelID 汇聚多家供应商，三档候选链自动故障转移">
+</p>
+
+> 统一模型路由插件：一个逻辑 **ModelID** 汇聚多家供应商的同名模型，按**套餐**组织候选链（每套餐三档 `tier1/2/3`）——首 token 前失败自动切换并冷却、健康度择优、每候选思考级别；对话窗口可手动选档，设置面板改路由与模型能力**自动保存、即时生效**。
 
 ## Screenshots / 界面预览
 
@@ -47,18 +49,25 @@ dsh plugin --profile web add @welsione/dsh-model-router
 
 ## Compatibility / 兼容性
 
-- 当前 `engines.dsh`：`>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`；已在本仓库的 DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` 上通过隔离安装、层加载、web profile 启动冒烟（`0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` 经 `validate.mjs` 验证，插件所用接口与 `0.4.0-alpha.3` 相比无变化；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 仅涉及 Cordis 内部生命周期/事件及与本插件无关的 workspace/二进制/session 界面变更）与 `/api/model-router/*` 端点/设置保存验证 · Node.js ≥ 22（React 18/19）· 同时兼容 0.1.x 的 `SettingsProvider.installSection` 与 0.2+ 的 `SettingsForms`（导出 `Config` 顶层 volatile 字段 + profile 条目 id）。
+- `engines.dsh`：`>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`。
+- 已在本仓库验证 DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：隔离安装、层加载、web profile 启动冒烟与 `/api/model-router/*` 端点/设置保存。`0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` 经 `validate.mjs` 验证，插件的相关接口自 `0.4.0-alpha.3` 起没有变化（`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 的 Cordis 内部变更与本插件无关）。
+- Node.js ≥ 22（React 18/19）；同时兼容 0.1.x 的 `SettingsProvider.installSection` 与 0.2+ 的 `SettingsForms`（导出 `Config` 顶层 volatile 字段 + profile 条目 id）。
 
 ## Install / Uninstall · 安装 / 卸载
 
-已发布到 npm（`@welsione/dsh-model-router`）。`dsh plugin add` 会自动从 npm 拉取：
+在仓库根目录打包并安装到 `desktop` profile（按实际 profile 名替换）：
 
 ```sh
-dsh plugin --profile web add @welsione/dsh-model-router   # 安装
-dsh plugin --profile web remove @welsione/dsh-model-router  # 卸载
+npm run pack:model-router
+dsh plugin --profile desktop add ./welsione-dsh-model-router-0.0.10.tgz
 ```
 
-> npm 拉不动？可改走 GitHub 源：`dsh plugin --profile web add github:welsione/dsh-model-router`。
+已发布到 npm 的版本也可以直接安装：
+
+```sh
+dsh plugin --profile desktop add @welsione/dsh-model-router      # 安装
+dsh plugin --profile desktop remove @welsione/dsh-model-router   # 卸载
+```
 
 装好后设置页出现「模型路由」卡片；对话窗口模型选择器变为「套餐」选择器（三档切换）。详见 [docs/usage.md](docs/usage.md)。
 

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="mr-hero-title mr-hero-desc">
+  <title id="mr-hero-title">dsh-model-router</title>
+  <desc id="mr-hero-desc">dsh-model-router: one logical ModelID routed across three candidate tiers with automatic failover</desc>
+  <defs>
+    <linearGradient id="mr-hero-panel" x1="648" y1="48" x2="1136" y2="372" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#090F1D"/><stop offset="0.6" stop-color="#0E1830"/><stop offset="1" stop-color="#12204A"/>
+    </linearGradient>
+    <radialGradient id="mr-hero-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(964 242) rotate(90) scale(186 228)">
+      <stop stop-color="#4D6BFE" stop-opacity="0.28"/><stop offset="1" stop-color="#4D6BFE" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="mr-hero-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#C7D5FF" opacity="0.13"/>
+    </pattern>
+    <linearGradient id="mr-hero-line" x1="8" y1="18" x2="29" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4D6BFE"/><stop offset="1" stop-color="#2AB67B"/>
+    </linearGradient>
+    <clipPath id="mr-hero-panel-clip"><rect x="648" y="48" width="488" height="324" rx="28"/></clipPath>
+  </defs>
+  <rect width="1200" height="420" rx="28" fill="#FFFFFF"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="418.5" rx="27.25" fill="none" stroke="#E3E8F2" stroke-width="1.5"/>
+
+  <!-- brand -->
+  <g transform="translate(64 48) scale(1.4444)">
+    <g fill="none" stroke="url(#mr-hero-line)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 18H15.5"/><path d="M15.5 18C20 18 22 9 27 9"/><path d="M15.5 18H27"/><path d="M15.5 18C20 18 22 27 27 27"/>
+    </g>
+    <circle cx="7.5" cy="18" r="2.5" fill="#4D6BFE"/><circle cx="29" cy="9" r="2.5" fill="#9B7BFF"/><circle cx="29" cy="18" r="2.5" fill="#4D6BFE"/><circle cx="29" cy="27" r="2.5" fill="#2AB67B"/>
+  </g>
+  <text x="132" y="82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" letter-spacing="1.1" fill="#4D6BFE">DeepSeek Harness · Model Router</text>
+  <text x="60" y="180" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="50" font-weight="700" letter-spacing="-1.2" fill="#101828">dsh-model-router</text>
+  <text x="64" y="222" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="19" fill="#556070">One ModelID, many providers, automatic failover.</text>
+  <rect x="64" y="258" width="126" height="32" rx="16" fill="#F5F7FF" stroke="#DCE4FF"/>
+  <text x="127" y="279" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" fill="#3A4A68">3-tier chains</text>
+  <rect x="200" y="258" width="86" height="32" rx="16" fill="#F5F7FF" stroke="#DCE4FF"/>
+  <text x="243" y="279" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" fill="#3A4A68">failover</text>
+  <rect x="296" y="258" width="126" height="32" rx="16" fill="#F5F7FF" stroke="#DCE4FF"/>
+  <text x="359" y="279" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" fill="#3A4A68">health ranking</text>
+  <text x="64" y="366" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#8A94A6">github.com/welsione/dsh-plugins</text>
+
+  <!-- routing panel -->
+  <g clip-path="url(#mr-hero-panel-clip)">
+    <rect x="648" y="48" width="488" height="324" fill="url(#mr-hero-panel)"/>
+    <rect x="648" y="48" width="488" height="324" fill="url(#mr-hero-dots)"/>
+    <rect x="648" y="48" width="488" height="324" fill="url(#mr-hero-glow)"/>
+  </g>
+  <rect x="648" y="48" width="488" height="324" rx="28" fill="none" stroke="#1E2D55" stroke-width="1.5"/>
+
+  <!-- ModelID -->
+  <rect x="680" y="84" width="424" height="58" rx="16" fill="#FFFFFF"/>
+  <circle cx="702" cy="113" r="5" fill="#4D6BFE"/>
+  <text x="718" y="120" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" font-weight="600" fill="#101828">deepseek-v4-flash</text>
+  <text x="1086" y="118" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#8A94A6">ModelID</text>
+
+  <!-- bus -->
+  <g fill="none" stroke="#4D6BFE" stroke-width="2" stroke-linecap="round" opacity="0.8">
+    <path d="M892 142V158"/><path d="M746 158H1038"/><path d="M746 158V174"/><path d="M892 158V174"/><path d="M1038 158V174"/>
+  </g>
+  <circle cx="892" cy="158" r="3.5" fill="#7DD3FC"/>
+  <rect x="680" y="174" width="132" height="146" rx="18" fill="#111B36" stroke="#27365C"/>
+  <circle cx="700" cy="198" r="4.5" fill="#2AB67B"/>
+  <text x="712" y="203" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#FFFFFF">tier1</text>
+  <path d="M694 220H798" stroke="#233154" stroke-width="1.2"/>
+  <rect x="692" y="234" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="705" cy="249" r="3.2" fill="#2AB67B"/>
+  <text x="715" y="253" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#DCE7FF">candidate A</text>
+  <rect x="692" y="272" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="705" cy="287" r="3.2" fill="#7DD3FC"/>
+  <text x="715" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#A9B9DC">candidate B</text>
+  <rect x="826" y="174" width="132" height="146" rx="18" fill="#111B36" stroke="#27365C"/>
+  <circle cx="846" cy="198" r="4.5" fill="#4D6BFE"/>
+  <text x="858" y="203" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#FFFFFF">tier2</text>
+  <path d="M840 220H944" stroke="#233154" stroke-width="1.2"/>
+  <rect x="838" y="234" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="851" cy="249" r="3.2" fill="#2AB67B"/>
+  <text x="861" y="253" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#DCE7FF">candidate A</text>
+  <rect x="838" y="272" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="851" cy="287" r="3.2" fill="#7DD3FC"/>
+  <text x="861" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#A9B9DC">candidate B</text>
+  <rect x="972" y="174" width="132" height="146" rx="18" fill="#111B36" stroke="#27365C"/>
+  <circle cx="992" cy="198" r="4.5" fill="#9B7BFF"/>
+  <text x="1004" y="203" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#FFFFFF">tier3</text>
+  <path d="M986 220H1090" stroke="#233154" stroke-width="1.2"/>
+  <rect x="984" y="234" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="997" cy="249" r="3.2" fill="#2AB67B"/>
+  <text x="1007" y="253" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#DCE7FF">candidate A</text>
+  <rect x="984" y="272" width="108" height="30" rx="10" fill="#1B2949"/>
+  <circle cx="997" cy="287" r="3.2" fill="#7DD3FC"/>
+  <text x="1007" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#A9B9DC">candidate B</text>
+  <text x="892" y="346" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12.5" fill="#9FB0D0">Pre-first-token failure → next candidate, with cooldown</text>
+</svg>

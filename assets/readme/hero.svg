@@ -1,110 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
-  <title id="title">dsh-plugins hero · 一个仓库管理多种 DeepSeek Harness 插件</title>
-  <desc id="desc">浅色极简横幅：左侧 dsh-plugins 标题与“子智能体、模型路由与多模态，一站接入 DSH”，右侧为 DSH prompt 中枢连接一个装有多类插件图标与更多加号的集合面板。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="dp-hero-title dp-hero-desc">
+  <title id="dp-hero-title">dsh-plugins</title>
+  <desc id="dp-hero-desc">dsh-plugins hero：DeepSeek Harness 插件集合，prompt 中枢连接多种插件模块</desc>
   <defs>
-    <radialGradient id="hero-glow" cx="50%" cy="50%" r="50%" fx="50%" fy="50%" gradientUnits="objectBoundingBox">
-      <stop offset="0" stop-color="#4D6BFE" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#4D6BFE" stop-opacity="0"/>
+    <linearGradient id="dp-hero-tile" x1="24" y1="24" x2="210" y2="234" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0B1220"/><stop offset="0.55" stop-color="#152C6B"/><stop offset="1" stop-color="#2B4FE0"/>
+    </linearGradient>
+    <linearGradient id="dp-hero-panel" x1="648" y1="48" x2="1136" y2="372" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#090F1D"/><stop offset="0.6" stop-color="#0E1830"/><stop offset="1" stop-color="#12204A"/>
+    </linearGradient>
+    <radialGradient id="dp-hero-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(964 242) rotate(90) scale(186 228)">
+      <stop stop-color="#4D6BFE" stop-opacity="0.34"/><stop offset="1" stop-color="#4D6BFE" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="hero-parent" x1="700" y1="162" x2="796" y2="258" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6B84FF"/>
-      <stop offset="1" stop-color="#3D57E8"/>
+    <pattern id="dp-hero-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#C7D5FF" opacity="0.13"/>
+    </pattern>
+    <linearGradient id="dp-hero-hub" x1="684" y1="166" x2="772" y2="254" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6B84FF"/><stop offset="1" stop-color="#3D57E8"/>
     </linearGradient>
-    <linearGradient id="hero-ag" x1="849" y1="130" x2="921" y2="202" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0F172A"/>
-      <stop offset="1" stop-color="#1D4ED8"/>
-    </linearGradient>
-    <linearGradient id="hero-slash" x1="937" y1="130" x2="1009" y2="202" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0F172A"/>
-      <stop offset="1" stop-color="#334155"/>
-    </linearGradient>
-    <clipPath id="hero-panel-clip">
-      <rect x="672" y="56" width="464" height="308" rx="22"/>
-    </clipPath>
+    <clipPath id="dp-hero-panel-clip"><rect x="648" y="48" width="488" height="324" rx="28"/></clipPath>
   </defs>
+  <rect width="1200" height="420" rx="28" fill="#FFFFFF"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="418.5" rx="27.25" fill="none" stroke="#E3E8F2" stroke-width="1.5"/>
 
-  <rect width="1200" height="420" rx="24" fill="#FFFFFF"/>
-  <g stroke="#F0F2F5" stroke-width="1">
-    <line x1="120" y1="0" x2="120" y2="420"/>
-    <line x1="240" y1="0" x2="240" y2="420"/>
-    <line x1="360" y1="0" x2="360" y2="420"/>
-    <line x1="480" y1="0" x2="480" y2="420"/>
-    <line x1="600" y1="0" x2="600" y2="420"/>
-    <line x1="720" y1="0" x2="720" y2="420"/>
-    <line x1="840" y1="0" x2="840" y2="420"/>
-    <line x1="960" y1="0" x2="960" y2="420"/>
-    <line x1="1080" y1="0" x2="1080" y2="420"/>
-    <line x1="0" y1="60" x2="1200" y2="60"/>
-    <line x1="0" y1="120" x2="1200" y2="120"/>
-    <line x1="0" y1="180" x2="1200" y2="180"/>
-    <line x1="0" y1="240" x2="1200" y2="240"/>
-    <line x1="0" y1="300" x2="1200" y2="300"/>
-    <line x1="0" y1="360" x2="1200" y2="360"/>
+  <!-- brand -->
+  <g transform="translate(64 48) scale(0.1875)">
+    <rect x="170" y="92" width="60" height="24" rx="12" fill="#B8C7FF"/>
+    <rect x="170" y="140" width="60" height="24" rx="12" fill="#7DD3FC"/>
+    <rect x="24" y="30" width="168" height="196" rx="48" fill="url(#dp-hero-tile)"/>
+    <path d="M24 80C24 52 48 30 76 30H118C88 60 54 96 24 132Z" fill="#FFFFFF" opacity="0.07"/>
+    <path d="M75 101L110 128L75 155" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M121 154H154" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round"/>
   </g>
+  <text x="128" y="88" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" letter-spacing="1.2" fill="#4D6BFE">DeepSeek Harness · Plugin Collection</text>
+  <text x="60" y="212" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="64" font-weight="700" letter-spacing="-1.5" fill="#101828">dsh-plugins</text>
+  <text x="64" y="256" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="20" fill="#556070">子智能体、模型路由、多模态与旁侧对话，一站接入 DSH</text>
+  <rect x="64" y="282" width="48" height="5" rx="2.5" fill="#4D6BFE"/>
+  <text x="64" y="366" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#8A94A6">github.com/welsione/dsh-plugins</text>
 
-  <!-- left: value proposition -->
-  <text x="64" y="96" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" letter-spacing="2.6" fill="#4D6BFE">DEEPSEEK HARNESS · PLUGINS</text>
-  <text x="60" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="64" font-weight="700" fill="#1B1F24">dsh-plugins</text>
-  <text x="64" y="240" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="24" fill="#6E7781">子智能体、模型路由与多模态，一站接入 DSH</text>
-  <rect x="64" y="270" width="56" height="6" rx="3" fill="#4D6BFE"/>
-
-  <!-- right: plugin hub + growing collection -->
-  <g clip-path="url(#hero-panel-clip)">
-    <rect x="672" y="56" width="464" height="308" fill="#FAFBFC"/>
-    <circle cx="984" cy="170" r="170" fill="url(#hero-glow)"/>
+  <!-- plugin rail -->
+  <g clip-path="url(#dp-hero-panel-clip)">
+    <rect x="648" y="48" width="488" height="324" fill="url(#dp-hero-panel)"/>
+    <rect x="648" y="48" width="488" height="324" fill="url(#dp-hero-dots)"/>
+    <rect x="648" y="48" width="488" height="324" fill="url(#dp-hero-glow)"/>
   </g>
-  <rect x="672" y="56" width="464" height="308" rx="22" fill="none" stroke="#E5E8EB" stroke-width="1.5"/>
-  <circle cx="704" cy="88" r="6" fill="#4D6BFE"/>
-  <circle cx="724" cy="88" r="6" fill="#9DB0FF"/>
-  <circle cx="744" cy="88" r="6" fill="#DCE4FF"/>
+  <rect x="648" y="48" width="488" height="324" rx="28" fill="none" stroke="#1E2D55" stroke-width="1.5"/>
 
   <!-- prompt hub -->
-  <rect x="700" y="162" width="96" height="96" rx="24" fill="url(#hero-parent)"/>
-  <polyline points="730,192 752,210 730,228" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="762" y1="228" x2="780" y2="228" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+  <rect x="684" y="166" width="88" height="88" rx="24" fill="url(#dp-hero-hub)"/>
+  <path d="M711 193L731 210L711 227" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M738 227H756" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
 
-  <!-- connection into the plugin collection -->
-  <line x1="796" y1="210" x2="834" y2="210" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-  <circle cx="834" cy="210" r="5" fill="#4D6BFE"/>
+  <!-- bus -->
+  <g fill="none" stroke="#4D6BFE" stroke-width="2" stroke-linecap="round" opacity="0.8">
+    <path d="M772 210H806"/><path d="M806 165V253"/>
+    <path d="M806 165H838"/><path d="M806 253H838"/>
+  </g>
+  <circle cx="806" cy="210" r="4" fill="#7DD3FC"/>
 
-  <!-- collection container -->
-  <rect x="834" y="116" width="278" height="188" rx="24" fill="#F4F7FF" stroke="#DCE4FF" stroke-width="1.5"/>
+  <!-- plugin tiles -->
+  <g>
+    <rect x="838" y="128" width="74" height="74" rx="19" fill="#FFFFFF"/>
+    <rect x="926" y="128" width="74" height="74" rx="19" fill="#FFFFFF"/>
+    <rect x="1014" y="128" width="74" height="74" rx="19" fill="#FFFFFF"/>
+    <rect x="838" y="216" width="74" height="74" rx="19" fill="#FFFFFF"/>
+    <rect x="926" y="216" width="74" height="74" rx="19" fill="#FFFFFF"/>
+    <rect x="1014" y="216" width="74" height="74" rx="19" fill="#F0F4FF" stroke="#4D6BFE" stroke-width="1.5" stroke-dasharray="6 4"/>
+  </g>
 
-  <!-- plugin tile: subagent -->
-  <rect x="849" y="130" width="72" height="72" rx="18" fill="url(#hero-ag)"/>
-  <path d="M867 178 L885 140 L903 178" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="875" y1="164" x2="895" y2="164" stroke="#7DD3FC" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="885" cy="140" r="4.5" fill="#7DD3FC"/>
-
-  <!-- plugin tile: slash commands -->
-  <rect x="937" y="130" width="72" height="72" rx="18" fill="url(#hero-slash)"/>
-  <path d="M981 140 L971 178 H962 L972 140 Z" fill="#7DD3FC"/>
-  <circle cx="979" cy="172" r="3.5" fill="#F0F9FF"/>
-  <path d="M950 166 H960 M950 174 H958" fill="none" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
-
-  <!-- plugin tile: model router -->
-  <rect x="1025" y="130" width="72" height="72" rx="18" fill="#FFFFFF" stroke="#E5E8EB" stroke-width="1.5"/>
-  <circle cx="1044" cy="166" r="4" fill="#4D6BFE"/>
-  <line x1="1048" y1="166" x2="1060" y2="166" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round"/>
-  <path d="M1060 166 C1070 166 1070 150 1082 150 M1060 166 C1070 166 1070 182 1082 182" fill="none" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="1084" cy="150" r="4" fill="#4D6BFE"/>
-  <circle cx="1084" cy="182" r="4" fill="#7DD3FC"/>
-
-  <!-- plugin tile: multimodal -->
-  <rect x="849" y="218" width="72" height="72" rx="18" fill="#FFFFFF" stroke="#E5E8EB" stroke-width="1.5"/>
-  <rect x="867" y="238" width="36" height="28" rx="6" fill="none" stroke="#4D6BFE" stroke-width="3"/>
-  <circle cx="877" cy="247" r="3.5" fill="#4D6BFE"/>
-  <path d="M873 261 L884 250 L891 257 L897 252 L902 257" fill="none" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- plugin tile: bridge -->
-  <rect x="937" y="218" width="72" height="72" rx="18" fill="#FFFFFF" stroke="#E5E8EB" stroke-width="1.5"/>
-  <line x1="965" y1="252" x2="978" y2="252" stroke="#4D6BFE" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="958" cy="252" r="6" fill="#4D6BFE"/>
-  <circle cx="984" cy="252" r="6" fill="#7DD3FC"/>
-  <line x1="971" y1="252" x2="971" y2="240" stroke="#93C5FD" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="971" cy="238" r="3.5" fill="#93C5FD"/>
-
-  <!-- plugin tile: more coming -->
-  <rect x="1025" y="218" width="72" height="72" rx="18" fill="#F4F7FF" stroke="#4D6BFE" stroke-width="2" stroke-dasharray="7 5"/>
-  <path d="M1061 246 V262 M1053 254 H1069" fill="none" stroke="#4D6BFE" stroke-width="4" stroke-linecap="round"/>
+  <!-- subagent -->
+  <g transform="translate(856 146) scale(0.92)">
+    <circle cx="18" cy="18" r="5" fill="#4D6BFE"/><circle cx="18" cy="18" r="1.6" fill="#FFFFFF"/>
+    <g fill="none" stroke="#6B84FF" stroke-width="2" stroke-linecap="round"><path d="M18 13V7"/><path d="M13.5 20.5L9 25"/><path d="M22.5 20.5L27 25"/></g>
+    <circle cx="18" cy="6" r="3" fill="#7DD3FC"/><circle cx="8" cy="26" r="2.6" fill="#9B7BFF"/><circle cx="28" cy="26" r="2.6" fill="#38BDF8"/>
+  </g>
+  <!-- model router -->
+  <g transform="translate(944 146) scale(0.92)">
+    <g fill="none" stroke="#4D6BFE" stroke-width="2.2" stroke-linecap="round"><path d="M9 18H14"/><path d="M14 18C18 18 20 9 25 9"/><path d="M14 18H25"/><path d="M14 18C18 18 20 27 25 27"/></g>
+    <circle cx="6" cy="18" r="2.5" fill="#4D6BFE"/><circle cx="28" cy="9" r="2.5" fill="#9B7BFF"/><circle cx="28" cy="18" r="2.5" fill="#4D6BFE"/><circle cx="28" cy="27" r="2.5" fill="#2AB67B"/>
+  </g>
+  <!-- multimodal -->
+  <g transform="translate(1032 146) scale(0.92)">
+    <rect x="4" y="7" width="28" height="22" rx="6" fill="none" stroke="#4D6BFE" stroke-width="2.2"/>
+    <circle cx="12" cy="14" r="2.6" fill="#7DD3FC"/><path d="M9 24L15 18L20 22L24 18L30 24" fill="none" stroke="#4D6BFE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- side chat -->
+  <g transform="translate(856 234) scale(0.92)">
+    <path d="M8.5 5.5H24.5A3.5 3.5 0 0 1 28 9V21A3.5 3.5 0 0 1 24.5 24.5H15.5L10 29.5V24.5H8.5A3.5 3.5 0 0 1 5 21V9A3.5 3.5 0 0 1 8.5 5.5Z" fill="#4D6BFE"/>
+    <path d="M25.5 11.5H29A3 3 0 0 1 32 14.5V27A3 3 0 0 1 29 30H27.5V33.5L23 30H18.5" fill="none" stroke="#7DD3FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- suite -->
+  <g transform="translate(944 234) scale(0.92)">
+    <rect x="5.5" y="5.5" width="10.5" height="10.5" rx="3" fill="none" stroke="#4D6BFE" stroke-width="2.2"/>
+    <rect x="20" y="5.5" width="10.5" height="10.5" rx="3" fill="#4D6BFE"/>
+    <rect x="5.5" y="20" width="10.5" height="10.5" rx="3" fill="#4D6BFE"/>
+    <rect x="20" y="20" width="10.5" height="10.5" rx="3" fill="none" stroke="#7DD3FC" stroke-width="2.2"/>
+  </g>
+  <!-- more -->
+  <path d="M1051 239V267M1037 253H1065" fill="none" stroke="#4D6BFE" stroke-width="4.5" stroke-linecap="round"/>
 </svg>

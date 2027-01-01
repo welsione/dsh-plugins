@@ -3,9 +3,23 @@ description: "面向用户与维护者的一次性 Codex subagent 提供方，�
 kind: "package-bundle"
 ---
 
-# @deepseek-ai/dsh-subagent-codex
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-codex icon">
+</p>
 
-[English](README.md) | 中文
+<h1 align="center">@deepseek-ai/dsh-subagent-codex</h1>
+
+<p align="center"><strong>Codex 官方提供方的 fork，附带更完整的用量诊断。</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.4.0--rc.1--dsh.1-4D6BFE?style=flat-square" alt="version 0.4.0-rc.1-dsh.1"></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/DSH-0.4-4D6BFE?style=flat-square" alt="DSH 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <img src="https://img.shields.io/badge/Codex-0.180.0-6E7781?style=flat-square" alt="Codex 0.180.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 > **本仓库维护的 fork**（`0.4.0-rc.1-dsh.1`）：基于官方 0.4.0-rc.1，依赖 `@openai/codex@0.180.0`。新增宿主 Codex CLI 自动发现（`command` / `DSH_CODEX_COMMAND` / PATH / 常见安装目录，缺失或版本低于 0.180.0 时回退内置载荷），并从 app-server 协议捕获 `thread/start` 的 model / reasoningEffort、`thread/tokenUsage/updated` 的 token 用量与 `account/rateLimits/updated` 的额度快照，并把它们整理成一行 `Usage:` 诊断附在成功完成通知末尾。以下内容来自上游，修改之处已同步标注。
 
@@ -31,11 +45,11 @@ kind: "package-bundle"
 
 ### 安装 Bundle
 
-官方条目可离线显示。启用时，普通 bundle 安装器会安装[当前 DSH 安装对应的目标](../../boot/plugin-manager/README.zh.md#use-this-package)并选择其配置层。此层注册提供方和全局工具 `subagent_codex`。实际委派时才会启动原生进程。安装器提示需要重启时，请重启应用。
+官方条目可离线显示。启用时，普通 bundle 安装器会安装[当前 DSH 安装对应的目标](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/plugin-manager/README.zh.md#use-this-package)并选择其配置层。此层注册提供方和全局工具 `subagent_codex`。实际委派时才会启动原生进程。安装器提示需要重启时，请重启应用。
 
 关闭只会取消选择配置层，保留已安装的包。移除是独立的包操作。启用或关闭组合包会在运行中的 Host 注册或移除该工具。如果当前预设允许使用该工具，变更从下一次模型请求起生效。
 
-此层只插入 Host 条目，因此任何配置（包括随附的 headless、SDK 和 ACP）都可以选择它。原有仅提供方用法请遵循[升级指南](../../../docs/upgrade-guide/v0.2.1-alpha.1/native-subagent-bundle-tools/guide.zh.md)。
+此层只插入 Host 条目，因此任何配置（包括随附的 headless、SDK 和 ACP）都可以选择它。原有仅提供方用法请遵循[升级指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.1-alpha.1/native-subagent-bundle-tools/guide.zh.md)。
 
 ### 配置
 
@@ -55,7 +69,7 @@ kind: "package-bundle"
 | `approve-for-me` | `approvalPolicy: on-request`、`approvalsReviewer: auto_review`、`sandbox: workspace-write` | 由 Codex 自动评审权限请求，不等待人工 |
 | `dangerously-bypass-approvals-and-sandbox` | `approvalPolicy: never`、`sandbox: danger-full-access` | 跳过审批与 sandbox；必须显式选择该值 |
 
-生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-subagent-codex)是每个受支持字段及其 JSDoc 的穷尽式真源。已配置的 `model` 会原样传给每个临时 `thread/start`；省略时保留原生模型选择。提供方不会发现模型、改写别名、选择 `modelProvider` 或 `serviceTier`，也不会设置 fallback。命令发现顺序为显式 `command` → `DSH_CODEX_COMMAND` → `PATH` → 常见用户/包管理器安装目录（含 Windows `.exe/.cmd/.bat`）；宿主版本需 ≥ 0.180.0，找不到或过低且 `allowBundledFallback=true` 时回退内置 `@openai/codex@0.180.0`，显式指定的 `command` 不可用时直接报错而不静默替换。具有凭证特征的环境变量会在显式 `env` 覆盖生效前被移除，因此供子进程使用的 API 密钥必须在该配置中显式提供。
+生成的[配置目录](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/config-catalog.zh.md#deepseek-aidsh-subagent-codex)是每个受支持字段及其 JSDoc 的穷尽式真源。已配置的 `model` 会原样传给每个临时 `thread/start`；省略时保留原生模型选择。提供方不会发现模型、改写别名、选择 `modelProvider` 或 `serviceTier`，也不会设置 fallback。命令发现顺序为显式 `command` → `DSH_CODEX_COMMAND` → `PATH` → 常见用户/包管理器安装目录（含 Windows `.exe/.cmd/.bat`）；宿主版本需 ≥ 0.180.0，找不到或过低且 `allowBundledFallback=true` 时回退内置 `@openai/codex@0.180.0`，显式指定的 `command` 不可用时直接报错而不静默替换。具有凭证特征的环境变量会在显式 `env` 覆盖生效前被移除，因此供子进程使用的 API 密钥必须在该配置中显式提供。
 
 <a id="exposing-the-tool"></a>
 ### 暴露工具
@@ -122,11 +136,11 @@ Bundle 将 `tool-subagent-codex` 作为 Host 条目插入。内置 `chat` 预设
 
 当包级约定不够用时阅读以下页面。它们从本提供方逐步进入它接入的 seam 与兄弟产品提供方。
 
-- [Subagent 子系统](../../../docs/subsystems/subagent.zh.md)——服务约定、提供方约定与终态结果语义。
-- [dsh-subagent seam](../subagent/README.zh.md)——本提供方注册于其上的注册表与启动 API。
-- [Claude Code subagent 提供方](../subagent-claude-code/README.zh.md)——经官方 Agent SDK 的兄弟产品后端。
-- [历史Claude Code 与 Codex 后端](../../../.agents/notes/archived/feature/2026-08-04-claude-code-and-codex-subagent-backends.md)——产品提供方的设计记录。
-- [生成配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-subagent-codex)——每个受支持配置字段及其源声明。
+- [Subagent 子系统](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/subagent.zh.md)——服务约定、提供方约定与终态结果语义。
+- [dsh-subagent seam](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent/README.zh.md)——本提供方注册于其上的注册表与启动 API。
+- [Claude Code subagent 提供方](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-claude-code/README.zh.md)——经官方 Agent SDK 的兄弟产品后端。
+- [历史Claude Code 与 Codex 后端](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/archived/feature/2026-08-04-claude-code-and-codex-subagent-backends.md)——产品提供方的设计记录。
+- [生成配置目录](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/config-catalog.zh.md#deepseek-aidsh-subagent-codex)——每个受支持配置字段及其源声明。
 
 -----
 
@@ -164,7 +178,6 @@ Codex 子级会在一个全新的临时线程中，以单个轮次接收这些�
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
-
 
 这些限制说明本提供方何时不合适，或何时需要特别的运维注意。它们是当前包约束，不是通用 Codex 对比或任务积压。
 

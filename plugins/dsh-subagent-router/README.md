@@ -1,8 +1,21 @@
-# dsh-subagent-router (Subagent delegation)
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-router icon">
+</p>
+
+<h1 align="center">dsh-subagent-router</h1>
+
+<p align="center"><strong>Onboard any registered provider and delegate tasks reliably.</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.6.2-4D6BFE?style=flat-square" alt="version 0.6.2"></a>
+  <a href="#compatibility-and-verification"><img src="https://img.shields.io/badge/DSH-0.4-4D6BFE?style=flat-square" alt="DSH 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
 > **0.6.2 — Dynamic subagent onboarding**: manually bind any registered DSH Provider or let the main Agent configure it automatically, configure dynamic routing, inspect truthful registration/compatibility/observation states, with profile-scoped State v3 and an owner-only four-tab settings page.
-
-English | [中文](README.zh.md)
 
 ## Breaking change: legacy compatibility removed
 
@@ -58,7 +71,7 @@ With `agentRouterManagement=manage` (default), you can also ask the main Agent t
 - States: `disabled`, `unregistered`, `unknown`, `incompatible`, `action required`, `not ready`, `ready`, `registered/unverified`. `routable = enabled && registered && compatible`; default tab and route eligibility rely on it, not on historical success.
 - Observations: model/auth/usage/quota independently use `reported`, `unreported`, `unsupported`, `unavailable`, `stale`. Quota older than its window or snapshots older than 24h are marked stale.
 - Recheck queries Provider registration/compatibility and existing records only. It runs no CLI, no real task, and no login/quota probe.
-- Disabling or removing affects Router routing/shortcuts only: in-flight tasks keep running, Provider plugins stay installed, and independent native `subagent_*` tools remain available. Confirmations state this boundary.
+- Disabling or removing affects Router routing and bindings only: in-flight tasks keep running, Provider plugins stay installed, and independent native `subagent_*` tools remain available. Confirmations state this boundary.
 - If route drafts are dirty, onboarding-tab writes first ask to save, discard, or cancel the draft to avoid revision conflicts or overwriting unsaved edits.
 - A read-only state file shows a global banner and disables every persistent edit; history view and read-only recheck remain available.
 
@@ -87,7 +100,7 @@ Router uses the current DSH profile as its data isolation unit, resolving the di
 Install from repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.2.tgz
+npm run pack:subagent-router   # rebuilds lib/client.js and emits dsh-subagent-router-0.6.2.tgz
 dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 ```
 

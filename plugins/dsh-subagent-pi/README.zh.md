@@ -1,10 +1,23 @@
-# dsh-subagent-pi
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-pi icon">
+</p>
+
+<h1 align="center">dsh-subagent-pi</h1>
+
+<p align="center"><strong>把 pi CLI 变成 DSH 的一次性子智能体。</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.1.0-4D6BFE?style=flat-square" alt="version 0.1.0"></a>
+  <a href="#兼容性-compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 给 DeepSeek Harness 加一个 **Pi 子智能体**：父会话里的模型调用 `subagent_pi`，
 在独立进程里启动 [pi](https://pi.dev) CLI，在父会话工作目录中用 pi 自己的模型与工具完成任务，
 只把最终答案带回父会话。
-
-[English](README.md) | 中文
 
 ## 概述 Overview
 
@@ -13,7 +26,7 @@
 - 使用 pi 自己的 `~/.pi` 登录、模型目录与扩展；默认不指定模型，沿用 pi 当前选中的模型。
 - 默认 `--no-session`，不写入 pi 的会话历史，每次委派都是新鲜的临时的运行。可用 `ephemeral: false` 改为
   pi 默认的落盘会话（仍是一次性 `--print` 运行）。
-- 与 `dsh-subagent-router` 搭配后，可以在聊天输入框直接使用 `/pi <任务>`。
+- 安装 `dsh-subagent-router`（或 `dsh-subagent-suite`）后，可作为一次性 Provider 被绑定，由主 Agent 通过 `delegate` 委派任务。
 
 ## 兼容性 Compatibility
 
@@ -39,7 +52,7 @@ pi auth check --json                      # 查看凭据状态
 在 `dsh-plugins` 仓库根执行：
 
 ```bash
-npm pack --workspace dsh-subagent-pi
+npm run pack:pi
 dsh plugin --profile desktop add ./dsh-subagent-pi-0.1.0.tgz
 ```
 
@@ -54,7 +67,7 @@ dsh plugin --profile desktop remove dsh-subagent-pi
 
 ## 快速开始 Quick start
 
-模型调用工具，或在安装 `dsh-subagent-router` 后直接输入 `/pi <任务>`：
+父会话模型直接调用工具；安装 `dsh-subagent-router` 后也可由 `delegate` 按路由委派：
 
 ```json
 {

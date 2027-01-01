@@ -1,10 +1,23 @@
-# dsh-subagent-zcode
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-zcode icon">
+</p>
+
+<h1 align="center">dsh-subagent-zcode</h1>
+
+<p align="center"><strong>把 ZCode CLI 变成 DSH 的一次性子智能体。</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.1.0-4D6BFE?style=flat-square" alt="version 0.1.0"></a>
+  <a href="#兼容性-compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 给 DeepSeek Harness 加一个 **ZCode 子智能体**：父会话里的模型调用 `subagent_zcode`，
 在独立进程里启动 ZCode CLI（`zcode`），在父会话工作目录中自主读写文件、执行命令，
 只把最终答案带回父会话。
-
-[English](README.md) | 中文
 
 ## 概述 Overview
 
@@ -13,7 +26,7 @@
 - 使用你已登录的 ZCode 账号、模型、MCP 与工具，不需要在 DSH 里另配模型或 API key。
 - 默认不传 `--mode`，沿用 ZCode 对 `--prompt` 的默认权限模式（`yolo`）；可通过配置显式设为
   `build`、`edit`、`plan`、`yolo` 或 `guarded`。
-- 与 `dsh-subagent-router` 搭配后，可以在聊天输入框直接使用 `/zcode <任务>`。
+- 安装 `dsh-subagent-router`（或 `dsh-subagent-suite`）后，可作为一次性 Provider 被绑定，由主 Agent 通过 `delegate` 委派任务。
 
 ## 兼容性 Compatibility
 
@@ -39,7 +52,7 @@ zcode login                           # 若尚未登录
 在 `dsh-plugins` 仓库根执行：
 
 ```bash
-npm pack --workspace dsh-subagent-zcode
+npm run pack:zcode
 dsh plugin --profile desktop add ./dsh-subagent-zcode-0.1.0.tgz
 ```
 
@@ -54,7 +67,7 @@ dsh plugin --profile desktop remove dsh-subagent-zcode
 
 ## 快速开始 Quick start
 
-模型调用工具，或在安装 `dsh-subagent-router` 后直接输入 `/zcode <任务>`：
+父会话模型直接调用工具；安装 `dsh-subagent-router` 后也可由 `delegate` 按路由委派：
 
 ```json
 {

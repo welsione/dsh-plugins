@@ -1,8 +1,21 @@
-# dsh-subagent-router（子智能体委派）
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-router icon">
+</p>
+
+<h1 align="center">dsh-subagent-router</h1>
+
+<p align="center"><strong>把任意已注册 Provider 接入 DSH，按任务稳定委派。</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.6.2-4D6BFE?style=flat-square" alt="version 0.6.2"></a>
+  <a href="#兼容性与验证"><img src="https://img.shields.io/badge/DSH-0.4-4D6BFE?style=flat-square" alt="DSH 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
 > **0.6.2 — 动态子智能体接入**：支持手动绑定或由主 Agent 自动配置任意已注册的 DSH Provider、动态路由、真实的注册/兼容/观测状态、Profile 隔离的 State v3，以及 Owner 专属的四页签设置页。
-
-[English](README.md) | 中文
 
 ## 重要变更：不再兼容旧版本
 
@@ -58,7 +71,7 @@
 - 状态值：`已停用`、`未注册`、`状态未知`、`不兼容`、`需用户操作`、`未就绪`、`可用`、`已注册·待验证`。`routable = 已启用 && 已注册 && 兼容`；默认页签和路由资格以此为准，不要求有历史成功。
 - 观测数据：模型/认证/用量/额度的 `reported` / `unreported` / `unsupported` / `unavailable` / `stale` 独立呈现。额度超窗口周期或快照超过 24 小时会标记「旧值可能已过期」。
 - 「重新检查」只查询 Provider 注册/兼容性与已有记录；不执行 CLI、不发真实任务、不探测登录态或额度。
-- 停用与移除只影响 Router 路由与快捷命令；**不中止进行中任务，不卸载 Provider 插件，不停用独立原生 `subagent_*` 工具**。停用/移除确认会显示该边界。
+- 停用与移除只影响 Router 的路由与绑定；**不中止进行中任务，不卸载 Provider 插件，不停用独立原生 `subagent_*` 工具**。停用/移除确认会显示该边界。
 - 有未保存路由草稿时，接入页的绑定/启停/删除等操作会先要求「保存草稿 / 放弃草稿 / 取消」，避免 revision 冲突或覆盖草稿。
 - 状态文件只读时显示全局横幅并禁用所有持久化修改；仍可查看历史与只读重新检查。
 
@@ -87,7 +100,7 @@ Router 以当前 DSH profile 为数据隔离单元，从宿主 `profileContext.d
 安装（仓库根）：
 
 ```bash
-npm pack --workspace dsh-subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.2.tgz
+npm run pack:subagent-router   # 自动重建 lib/client.js，产出 dsh-subagent-router-0.6.2.tgz
 dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 ```
 

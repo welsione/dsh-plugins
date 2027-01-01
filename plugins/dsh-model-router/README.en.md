@@ -1,27 +1,27 @@
-# dsh-model-router
-
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="dsh-model-router: one logical ModelID over multiple providers, plan-based three-tier candidate chains with automatic failover">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-model-router icon">
 </p>
 
+<h1 align="center">dsh-model-router</h1>
+
+<p align="center"><strong>One logical ModelID, many providers, automatic failover.</strong></p>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/DSH-0.1.0--rc.8-4D6BFE" alt="DSH 0.1.0-rc.8">
-  <img src="https://img.shields.io/npm/v/@welsione%2Fdsh-model-router" alt="npm version">
-  <img src="https://img.shields.io/npm/dm/@welsione%2Fdsh-model-router" alt="npm downloads">
-  <img src="https://img.shields.io/badge/license-MIT-6E7781" alt="MIT">
-  <img src="https://img.shields.io/badge/Node-%3E%3D22-2AB67B" alt="Node &gt;=22">
+  <a href="https://www.npmjs.com/package/@welsione/dsh-model-router"><img src="https://img.shields.io/npm/v/@welsione%2Fdsh-model-router?style=flat-square" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@welsione/dsh-model-router"><img src="https://img.shields.io/npm/dm/@welsione%2Fdsh-model-router?style=flat-square" alt="npm downloads"></a>
+  <img src="https://img.shields.io/badge/DSH-0.1%20%E2%80%93%200.4-4D6BFE?style=flat-square" alt="DSH 0.1 to 0.4">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A522-2AB67B?style=flat-square" alt="Node &gt;= 22">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
   <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin"></a>
 </p>
 
+<p align="center">English · <a href="README.md">简体中文</a></p>
+
+<p align="center">
+  <img src="./assets/readme/hero.en.svg" width="100%" alt="dsh-model-router: one logical ModelID over multiple providers, three-tier candidate chains with automatic failover">
+</p>
+
 > Unified model routing plugin: one logical **ModelID** backed by multiple providers' equivalent models, organized into **plans** (each with three tiers `tier1/2/3`) — first-token failover with cooldown, health-aware ranking, per-candidate reasoning effort; manual per-session tier picking in the chat window, and a settings panel that **auto-saves every change** to routes and model capabilities.
->
-> 📦 Published on npm: [`@welsione/dsh-model-router`](https://www.npmjs.com/package/@welsione/dsh-model-router)
-
-中文说明见 [README.md](README.md)。
-
-```sh
-dsh plugin --profile web add @welsione/dsh-model-router
-```
 
 ## Screenshots
 
@@ -49,18 +49,25 @@ Right: the "统一模型路由" settings panel — candidate chains per plan wit
 
 ## Compatibility
 
-- Current `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`; verified in this repository's isolated pack / install / config-layer / web-profile boot smoke (including `validate.mjs` on `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`, whose plugin-facing interfaces are unchanged from `0.4.0-alpha.3`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` only changes Cordis internals/events and workspace, binary and session surfaces unrelated to this plugin) plus `/api/model-router/*` endpoint and settings-save checks against DSH `0.1.5-rc.2`, `0.2.2-rc.5`, `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, `0.4.0-alpha.3`, `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1` · Node.js ≥ 22 (React 18/19) · compatible with both the 0.1.x `SettingsProvider.installSection` API and 0.2+ `SettingsForms` (exported `Config` with top-level volatile fields + profile entry id).
+- `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`.
+- Verified in this repository against DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: isolated pack, install, config loading, web-profile boot smoke and `/api/model-router/*` endpoint/settings-save checks. `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` passed `validate.mjs`; the plugin-facing interfaces have not changed since `0.4.0-alpha.3` (`0.4.0-rc.2` only changes DSH's default file-write permissions, and `0.4.1-alpha.1` only changes Cordis internals unrelated to this plugin).
+- Node.js ≥ 22 (React 18/19); compatible with both the 0.1.x `SettingsProvider.installSection` API and 0.2+ `SettingsForms` (exported `Config` with top-level volatile fields + profile entry id).
 
 ## Install / Uninstall
 
-Published on npm as `@welsione/dsh-model-router`; `dsh plugin add` pulls it from npm automatically:
+From the repository root, pack and install into the `desktop` profile (substitute your profile name when different):
 
 ```sh
-dsh plugin --profile web add @welsione/dsh-model-router    # install
-dsh plugin --profile web remove @welsione/dsh-model-router  # uninstall
+npm run pack:model-router
+dsh plugin --profile desktop add ./welsione-dsh-model-router-0.0.10.tgz
 ```
 
-> npm unreachable? Fall back to the GitHub source: `dsh plugin --profile web add github:welsione/dsh-model-router`.
+The version published on npm can also be installed directly:
+
+```sh
+dsh plugin --profile desktop add @welsione/dsh-model-router      # install
+dsh plugin --profile desktop remove @welsione/dsh-model-router   # uninstall
+```
 
 After install, a 模型路由 card appears in Settings; the chat model picker becomes a plan picker with tier switching. See [docs/usage.md](docs/usage.md).
 

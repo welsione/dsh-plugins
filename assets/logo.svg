@@ -1,23 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
-  <title id="title">dsh-plugins logo</title>
-  <desc id="desc">Deep blue rounded tile with a white prompt hub connected to three plugin nodes.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="dp-title dp-desc">
+  <title id="dp-title">dsh-plugins</title>
+  <desc id="dp-desc">DeepSeek Harness 插件集合的标志：深蓝色插头形圆角方块上有一个白色终端提示符，右侧伸出两枚连接插针。</desc>
   <defs>
-    <linearGradient id="logo-bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0F172A"/>
-      <stop offset="1" stop-color="#1D4ED8"/>
+    <linearGradient id="dp-tile" x1="24" y1="24" x2="210" y2="234" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0B1220"/>
+      <stop offset="0.55" stop-color="#152C6B"/>
+      <stop offset="1" stop-color="#2B4FE0"/>
     </linearGradient>
   </defs>
-  <rect width="256" height="256" rx="60" fill="url(#logo-bg)"/>
-  <circle cx="76" cy="70" r="92" fill="#FFFFFF" opacity="0.05"/>
-  <g stroke="#93C5FD" stroke-width="7" stroke-linecap="round" opacity="0.65">
-    <line x1="128" y1="128" x2="182" y2="84"/>
-    <line x1="128" y1="128" x2="186" y2="178"/>
-    <line x1="128" y1="128" x2="82" y2="180"/>
-  </g>
-  <circle cx="182" cy="84" r="13" fill="#7DD3FC"/>
-  <circle cx="186" cy="178" r="11" fill="#A5B4FC"/>
-  <circle cx="82" cy="180" r="10" fill="#93C5FD"/>
-  <circle cx="128" cy="128" r="34" fill="#FFFFFF"/>
-  <polyline points="116,118 130,128 116,138" fill="none" stroke="#1D4ED8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="138" y1="139" x2="150" y2="139" stroke="#1D4ED8" stroke-width="7" stroke-linecap="round"/>
+  <rect x="170" y="92" width="60" height="24" rx="12" fill="#B8C7FF"/>
+  <rect x="170" y="140" width="60" height="24" rx="12" fill="#7DD3FC"/>
+  <rect x="24" y="30" width="168" height="196" rx="48" fill="url(#dp-tile)"/>
+  <path d="M24 80C24 52 48 30 76 30H118C88 60 54 96 24 132Z" fill="#FFFFFF" opacity="0.07"/>
+  <path d="M75 101L110 128L75 155" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M121 154H154" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round"/>
 </svg>

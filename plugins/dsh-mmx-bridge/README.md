@@ -1,20 +1,25 @@
 <p align="center">
-  <img src="./docs/banner.png" alt="dsh-mmx-bridge banner" width="100%" />
+  <img src="./icon.svg" width="56" height="56" alt="dsh-mmx-bridge icon">
 </p>
 
-# dsh-mmx-bridge
+<h1 align="center">dsh-mmx-bridge</h1>
 
-> **一个工具 = MiniMax 全部多模态能力。** 让 DeepSeek Harness（DSH）的纯文本模型直接看图、画图、生成视频、说话、唱歌、翻唱、搜索、查额度。
+<p align="center"><strong>一个工具，接上 MiniMax 的全部多模态能力。</strong></p>
 
-[![npm version](https://img.shields.io/npm/v/dsh-mmx-bridge.svg)](https://www.npmjs.com/package/dsh-mmx-bridge)
-[![npm downloads](https://img.shields.io/npm/dm/dsh-mmx-bridge.svg)](https://www.npmjs.com/package/dsh-mmx-bridge)
-[![GitHub stars](https://img.shields.io/github/stars/welsione/dsh-mmx-bridge.svg)](https://github.com/welsione/dsh-mmx-bridge)
-[![DSH version](https://img.shields.io/badge/DSH-0.1.5--0.4-brightgreen)](https://github.com/deepseek-ai/deepseek-harness)
-[![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
-[![minimax](https://img.shields.io/badge/power_minimax--cli-blueviolet)](https://github.com/MiniMax-AI/cli)
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-mmx-bridge"><img src="https://img.shields.io/npm/v/dsh-mmx-bridge?style=flat-square" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/dsh-mmx-bridge"><img src="https://img.shields.io/npm/dm/dsh-mmx-bridge?style=flat-square" alt="npm downloads"></a>
+  <img src="https://img.shields.io/badge/DSH-0.1%20%E2%80%93%200.4-4D6BFE?style=flat-square" alt="DSH 0.1 to 0.4">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A518-2AB67B?style=flat-square" alt="Node &gt;= 18">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+  <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin"></a>
+</p>
 
-[English](README.en.md) · 简体中文
+<p align="center"><a href="README.en.md">English</a> · 简体中文</p>
+
+<p align="center">
+  <img src="./docs/banner.png" alt="dsh-mmx-bridge banner" width="100%">
+</p>
 
 ---
 
@@ -48,20 +53,27 @@ DSH 默认只支持纯文本对话——**看不了图、画不了画、说不�
 
 ### 安装
 
+从仓库根目录打包并安装到 `desktop` profile（按实际 profile 名替换）：
+
 ```bash
-dsh plugin --profile web add dsh-mmx-bridge
+npm pack --workspace dsh-mmx-bridge
+dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz
 ```
 
-> ⚠️ npm 不通？改用 `dsh plugin --profile web add github:welsione/dsh-mmx-bridge`
+已发布到 npm 的版本也可以直接安装（npm 访问不通时请使用上面的本地打包）：
+
+```bash
+dsh plugin --profile desktop add dsh-mmx-bridge
+```
 
 安装后**重启 dsh**（服务端 ESM 缓存不热替换），再刷新 Web GUI 即可使用。详见 [AGENT.md](AGENT.md)。
 
 #### 让 Agent 帮你装（复制给 Agent 的提示词）
 
 ```text
-帮我安装 DSH 插件 dsh-mmx-bridge（仓库 https://github.com/welsione/dsh-mmx-bridge ）：
+帮我安装 DSH 插件 dsh-mmx-bridge（仓库 https://github.com/welsione/dsh-plugins ，目录 plugins/dsh-mmx-bridge）：
 
-执行 `dsh plugin --profile web add dsh-mmx-bridge` 装到 web GUI profile；npm 拉不动就改用 `dsh plugin --profile web add github:welsione/dsh-mmx-bridge`。装完验证插件已挂载，并提醒我重启 dsh（设置页管理卡片需重启才生效）。
+在仓库根目录执行 `npm run pack:mmx-bridge`，然后执行 `dsh plugin --profile desktop add ./dsh-mmx-bridge-1.0.10.tgz` 装到 desktop profile。装完验证插件已挂载，并提醒我重启 dsh（设置页管理卡片需重启才生效）。
 ```
 
 ### 卸载
@@ -143,7 +155,7 @@ dsh plugin --profile web rm dsh-mmx-bridge
 <details>
 <summary><b>Q: 安装后看不到 mmx_bridge 工具？</b></summary>
 
-确认 DSH 版本 ≥ 0.1.0-rc.7，且 `mmx-cli` 已安装（`mmx --version`）。刷新 Web GUI 页面后重试。
+确认 DSH 版本在兼容范围内（见上方兼容性表），且 `mmx-cli` 已安装（`mmx --version`）。刷新 Web GUI 页面后重试。
 </details>
 
 <details>

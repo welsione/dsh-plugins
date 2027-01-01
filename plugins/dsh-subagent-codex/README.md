@@ -3,9 +3,23 @@ description: "The one-shot Codex subagent provider for users and maintainers cho
 kind: "package-bundle"
 ---
 
-# @deepseek-ai/dsh-subagent-codex
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-codex icon">
+</p>
 
-English | [中文](README.zh.md)
+<h1 align="center">@deepseek-ai/dsh-subagent-codex</h1>
+
+<p align="center"><strong>A fork of the official Codex provider with richer usage diagnostics.</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.4.0--rc.1--dsh.1-4D6BFE?style=flat-square" alt="version 0.4.0-rc.1-dsh.1"></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/DSH-0.4-4D6BFE?style=flat-square" alt="DSH 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <img src="https://img.shields.io/badge/Codex-0.180.0-6E7781?style=flat-square" alt="Codex 0.180.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
 > **Fork maintained in this repository** (`0.4.0-rc.1-dsh.1`): rebased on upstream 0.4.0-rc.1 with `@openai/codex@0.180.0`. It auto-discovers a host Codex CLI (`command` / `DSH_CODEX_COMMAND` / PATH / common install directories, falling back to the bundled payload when missing or older than 0.180.0) and captures the `thread/start` model/reasoningEffort, `thread/tokenUsage/updated` token counts and `account/rateLimits/updated` quota snapshot from the app-server protocol, and appends them as a compact `Usage:` diagnostic to the successful completion notice. The rest of this document is upstream text, with the changed clauses marked below.
 
@@ -31,11 +45,11 @@ Enable **Codex subagent** in the Web or Desktop Plugins page when a task needs a
 
 ### Installing the Bundle
 
-The Official entry is visible offline. Enabling it installs the [target for the running DSH installation](../../boot/plugin-manager/README.md#use-this-package) through the ordinary bundle installer and selects its profile layer. The layer registers the provider and the global tool `subagent_codex`. The native process starts only on delegation. Restart when the installer reports that one is required.
+The Official entry is visible offline. Enabling it installs the [target for the running DSH installation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/plugin-manager/README.md#use-this-package) through the ordinary bundle installer and selects its profile layer. The layer registers the provider and the global tool `subagent_codex`. The native process starts only on delegation. Restart when the installer reports that one is required.
 
 Switching Off deselects the layer and leaves the package installed. Remove is a separate package operation. Switching the bundle on or off registers or removes the tool in the running Host. Agents whose presets allow the tool see the change on their next request.
 
-The layer inserts Host rows only, so any profile can select it, including the shipped headless, SDK, and ACP profiles. Existing provider-only consumers follow the [upgrade guide](../../../docs/upgrade-guide/v0.2.1-alpha.1/native-subagent-bundle-tools/guide.md).
+The layer inserts Host rows only, so any profile can select it, including the shipped headless, SDK, and ACP profiles. Existing provider-only consumers follow the [upgrade guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.1-alpha.1/native-subagent-bundle-tools/guide.md).
 
 ### Configuration
 
@@ -55,7 +69,7 @@ The layer inserts Host rows only, so any profile can select it, including the sh
 | `approve-for-me` | `approvalPolicy: on-request`, `approvalsReviewer: auto_review`, `sandbox: workspace-write` | Route permission requests through Codex automatic review without a human |
 | `dangerously-bypass-approvals-and-sandbox` | `approvalPolicy: never`, `sandbox: danger-full-access` | Skip approval and sandbox enforcement; this value must be selected explicitly |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-subagent-codex) is the exhaustive source for every accepted field and its JSDoc. A configured `model` passes unchanged on each ephemeral `thread/start`; omission leaves native model selection in force. The provider does not discover models, rewrite aliases, select `modelProvider` or `serviceTier`, or set a fallback. CLI discovery order is explicit `command` → `DSH_CODEX_COMMAND` → `PATH` → common user/package-manager locations (including Windows `.exe/.cmd/.bat`); the host CLI must be >= 0.180.0, and when it is missing or older and `allowBundledFallback=true` the bundled `@openai/codex@0.180.0` payload is used. An explicitly configured `command` that is missing or unusable fails loudly instead of being silently replaced. Credential-shaped ambient variables are removed before the explicit `env` overlay, so an API key intended for the child must be supplied there.
+The generated [configuration catalog](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/config-catalog.md#deepseek-aidsh-subagent-codex) is the exhaustive source for every accepted field and its JSDoc. A configured `model` passes unchanged on each ephemeral `thread/start`; omission leaves native model selection in force. The provider does not discover models, rewrite aliases, select `modelProvider` or `serviceTier`, or set a fallback. CLI discovery order is explicit `command` → `DSH_CODEX_COMMAND` → `PATH` → common user/package-manager locations (including Windows `.exe/.cmd/.bat`); the host CLI must be >= 0.180.0, and when it is missing or older and `allowBundledFallback=true` the bundled `@openai/codex@0.180.0` payload is used. An explicitly configured `command` that is missing or unusable fails loudly instead of being silently replaced. Credential-shaped ambient variables are removed before the explicit `env` overlay, so an API key intended for the child must be supplied there.
 
 <a id="exposing-the-tool"></a>
 ### Exposing the tool
@@ -122,11 +136,11 @@ A start accepts only a non-empty sequence of text blocks and uses the child cwd 
 
 Read these pages when the package-level contract is not enough. They move from this provider to the seam it plugs into and the sibling product provider.
 
-- [Subagent subsystem](../../../docs/subsystems/subagent.md) — the service contract, provider contract, and terminal result semantics.
-- [dsh-subagent seam](../subagent/README.md) — the registry and start API this provider registers on.
-- [Claude Code subagent provider](../subagent-claude-code/README.md) — the sibling product backend over the official Agent SDK.
-- [historical Claude Code and Codex backends](../../../.agents/notes/archived/feature/2026-08-04-claude-code-and-codex-subagent-backends.md) — the design record for the product providers.
-- [Generated configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-subagent-codex) — every accepted config field and its source declaration.
+- [Subagent subsystem](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/subagent.md) — the service contract, provider contract, and terminal result semantics.
+- [dsh-subagent seam](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent/README.md) — the registry and start API this provider registers on.
+- [Claude Code subagent provider](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-claude-code/README.md) — the sibling product backend over the official Agent SDK.
+- [historical Claude Code and Codex backends](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/archived/feature/2026-08-04-claude-code-and-codex-subagent-backends.md) — the design record for the product providers.
+- [Generated configuration catalog](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/config-catalog.md#deepseek-aidsh-subagent-codex) — every accepted config field and its source declaration.
 
 -----
 
@@ -164,7 +178,6 @@ Start acknowledgements and completion notices append after the reusable parent r
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
-
 
 These limits define when this provider is a poor fit or needs special operational care. They are current package constraints, not a general Codex comparison or a task backlog.
 

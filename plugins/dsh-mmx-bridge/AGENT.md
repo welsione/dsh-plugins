@@ -3,7 +3,7 @@
 > 本文件面向**安装/维护本插件的 AI Agent**，包含完整安装步骤、配置项、接管开关与故障排查。
 > 用户只需在 README 中看到简介；**具体执行请以本文档为准**。
 >
-> - 仓库：https://github.com/welsione/dsh-mmx-bridge
+> - 仓库：https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-mmx-bridge
 > - npm 包名：`dsh-mmx-bridge`（已发布，`dsh plugin add` 可直接装）
 
 ## 1. 这是什么
@@ -53,7 +53,7 @@ mmx auth status                            # 确认可用
 
 ## 3. 安装步骤（推荐：`dsh plugin`，自动挂载）
 
-`dsh plugin --profile <P> add dsh-mmx-bridge` 不只是安装：本包在 `package.json` 里声明了
+安装本地打包的 tgz 或已发布 npm 版本（`dsh plugin --profile <P> add ...`）不只是安装：本包在 `package.json` 里声明了
 `dsh.bundle.patch`，`dsh plugin` 会在安装后**自动**把 `dsh-mmx-bridge` 写入 profile 的
 `dsh.profile.bundles`，随包自带的挂载行也会**自动生效**。
 
@@ -65,11 +65,12 @@ P=web   # ← 替换为第 2 节确认的 profile 名
 grep -n "mmx-bridge" "$HOME/.dsh/profiles/$P/cordis.patch.yml" || echo "无手动挂载行，OK"
 #    若上面 grep 命中了 - id: mmx-bridge 行：编辑该文件删掉这一行再继续。
 
-# 1) 安装（npm 源）
+# 1) 安装（二选一）
+#    a. 从本仓库源码打包（在 dsh-plugins 仓库根执行；产物版本以 package.json 为准）：
+#       npm pack --workspace dsh-mmx-bridge
+#       dsh plugin --profile "$P" add ./dsh-mmx-bridge-1.0.10.tgz
+#    b. 从 npm 安装已发布版本：
 dsh plugin --profile "$P" add dsh-mmx-bridge
-#    网络受限备选（git 依赖；本包无构建脚本，不涉及 allowBuilds）：
-#    dsh plugin --profile "$P" add github:welsione/dsh-mmx-bridge
-#    注：profile 里原本是 github: 引用时，裸名 add 会把它改写成 registry 版本范围。
 ```
 
 > ⚠️ **不要**再手动向 `~/.dsh/profiles/$P/cordis.patch.yml` 添加 `- id: mmx-bridge` 行。
@@ -96,9 +97,9 @@ dsh --profile "$P" --dump-config | grep -A2 mmx-bridge         && echo "composed
 P=web
 D="$HOME/.dsh/profiles/$P"
 mkdir -p "$D/packages"
-git clone https://github.com/welsione/dsh-mmx-bridge "$D/packages/dsh-mmx-bridge"
+git clone https://github.com/welsione/dsh-plugins "$D/packages/dsh-plugins"
 mkdir -p "$D/node_modules"
-ln -sfn ../packages/dsh-mmx-bridge "$D/node_modules/dsh-mmx-bridge"
+ln -sfn ../packages/dsh-plugins/plugins/dsh-mmx-bridge "$D/node_modules/dsh-mmx-bridge"
 ```
 
 然后在 `$D/cordis.patch.yml` 的顶部数组追加（手动路径**没有**自动挂载，这一行是必须的）：
@@ -182,7 +183,7 @@ dsh plugin --profile web up dsh-mmx-bridge   # 或 cd ~/.dsh/profiles/web && pnp
 | **设置页完全没有管理面板卡片** | 面板 1.0.2 起内置（此前是本地 dsh-plugin-manager 提供，未发布，换机即失）；1.0.2+ 仍无卡片 → 查安装版本（`node -e "console.log(require('<profile>/node_modules/dsh-mmx-bridge/package.json').version)"`）、刷新页面、确认 dsh 重启过。**DSH rc.7+ 需 ≥ 1.0.4**（rc.7 把设置卡片改为按服务端注册的 settings 命名空间分发，1.0.4 起插件注册 `dsh-mmx-bridge` 命名空间并带 `key`） |
 | `dsh plugin` 报 `pnpm not found on PATH` | 先 `corepack enable` 或 `npm install -g pnpm`；或改走第 4 节手动安装 |
 | 安装/验证时报 EPERM（写 profile 目录失败） | Agent 运行在文件沙箱时属正常；请用户授权写 `~/.dsh/profiles/<P>`，或换非沙箱终端执行 |
-| 安装命令连 github.com 超时 | 重试；或改用 npm 源裸名 `dsh plugin --profile <P> add dsh-mmx-bridge` |
+| 安装命令连 github.com 超时 | 重试；或从本仓库根执行 `npm pack --workspace dsh-mmx-bridge` 后用本地 tgz 安装，也可以安装 npm 已发布版本 |
 | 工具出现两次 / 注册报 duplicate | bundle 自动挂载与手动挂载行并存：删除 `cordis.patch.yml` 中手动的 `mmx-bridge` 行，重启 |
 | 工具不在模型工具列表 | 重启后查日志 `tool registered`；无则查 `apply OK` 是否存在；确认挂载（bundles 列表或挂载行）与包安装 |
 | 状态文件 `ready: false` | 查 `MMX_DEBUG_LOG` 的 `tool init` 错误；`mmx auth status` 是否有效 |

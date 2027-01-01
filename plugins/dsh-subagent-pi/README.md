@@ -1,10 +1,23 @@
-# dsh-subagent-pi
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-pi icon">
+</p>
+
+<h1 align="center">dsh-subagent-pi</h1>
+
+<p align="center"><strong>Run the pi CLI as a one-shot DSH subagent.</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.1.0-4D6BFE?style=flat-square" alt="version 0.1.0"></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
 Adds a **Pi subagent** to DeepSeek Harness: the parent model calls `subagent_pi`, a fresh
 [pi](https://pi.dev) CLI process works in the parent workspace with its own models and tools, and only the
 final answer returns to the parent conversation.
-
-English | [中文](README.zh.md)
 
 ## Overview
 
@@ -14,7 +27,7 @@ English | [中文](README.zh.md)
   currently selected model is used.
 - Passes `--no-session` by default, so the run is ephemeral and does not enter pi's session history. Set
   `ephemeral: false` to keep pi's normal persisted session for this one-shot `--print` run.
-- With `dsh-subagent-router` you can also type `/pi <task>` directly in the composer.
+- With `dsh-subagent-router` (or `dsh-subagent-suite`) the provider can be bound and delegated to through `delegate`.
 
 ## Compatibility
 
@@ -40,7 +53,7 @@ pi auth check --json                                # inspect credential status
 From the `dsh-plugins` repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-pi
+npm run pack:pi
 dsh plugin --profile desktop add ./dsh-subagent-pi-0.1.0.tgz
 ```
 
@@ -55,7 +68,7 @@ dsh plugin --profile desktop remove dsh-subagent-pi
 
 ## Quick start
 
-The parent model calls the tool, or (with `dsh-subagent-router`) the user types `/pi <task>`:
+The parent model calls the tool directly, or delegates through `dsh-subagent-router` once the provider is bound:
 
 ```json
 {

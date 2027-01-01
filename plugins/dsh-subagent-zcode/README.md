@@ -1,10 +1,23 @@
-# dsh-subagent-zcode
+<p align="center">
+  <img src="./icon.svg" width="56" height="56" alt="dsh-subagent-zcode icon">
+</p>
+
+<h1 align="center">dsh-subagent-zcode</h1>
+
+<p align="center"><strong>Run the ZCode CLI as a one-shot DSH subagent.</strong></p>
+
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/badge/version-0.1.0-4D6BFE?style=flat-square" alt="version 0.1.0"></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.3%20%2F%200.4-4D6BFE?style=flat-square" alt="DSH 0.3 / 0.4"></a>
+  <img src="https://img.shields.io/badge/Node-22.19%2B-2AB67B?style=flat-square" alt="Node 22.19+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6E7781?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
 Adds a **ZCode subagent** to DeepSeek Harness: the parent model calls `subagent_zcode`, a fresh ZCode CLI
 (`zcode`) process works inside the parent workspace with its own models and tools, and only the final
 answer returns to the parent conversation.
-
-English | [中文](README.zh.md)
 
 ## Overview
 
@@ -13,7 +26,7 @@ English | [中文](README.zh.md)
 - Reuses your existing ZCode login, model, MCP servers and tools; no separate API key or model config in DSH.
 - Omits `--mode` by default, inheriting ZCode's default for `--prompt` (`yolo`). Set `mode` explicitly to
   `build`, `edit`, `plan`, `yolo` or `guarded` when desired.
-- With `dsh-subagent-router` you can also type `/zcode <task>` directly in the composer.
+- With `dsh-subagent-router` (or `dsh-subagent-suite`) the provider can be bound and delegated to through `delegate`.
 
 ## Compatibility
 
@@ -39,7 +52,7 @@ zcode login                                # if not signed in yet
 From the `dsh-plugins` repository root:
 
 ```bash
-npm pack --workspace dsh-subagent-zcode
+npm run pack:zcode
 dsh plugin --profile desktop add ./dsh-subagent-zcode-0.1.0.tgz
 ```
 
@@ -54,7 +67,7 @@ dsh plugin --profile desktop remove dsh-subagent-zcode
 
 ## Quick start
 
-The parent model calls the tool, or (with `dsh-subagent-router`) the user types `/zcode <task>`:
+The parent model calls the tool directly, or delegates through `dsh-subagent-router` once the provider is bound:
 
 ```json
 {
