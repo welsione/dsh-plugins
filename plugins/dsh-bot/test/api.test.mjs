@@ -2,11 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { createBotHost } from '../lib/host.js'
-import { cleanup, tempDir } from './helpers.mjs'
+import { cleanup, createMockDsh, tempDir } from './helpers.mjs'
 
 test('HTTP API supports standalone text chat, switching, create, and confirmation', async () => {
   const dir = tempDir()
+  const mock = createMockDsh()
   const host = await createBotHost({
+    ctx: mock.ctx,
     config: {
       dataDir: dir,
       rootWorkspace: join(dir, 'root-ws'),
@@ -39,7 +41,7 @@ test('HTTP API supports standalone text chat, switching, create, and confirmatio
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ text: 'draft a title' }),
     }).then((res) => res.json())
-    assert.match(chat.result.text, /draft a title/)
+    assert.equal(chat.result.text, 'DSH model reply: draft a title')
     assert.equal(chat.status.activeTranscript.some((item) => item.role === 'user' && item.text === 'draft a title'), true)
 
     const pending = await fetch(base + '/chat', {

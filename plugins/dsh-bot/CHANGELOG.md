@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Direct chat and delegated tasks now wait for the DSH agent turn (`followup` + `whenIdle`) and return the Session assistant text. The plugin no longer echoes user input as a fake model reply.
+- Standalone CLI/server reports that no DSH model runtime is available instead of fabricating a response.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added

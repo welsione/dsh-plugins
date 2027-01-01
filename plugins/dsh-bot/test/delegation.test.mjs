@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { createMemoryStore } from '../lib/memory.js'
-import { cleanup, makeRuntime, tempDir, waitFor } from './helpers.mjs'
+import { cleanup, createMockDsh, makeRuntime, tempDir, waitFor } from './helpers.mjs'
 
 test('root can dispatch asynchronously, inspect, and sync a summary back to root memory', async () => {
   const dir = tempDir()
@@ -22,7 +22,7 @@ test('root can dispatch asynchronously, inspect, and sync a summary back to root
       const task = runtime.delegation.get(dispatched.task.id)
       return task.status === 'completed' ? task : undefined
     })
-    assert.match(done.result.text, /compile the notes/)
+    assert.equal(done.result.text, 'DSH model reply: compile the notes')
     const checked = await runtime.handleUserText('/bot task ' + done.id)
     assert.equal(checked.task.status, 'completed')
     const summaries = createMemoryStore(registry.getRoot().memoryDir).listSummaries()
@@ -37,18 +37,19 @@ test('root can dispatch asynchronously, inspect, and sync a summary back to root
 
 test('stop_bot_task cancels a running delegation', async () => {
   const dir = tempDir()
-  const { registry, runtime } = makeRuntime(dir, {
-    generateReply: async (_bot, text, context) => {
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, 400)
-        context.signal?.addEventListener('abort', () => {
+  const mock = createMockDsh({
+    holdTurn: ({ signal }) => new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 400)
+      const poll = setInterval(() => {
+        if (signal.aborted) {
           clearTimeout(timer)
-          reject(new Error('aborted'))
-        })
-      })
-      return text
-    },
+          clearInterval(poll)
+          reject(Object.assign(new Error('aborted'), { code: 'ABORTED' }))
+        }
+      }, 10)
+    }),
   })
+  const { registry, runtime } = makeRuntime(dir, { ctx: mock.ctx })
   try {
     registry.create({ id: 'worker', name: 'Worker', workspace: join(dir, 'worker') })
     const dispatched = await runtime.executeCommand({ kind: 'dispatch', bot: 'worker', task: 'long job' })

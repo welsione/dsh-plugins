@@ -19,7 +19,7 @@ test('default focus is root; switch by id/name/alias and natural phrases; return
     assert.equal(runtime.switchboard.activeBot().id, 'root')
     const addressed = await runtime.handleUserText('@coder: ping from text')
     assert.equal(runtime.switchboard.activeBot().id, 'coder')
-    assert.match(addressed.text, /ping from text/)
+    assert.match(addressed.text, /DSH model reply: ping from text/)
   } finally {
     await runtime.dispose()
     cleanup(dir)
@@ -49,10 +49,10 @@ test('standalone text chat works for root and workspace bots without any orb cli
   try {
     registry.create({ id: 'writer', name: 'Writer', workspace: join(dir, 'writer') })
     const rootReply = await runtime.handleUserText('hello root')
-    assert.match(rootReply.text, /hello root/)
+    assert.equal(rootReply.text, 'DSH model reply: hello root')
     await runtime.handleUserText('/bot switch writer')
     const writerReply = await runtime.handleUserText('/bot chat draft a note')
-    assert.match(writerReply.text, /draft a note/)
+    assert.equal(writerReply.text, 'DSH model reply: draft a note')
     const listed = await runtime.handleUserText('/bot list')
     assert.match(listed.text, /writer/)
     const help = await runtime.handleUserText('/bot help')

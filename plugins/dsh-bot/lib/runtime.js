@@ -14,32 +14,7 @@ import { activateBoundSession, describeSessionGrouping } from './session-binding
 import { createSafetyGate } from './safety.js'
 import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
-
-function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    if (signal !== undefined) {
-      const onAbort = () => {
-        clearTimeout(timer)
-        reject(new BotError('CANCELLED', 'operation cancelled'))
-      }
-      if (signal.aborted) {
-        onAbort()
-        return
-      }
-      signal.addEventListener('abort', onAbort, { once: true })
-    }
-  })
-}
-
-function defaultReply(bot, text) {
-  const prompt = bot.systemPrompt.trim()
-  const header = bot.tier === 'root'
-    ? bot.name + ' (root switchboard)'
-    : bot.name + ' @ ' + bot.workspace
-  const guidance = prompt === '' ? '' : '\n' + prompt
-  return header + ': ' + text + guidance
-}
+import { describeConversationRuntime, hasDshConversationRuntime, runDshConversationTurn } from './conversation.js'
 
 /**
  * @param {object} options
@@ -47,8 +22,8 @@ function defaultReply(bot, text) {
  * @param {object} options.config
  * @param {any} [options.ctx]
  * @param {(event: object) => void} [options.emit]
- * @param {(bot: object, text: string, context: object) => Promise<string> | string} [options.generateReply]
  * @param {() => number} [options.now]
+ * @param {number} [options.turnTimeoutMs]
  */
 export function createBotRuntime(options) {
   const registry = options.registry
@@ -119,9 +94,8 @@ export function createBotRuntime(options) {
           throw new BotError('CONFIRM_REJECTED', 'delegated task was rejected')
         }
       }
-      await sleep(15, signal)
-      const text = await replyFor(bot, task.task, { sessionId: bound.sessionId, taskId: task.id, signal })
-      return { text, sessionId: bound.sessionId, workspaceId: bound.workspaceId, grouping: bound.grouping }
+      const turn = await runModelTurn(bot, task.task, { session: bound, taskId: task.id, signal })
+      return { text: turn.text, sessionId: bound.sessionId, workspaceId: bound.workspaceId, grouping: bound.grouping }
     },
   })
 
@@ -167,10 +141,7 @@ export function createBotRuntime(options) {
   }
 
   function dshAvailable() {
-    if (ctx === undefined) return false
-    const registryWs = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry
-    const agents = ctx.agents ?? (typeof ctx.get === 'function' ? ctx.get('agents') : undefined)
-    return registryWs !== undefined && agents !== undefined && typeof agents.create === 'function'
+    return hasDshConversationRuntime(ctx)
   }
 
   async function ensureBotSession(bot) {
@@ -211,27 +182,22 @@ export function createBotRuntime(options) {
     return { ...activated, grouping }
   }
 
-  async function replyFor(bot, text, context) {
-    if (typeof options.generateReply === 'function') {
-      return await options.generateReply(bot, text, context)
-    }
-    if (dshAvailable() && context.sessionId && !String(context.sessionId).startsWith('local-')) {
-      const agents = ctx.agents ?? ctx.get?.('agents')
-      const agent = agents?.get?.(context.sessionId)
-      if (agent && typeof agent.followup === 'function') {
-        agent.followup({
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        })
-      }
-    }
-    return defaultReply(bot, text)
+  async function runModelTurn(bot, text, context) {
+    return await runDshConversationTurn({
+      ctx,
+      bot,
+      session: context.session,
+      text,
+      signal: context.signal,
+      timeoutMs: options.turnTimeoutMs,
+      onDelta(delta, assembled) {
+        emit(outbound('text_delta', { botId: bot.id, delta, text: assembled, taskId: context.taskId ?? null }))
+      },
+    })
   }
 
   async function streamReply(bot, text, context) {
     setState('thinking', 'turn_start')
-    await sleep(5, context.signal)
     if (context.skipConfirm !== true && safety.actionNeedsConfirm(bot, { text, tool: context.tool })) {
       const confirmation = safety.request(bot, { text, reason: 'sensitive or destructive action' })
       lastConfirmationId = confirmation.id
@@ -241,22 +207,14 @@ export function createBotRuntime(options) {
     }
     setState('working', 'generate')
     emit(outbound('tool_progress', { botId: bot.id, stage: 'generate' }))
-    const reply = await replyFor(bot, text, context)
     setState('speaking', 'stream')
-    const chunks = reply.match(/.{1,24}/gu) ?? [reply]
-    let assembled = ''
-    for (const chunk of chunks) {
-      if (context.signal?.aborted) throw new BotError('CANCELLED', 'turn cancelled')
-      assembled += chunk
-      emit(outbound('text_delta', { botId: bot.id, delta: chunk, text: assembled }))
-      await sleep(2, context.signal)
-    }
-    emit(outbound('text_done', { botId: bot.id, text: assembled, sessionId: context.sessionId }))
-    appendTranscript(bot.id, 'assistant', assembled)
-    createMemoryStore(bot.memoryDir).appendNote({ kind: 'turn', role: 'assistant', text: assembled, sessionId: context.sessionId })
+    const turn = await runModelTurn(bot, text, context)
+    emit(outbound('text_done', { botId: bot.id, text: turn.text, sessionId: context.session.sessionId }))
+    appendTranscript(bot.id, 'assistant', turn.text)
+    createMemoryStore(bot.memoryDir).appendNote({ kind: 'turn', role: 'assistant', text: turn.text, sessionId: context.session.sessionId })
     machine.reset('turn_done')
     emitState('turn_done')
-    return { text: assembled }
+    return { text: turn.text }
   }
 
   async function endDirectSession(bot, summaryText) {
@@ -368,7 +326,7 @@ export function createBotRuntime(options) {
       return { text: 'Approved ' + id, confirmation: record }
     }
     const session = await ensureBotSession(bot)
-    const reply = await streamReply(bot, record.action.text, { sessionId: session.sessionId, tool: record.action.tool, skipConfirm: true })
+    const reply = await streamReply(bot, record.action.text, { session, tool: record.action.tool, skipConfirm: true })
     return { text: reply.text ?? ('Approved ' + id), confirmation: record, reply }
   }
 
@@ -403,7 +361,7 @@ export function createBotRuntime(options) {
     try {
       if (machine.state !== 'idle' && machine.state !== 'listening') machine.reset('new_turn')
       setState('listening', 'user_input')
-      const result = await streamReply(bot, trimmed, { sessionId: session.sessionId, signal: currentAbort.signal })
+      const result = await streamReply(bot, trimmed, { session, signal: currentAbort.signal })
       return { ...result, bot: botPublicMeta(bot), session }
     } catch (error) {
       machine.reset('turn_error')
@@ -433,6 +391,7 @@ export function createBotRuntime(options) {
       transcripts: Object.fromEntries([...transcripts.entries()]),
       activeTranscript: transcriptOf(bot.id).slice(),
       ws: { host: config.wsHost, port: config.wsPort },
+      conversation: describeConversationRuntime(ctx),
     }
   }
 

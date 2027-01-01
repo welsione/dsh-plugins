@@ -19,7 +19,7 @@ test('sensitive text pauses in confirming until approve or reject, with audit re
     const again = await runtime.handleUserText('please rm -rf /tmp/demo')
     const approved = await runtime.decideConfirmation(again.pendingConfirmation.id, 'approve', 'test')
     assert.equal(approved.confirmation.decision, 'approve')
-    assert.match(approved.text, /rm -rf/)
+    assert.equal(approved.text, 'DSH model reply: please rm -rf /tmp/demo')
     const audit = readFileSync(join(dir, 'audit', 'safety.jsonl'), 'utf8')
     assert.match(audit, /confirm_requested/)
     assert.match(audit, /confirm_decided/)

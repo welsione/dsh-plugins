@@ -48,11 +48,11 @@ dsh plugin --profile desktop add ./dsh-bot-0.1.0.tgz
 
 Restart DSH after install. Open the right sidebar Start page and choose **Bot switchboard**.
 
-Without DSH, start the local server and open `http://127.0.0.1:17890/ui` for the switchboard panel or `http://127.0.0.1:17890/orb` for the pure-visual orb preview.
+Without DSH, start the local server and open `http://127.0.0.1:17890/ui` for the switchboard panel or `http://127.0.0.1:17890/orb` for the pure-visual orb preview. Chat turns on that standalone server fail with a clear “no DSH model runtime” error; they do not echo the user text.
 
 ## Quick start
 
-Text in DSH, no orb required:
+Real model conversations require the plugin running inside DSH, with a selected model. After install and restart:
 
 ```text
 /bot help
@@ -63,7 +63,9 @@ hello
 /bot root
 ```
 
-Standalone CLI:
+The Bot session is created in the owning workspace, the message is delivered with `agent.followup()`, and the plugin waits for `agent.whenIdle()` before returning the assistant text from the Session log.
+
+Standalone CLI (registry, switchboard, UI preview; chat reports that no model runtime is available):
 
 ```bash
 npm run serve --workspace dsh-bot
@@ -92,6 +94,7 @@ The plugin writes bot metadata, per-bot memory, and a safety audit log under `da
 - **Sessions appear in 未分组会话**: this plugin refuses to create a DSH session unless `workspaceRegistry` can attach it. Check that the workspace directory exists and the host exposes `workspaceRegistry`.
 - **UI panel cannot load**: confirm the plugin is enabled and `/api/dsh-bot/status` responds.
 - **Orb cannot connect**: start `dsh-bot` and keep `wsHost` on loopback.
+- **Chat says no DSH model runtime is available**: you are talking to the standalone CLI/server. Install the plugin in DSH and send the message from the Bot switchboard, `/bot`, or a DSH tool. The standalone process does not host a model.
 
 ## Development
 

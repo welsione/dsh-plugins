@@ -48,11 +48,11 @@ dsh plugin --profile desktop add ./dsh-bot-0.1.0.tgz
 
 安装后重启 DSH。打开右侧栏「开始」页，选择 **Bot 总机**。
 
-没有 DSH 时，可先启动本地服务，再打开 `http://127.0.0.1:17890/ui` 体验总机面板，或打开 `http://127.0.0.1:17890/orb` 查看纯视觉悬浮球预览。
+没有 DSH 时，可先启动本地服务，再打开 `http://127.0.0.1:17890/ui` 体验总机面板，或打开 `http://127.0.0.1:17890/orb` 查看纯视觉悬浮球预览。该独立服务上的对话会明确报错「没有 DSH 模型运行时」，不会回显用户原文。
 
 ## 快速开始
 
-在 DSH 里直接用文本，不需要悬浮球：
+真实模型对话需要插件运行在 DSH 内，并已选择模型。安装并重启后：
 
 ```text
 /bot help
@@ -63,7 +63,9 @@ dsh plugin --profile desktop add ./dsh-bot-0.1.0.tgz
 /bot root
 ```
 
-独立 CLI：
+Bot 会话会建在所属工作区，消息通过 `agent.followup()` 交给 Agent，插件等待 `agent.whenIdle()` 后再从 Session 日志读取助手文本。
+
+独立 CLI（注册表、总机、UI 预览；对话会报告没有模型运行时）：
 
 ```bash
 npm run serve --workspace dsh-bot
@@ -92,6 +94,7 @@ npx dsh-bot send "你好"
 - **会话出现在「未分组会话」**：本插件在无法通过 `workspaceRegistry` 入组时拒绝创建会话。请确认工作区目录存在，且宿主提供 `workspaceRegistry`。
 - **面板无法加载**：确认插件已启用，且 `/api/dsh-bot/status` 可访问。
 - **悬浮球连不上**：先启动 `dsh-bot`，并保持 `wsHost` 为回环地址。
+- **对话提示没有 DSH 模型运行时**：当前连的是独立 CLI/服务。请在 DSH 中安装插件，并从 Bot 总机、`/bot` 或 DSH 工具发消息。独立进程不托管模型。
 
 ## 开发
 

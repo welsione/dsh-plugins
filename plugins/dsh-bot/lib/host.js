@@ -42,7 +42,7 @@ export async function createBotHost(options = {}) {
   const config = resolveConfig(options.config ?? {}, { profileDir: profileDirOf(ctx) })
   const registry = createBotRegistry({ dataDir: config.dataDir, rootWorkspace: config.rootWorkspace })
   if (config.createRootOnStart) registry.ensureRoot()
-  const runtime = createBotRuntime({ registry, config, ctx, generateReply: options.generateReply, now: options.now })
+  const runtime = createBotRuntime({ registry, config, ctx, now: options.now, turnTimeoutMs: options.turnTimeoutMs })
 
   const api = createApiHandler(runtime)
   let ws

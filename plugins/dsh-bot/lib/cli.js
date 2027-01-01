@@ -42,6 +42,7 @@ async function main() {
   if (command === 'serve') {
     process.stdout.write('dsh-bot listening on ws://' + host.config.wsHost + ':' + host.config.wsPort + '\n')
     process.stdout.write('Text clients can connect directly. Orb is optional.\n')
+    process.stdout.write('Model replies require the plugin running inside DSH. This standalone server will refuse chat turns instead of echoing input.\n')
     const shutdown = async () => {
       await host.close()
       process.exit(0)
@@ -59,8 +60,13 @@ async function main() {
       await host.close()
       return
     }
-    const result = await host.runtime.handleUserText(text, { source: 'cli' })
-    process.stdout.write((result.text ?? JSON.stringify(result, null, 2)) + '\n')
+    try {
+      const result = await host.runtime.handleUserText(text, { source: 'cli' })
+      process.stdout.write((result.text ?? JSON.stringify(result, null, 2)) + '\n')
+    } catch (error) {
+      process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n')
+      process.exitCode = 1
+    }
     await host.close()
     return
   }
