@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "子 Agent 套件",
+    "description": "统一安装并管理 Codex / Antigravity / Pi / ZCode 子 Agent 与 delegate 路由，保留独立插件兼容。"
+  }
+}

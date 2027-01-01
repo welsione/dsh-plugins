@@ -1,0 +1,76 @@
+{
+  "name": "dsh-subagent-suite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "统一安装的子 Agent 套件：模块化集成 Codex / Antigravity / Pi / ZCode Provider、delegate 委派路由、任务/用量与统一设置页。保留现有独立插件兼容。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "subagent",
+    "router"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/welsione/dsh-plugins.git",
+    "directory": "plugins/dsh-subagent-suite"
+  },
+  "homepage": "https://github.com/welsione/dsh-plugins/tree/main/plugins/dsh-subagent-suite#readme",
+  "bugs": {
+    "url": "https://github.com/welsione/dsh-plugins/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "src",
+    "assets",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.20.1",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-subagent": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-error": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-timeout": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-brand": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-sdk-protocol": "0.4.0-rc.1",
+    "@openai/codex": "0.180.0"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
+    "build:client": "node scripts/build-client.mjs",
+    "pack:check": "npm pack --dry-run"
+  }
+}

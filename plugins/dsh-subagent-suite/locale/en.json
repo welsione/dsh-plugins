@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Subagent suite",
+    "description": "One install surface for Codex / Antigravity / Pi / ZCode subagent providers and delegate routing, compatible with standalone plugins."
+  }
+}

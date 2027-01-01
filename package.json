@@ -28,6 +28,8 @@
     "pack:mmx-bridge": "npm pack --workspace dsh-mmx-bridge",
     "test:sidechat-pro": "npm test --workspace dsh-sidechat-pro",
     "pack:sidechat-pro": "npm pack --workspace dsh-sidechat-pro",
+    "test:subagent-suite": "npm test --workspace dsh-subagent-suite",
+    "pack:subagent-suite": "npm pack --workspace dsh-subagent-suite",
     "dsh-upgrade:detect": "node scripts/dsh-upgrade/detect.mjs",
     "dsh-upgrade:prepare": "node scripts/dsh-upgrade/prepare.mjs",
     "dsh-upgrade:validate": "node scripts/dsh-upgrade/validate.mjs",

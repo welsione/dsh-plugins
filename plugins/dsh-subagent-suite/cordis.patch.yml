@@ -1,0 +1,13 @@
+# dsh-subagent-suite — unified install surface for subagent providers + router.
+# Provider adapters are internal modules; standalone provider/router plugins remain supported.
+- insert:
+    - id: subagent-suite
+      name: dsh-subagent-suite
+      config:
+        routerEnabled: true
+        routerMode: managed
+        providers:
+          codex: { enabled: false }
+          antigravity: { enabled: false }
+          pi: { enabled: false }
+          zcode: { enabled: false }
