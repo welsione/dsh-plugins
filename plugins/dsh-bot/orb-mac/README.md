@@ -1,0 +1,43 @@
+# DSH Bot Mac floating orb
+
+Optional pure-visual client for `dsh-bot`. The plugin itself works fully through text in DSH, the CLI, and WebSocket clients; this orb is only a floating display.
+
+The orb surface has no labels, badges, captions, or chat bubbles. Bot identity is color, aura, and core geometry. State is motion:
+
+- `idle`: slow breathing
+- `listening`: inward contraction
+- `thinking` / `working`: orbital particles
+- `speaking`: harmonic glow
+- `confirming`: amber pulse
+
+Text controls live only in the right-click menu.
+
+## Requirements
+
+- macOS 13+ on Apple Silicon
+- Swift 5.9+
+- `dsh-bot` listening on `ws://127.0.0.1:17890`
+
+## Build and run
+
+From the repository root:
+
+```bash
+npm run serve --workspace dsh-bot
+```
+
+In another terminal:
+
+```bash
+cd plugins/dsh-bot/orb-mac
+swift build -c release
+.build/release/DSHOrb
+```
+
+The window is transparent, borderless, draggable, and always on top. Right-click the orb to switch bots, send a test line, approve or reject a confirmation, simulate a state, inspect the last event, or quit.
+
+## Browser preview
+
+Open `orb-preview.html` in any browser while the server is running. The default view is the orb only. Right-click or open the collapsed corner panel for the same debug controls.
+
+If the server uses another port, change the WebSocket URL in `OrbClient.swift` and `orb-preview.html`.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Bot",
+    "description": "First-class root and workspace Bots with a text switchboard, async delegation, safety confirmation, and a local WebSocket protocol. The floating orb is optional."
+  }
+}

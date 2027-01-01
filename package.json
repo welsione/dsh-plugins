@@ -30,6 +30,8 @@
     "pack:sidechat-pro": "npm pack --workspace dsh-sidechat-pro",
     "test:subagent-suite": "npm test --workspace dsh-subagent-suite",
     "pack:subagent-suite": "npm pack --workspace dsh-subagent-suite",
+    "test:bot": "npm test --workspace dsh-bot",
+    "pack:bot": "npm pack --workspace dsh-bot",
     "dsh-upgrade:detect": "node scripts/dsh-upgrade/detect.mjs",
     "dsh-upgrade:prepare": "node scripts/dsh-upgrade/prepare.mjs",
     "dsh-upgrade:validate": "node scripts/dsh-upgrade/validate.mjs",

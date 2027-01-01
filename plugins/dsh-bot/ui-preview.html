@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>dsh-bot UI preview</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; height: 100%; background: #0f141f; color: #e8eefc; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    #app { height: 100%; max-width: 420px; margin: 0 auto; border-left: 1px solid #ffffff14; border-right: 1px solid #ffffff14; }
+    .dsh-bot-panel { display:flex; flex-direction:column; height:100%; min-height:0; }
+    .dsh-bot-top { display:flex; align-items:center; gap:10px; padding:12px 14px 8px; }
+    .dsh-bot-top-copy { min-width:0; flex:1; }
+    .dsh-bot-kicker { font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#93a0b8; }
+    .dsh-bot-title { font-size:15px; font-weight:600; }
+    .dsh-bot-btn { border:0; cursor:pointer; font:inherit; color:inherit; padding:6px 10px; border-radius:999px; background:#ffffff14; font-size:12px; }
+    .dsh-bot-btn.is-primary { background:#4D6BFE; color:#fff; }
+    .dsh-bot-btn.is-danger { color:#fb7185; }
+    .dsh-bot-stage { padding:4px 14px 10px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+    .dsh-bot-rootcard { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:16px; background:#ffffff0a; border:0.5px solid #ffffff1f; cursor:pointer; color:inherit; width:100%; text-align:left; }
+    .dsh-bot-rootcard.is-active { box-shadow:0 0 0 1.5px var(--bot-color, #4D6BFE); }
+    .dsh-bot-group-label { font-size:11px; color:#93a0b8; }
+    .dsh-bot-row { display:flex; gap:10px; flex-wrap:wrap; }
+    .dsh-bot-chip { display:flex; flex-direction:column; align-items:center; gap:6px; width:72px; padding:6px 4px; border:0; background:transparent; cursor:pointer; color:inherit; }
+    .dsh-bot-chip-name { max-width:72px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#b7c2d6; }
+    .dsh-bot-orb { position:relative; width:var(--orb-size, 44px); height:var(--orb-size, 44px); border-radius:50%; flex:none; display:inline-block; }
+    .dsh-bot-orb-core, .dsh-bot-orb-ring, .dsh-bot-orb-aura { position:absolute; border-radius:50%; }
+    .dsh-bot-orb-core { inset:18%; background:radial-gradient(circle at 32% 28%, #fff 0%, var(--bot-color, #4D6BFE) 42%, #0b1220 100%); box-shadow:0 0 16px color-mix(in srgb, var(--bot-color, #4D6BFE) 55%, transparent); }
+    .dsh-bot-orb-ring { inset:0; border:1.5px solid color-mix(in srgb, var(--bot-color, #4D6BFE) 70%, transparent); }
+    .dsh-bot-orb-aura { inset:-18%; background:radial-gradient(circle, color-mix(in srgb, var(--bot-color, #4D6BFE) 35%, transparent), transparent 70%); }
+    .dsh-bot-orb[data-state="idle"] .dsh-bot-orb-core { animation:dsh-bot-breathe 3.2s ease-in-out infinite; }
+    .dsh-bot-orb[data-state="listening"] .dsh-bot-orb-ring { animation:dsh-bot-listen 1.1s ease-in-out infinite; }
+    .dsh-bot-orb[data-state="thinking"] .dsh-bot-orb-ring, .dsh-bot-orb[data-state="working"] .dsh-bot-orb-ring { animation:dsh-bot-spin 1.4s linear infinite; border-style:dashed; }
+    .dsh-bot-orb[data-state="speaking"] .dsh-bot-orb-core { animation:dsh-bot-speak .7s ease-in-out infinite; }
+    .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-aura { background:radial-gradient(circle, rgba(245,158,11,.7), transparent 70%); animation:dsh-bot-alert 1s ease-in-out infinite; }
+    .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-ring { border-color:#f59e0b; }
+    .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-core { background:radial-gradient(circle at 32% 28%, #fff 0%, #f59e0b 42%, #92400e 100%); }
+    .dsh-bot-orb.is-active .dsh-bot-orb-ring { box-shadow:0 0 0 3px color-mix(in srgb, var(--bot-color, #4D6BFE) 28%, transparent); }
+    .dsh-bot-confirm { margin:0 14px 8px; padding:10px 12px; border-radius:14px; background:rgba(245,158,11,.14); display:flex; gap:10px; align-items:center; }
+    .dsh-bot-chat { flex:1; min-height:0; display:flex; flex-direction:column; border-top:0.5px solid #ffffff22; }
+    .dsh-bot-log { flex:1; overflow:auto; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+    .dsh-bot-msg { max-width:92%; padding:8px 10px; border-radius:12px; white-space:pre-wrap; }
+    .dsh-bot-msg.is-user { align-self:flex-end; background:#4D6BFE; }
+    .dsh-bot-msg.is-assistant { align-self:flex-start; background:#ffffff10; }
+    .dsh-bot-composer { display:flex; gap:8px; padding:10px 12px 12px; }
+    .dsh-bot-input { flex:1; min-height:38px; border-radius:12px; border:0.5px solid #ffffff22; background:transparent; color:inherit; padding:8px 10px; font:inherit; }
+    @keyframes dsh-bot-breathe { 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.06);} }
+    @keyframes dsh-bot-listen { 0%,100%{ transform:scale(1);} 50%{ transform:scale(.86);} }
+    @keyframes dsh-bot-spin { to { transform:rotate(360deg);} }
+    @keyframes dsh-bot-speak { 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.08);} }
+    @keyframes dsh-bot-alert { 0%,100%{ opacity:.45;} 50%{ opacity:1;} }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const API = (location.protocol === 'file:' ? 'http://127.0.0.1:17890' : '') + '/api/dsh-bot';
+    const app = document.getElementById('app');
+    let status = null;
+    function orb(bot, state, active, size) {
+      return `<span class="dsh-bot-orb${active ? ' is-active' : ''}" data-state="${state || 'idle'}" style="--bot-color:${bot?.themeColor || '#4D6BFE'};--orb-size:${size || 44}px"><span class="dsh-bot-orb-aura"></span><span class="dsh-bot-orb-ring"></span><span class="dsh-bot-orb-core"></span></span>`;
+    }
+    async function call(path, body) {
+      const res = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+      const payload = await res.json();
+      status = payload.status;
+      render();
+    }
+    function render() {
+      const draft = app.querySelector('#draft')?.value ?? '';
+      const focused = document.activeElement && document.activeElement.id === 'draft';
+      if (!status) { app.innerHTML = '<div class="dsh-bot-panel" style="padding:16px">Loading…</div>'; return; }
+      const root = status.bots.find((b) => b.tier === 'root');
+      const groups = {};
+      for (const bot of status.bots.filter((b) => b.tier === 'workspace')) (groups[bot.workspace] ||= []).push(bot);
+      const active = status.activeBot;
+      app.innerHTML = `<div class="dsh-bot-panel">
+        <div class="dsh-bot-top">${orb(active, status.state, true, 36)}<div class="dsh-bot-top-copy"><div class="dsh-bot-kicker">Bot 总机</div><div class="dsh-bot-title">${active.name}</div></div>
+        ${active.tier !== 'root' ? '<button class="dsh-bot-btn" id="root">回到总机</button>' : ''}
+        <button class="dsh-bot-btn is-primary" id="create">新建 Bot</button></div>
+        <div class="dsh-bot-stage">
+          <button class="dsh-bot-rootcard${active.id === root.id ? ' is-active' : ''}" style="--bot-color:${root.themeColor}" data-switch="${root.id}">${orb(root, active.id === root.id ? status.state : 'idle', active.id === root.id, 52)}<div><div class="dsh-bot-title">${root.name}</div><div class="dsh-bot-kicker">总机</div></div></button>
+          ${Object.entries(groups).map(([ws, bots]) => `<div><div class="dsh-bot-group-label">${ws.split('/').pop()}</div><div class="dsh-bot-row">${bots.map((bot) => `<button class="dsh-bot-chip" data-switch="${bot.id}">${orb(bot, active.id === bot.id ? status.state : 'idle', active.id === bot.id)}<span class="dsh-bot-chip-name">${bot.name}</span></button>`).join('')}</div></div>`).join('')}
+        </div>
+        ${(status.pendingConfirmations || []).map((item) => `<div class="dsh-bot-confirm">${orb(status.bots.find((b) => b.id === item.botId), 'confirming', false, 28)}<div style="flex:1">${item.action?.text || ''}</div><button class="dsh-bot-btn is-primary" data-confirm="${item.id}" data-decision="approve">批准</button><button class="dsh-bot-btn is-danger" data-confirm="${item.id}" data-decision="reject">拒绝</button></div>`).join('')}
+        <div class="dsh-bot-chat"><div class="dsh-bot-log">${(status.activeTranscript || []).map((m) => `<div class="dsh-bot-msg ${m.role === 'user' ? 'is-user' : 'is-assistant'}">${m.text}</div>`).join('') || '<div class="dsh-bot-kicker">向当前 Bot 发送一条文本消息。</div>'}</div>
+        <form class="dsh-bot-composer" id="chat"><input class="dsh-bot-input" id="draft" placeholder="输入消息，或 /bot help" /><button class="dsh-bot-btn is-primary">发送</button></form></div>
+      </div>`;
+      app.querySelectorAll('[data-switch]').forEach((el) => el.onclick = () => call('/switch', { target: el.dataset.switch }));
+      app.querySelector('#root')?.addEventListener('click', () => call('/root', {}));
+      app.querySelector('#create')?.addEventListener('click', async () => {
+        const id = prompt('Bot id'); const workspace = prompt('Absolute workspace path');
+        if (id && workspace) await call('/create', { id, name: id, workspace, persona: { themeColor: '#22C55E' } });
+      });
+      app.querySelectorAll('[data-confirm]').forEach((el) => el.onclick = () => call('/confirm', { id: el.dataset.confirm, decision: el.dataset.decision }));
+      const input = app.querySelector('#draft');
+      if (input) {
+        input.value = draft;
+        if (focused) input.focus();
+      }
+      app.querySelector('#chat').onsubmit = async (event) => {
+        event.preventDefault();
+        const text = app.querySelector('#draft').value.trim();
+        if (text) {
+          app.querySelector('#draft').value = '';
+          await call('/chat', { text });
+        }
+      };
+    }
+    async function refresh() {
+      const res = await fetch(API + '/status');
+      status = (await res.json()).status;
+      render();
+    }
+    refresh();
+    setInterval(refresh, 800);
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Profile layer of dsh-bot.
+# Override by row id in the profile's cordis.patch.yml:
+#   - id: dsh-bot
+#     config: { wsPort: 17890, idleFallbackMs: 300000 }
+- insert:
+    - id: dsh-bot
+      name: dsh-bot
+      config:
+        dataDir: ''
+        rootWorkspace: ''
+        wsHost: '127.0.0.1'
+        wsPort: 17890
+        idleFallbackMs: 300000
+        autoStartWs: true
+        createRootOnStart: true
