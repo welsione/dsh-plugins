@@ -15,21 +15,17 @@ struct PendingConfirm: Equatable {
 }
 
 @MainActor
-final class OrbClient: ObservableObject {
-    @Published var state: String = "idle"
-    @Published var bot = BotMeta()
-    @Published var bots: [BotMeta] = []
-    @Published var amplitude: Double = 0.35
-    @Published var connected = false
-    @Published var pending: PendingConfirm?
-    @Published var lastEvent: String = ""
+final class OrbClient {
+    var state: String = "idle" { didSet { onChange?() } }
+    var bot = BotMeta() { didSet { onChange?() } }
+    var bots: [BotMeta] = [] { didSet { onChange?() } }
+    var amplitude: Double = 0.35 { didSet { onChange?() } }
+    var connected = false { didSet { onChange?() } }
+    var pending: PendingConfirm? { didSet { onChange?() } }
+    var lastEvent: String = "" { didSet { onChange?() } }
+    var onChange: (() -> Void)?
 
     private var task: URLSessionWebSocketTask?
-    private let url: URL
-
-    init(url: URL = URL(string: "ws://127.0.0.1:17890")!) {
-        self.url = url
-    }
 
     func connect() {
         disconnect()
@@ -38,10 +34,11 @@ final class OrbClient: ObservableObject {
 
     private func connectAuthorized() async {
         do {
+            let endpoint = Self.resolveEndpoint()
             var bootstrap = URLComponents()
             bootstrap.scheme = "http"
-            bootstrap.host = url.host ?? "127.0.0.1"
-            bootstrap.port = url.port ?? 17890
+            bootstrap.host = endpoint.host
+            bootstrap.port = endpoint.port
             bootstrap.path = "/api/dsh-bot/session"
             let (data, response) = try await URLSession.shared.data(from: bootstrap.url!)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200,
@@ -52,8 +49,8 @@ final class OrbClient: ObservableObject {
             }
             var socket = URLComponents()
             socket.scheme = "ws"
-            socket.host = url.host ?? "127.0.0.1"
-            socket.port = url.port ?? 17890
+            socket.host = endpoint.host
+            socket.port = endpoint.port
             socket.path = "/"
             socket.queryItems = [URLQueryItem(name: "token", value: token)]
             let session = URLSession(configuration: .default)
@@ -149,5 +146,22 @@ final class OrbClient: ObservableObject {
             voiceId: raw["voiceId"] as? String ?? "default",
             avatarId: raw["avatarId"] as? String ?? "orb"
         )
+    }
+
+    private static func resolveEndpoint() -> (host: String, port: Int) {
+        let env = ProcessInfo.processInfo.environment
+        if let raw = env["DSH_BOT_PORT"], let port = Int(raw) {
+            return ("127.0.0.1", port)
+        }
+        let home = env["DSH_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? (NSHomeDirectory() as NSString).appendingPathComponent(".dsh")
+        let file = (home as NSString).appendingPathComponent("dsh-bot/local-host.json")
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: file)),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let port = json["port"] as? Int {
+            let host = json["host"] as? String ?? "127.0.0.1"
+            return (host, port)
+        }
+        return ("127.0.0.1", 17890)
     }
 }

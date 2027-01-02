@@ -9,7 +9,7 @@ import { createBotCommand } from '../lib/commands-contract.js'
 import { activateBoundSession } from '../lib/session-binding.js'
 import { createBotHost } from '../lib/host.js'
 import { describeSessionGrouping } from '../lib/session-binding.js'
-import { cleanup, createMockDsh, makeRuntime, tempDir } from './helpers.mjs'
+import { cleanup, createMockDsh, makeRuntime, tempDir, waitFor } from './helpers.mjs'
 
 function provide(ctx, name, value) {
   ctx.provide(name, value)
@@ -145,7 +145,7 @@ test('real @deepseek-ai/dsh-commands rejects execute-only registration and accep
   }
 })
 
-test('first and subsequent turns resume with resumeSessionId and stay workspace-grouped', async () => {
+test('first and subsequent turns reuse the live session handle and stay workspace-grouped', async () => {
   const dir = tempDir()
   const mock = createMockDsh({ modelReply: (text) => 'turn:' + text })
   const { registry, runtime } = makeRuntime(dir, { ctx: mock.ctx })
@@ -155,12 +155,36 @@ test('first and subsequent turns resume with resumeSessionId and stay workspace-
     const sessionId = registry.getRoot().sessionId
     assert.equal(typeof sessionId, 'string')
     assert.equal(describeSessionGrouping(mock.workspaceRegistry, sessionId).ungrouped, false)
+    assert.equal(mock.created[0].agentOptions.provider, 'deepseek')
+    assert.equal(mock.created[0].agentOptions.model, 'deepseek-chat')
 
     const second = await runtime.handleUserText('second message', { source: 'test' })
     assert.equal(second.text, 'turn:second message')
     assert.equal(registry.getRoot().sessionId, sessionId)
-    assert.equal(mock.resumed.includes(sessionId), true)
+    assert.deepEqual(mock.resumed, [])
     assert.equal(describeSessionGrouping(mock.workspaceRegistry, sessionId).ungrouped, false)
+  } finally {
+    await runtime.dispose()
+    cleanup(dir)
+  }
+})
+
+test('delegated tasks reuse an open parent session and do not resume a live write handle', async () => {
+  const dir = tempDir()
+  const mock = createMockDsh({ modelReply: (text) => 'task:' + text })
+  const { registry, runtime } = makeRuntime(dir, { ctx: mock.ctx })
+  try {
+    registry.create({ id: 'worker', name: 'Worker', workspace: join(dir, 'worker') })
+    await runtime.handleUserText('please draft a short note', { source: 'test' })
+    const started = await runtime.executeCommand({ kind: 'dispatch', bot: 'worker', task: 'write the note' })
+    const done = await waitFor(() => {
+      const task = runtime.delegation.get(started.task.id)
+      return task.status === 'completed' || task.status === 'failed' ? task : undefined
+    })
+    assert.equal(done.status, 'completed')
+    assert.equal(done.result.text, 'task:write the note')
+    assert.deepEqual(mock.resumed, [])
+    assert.equal(describeSessionGrouping(mock.workspaceRegistry, registry.getRoot().sessionId).ungrouped, false)
   } finally {
     await runtime.dispose()
     cleanup(dir)
@@ -176,6 +200,11 @@ test('session restoration after restart calls agents.resume({ resumeSessionId })
       ctx: mock.ctx,
       bot: { id: 'alpha', name: 'Alpha', tier: 'workspace', workspace, sessionId: null },
     })
+    await assert.rejects(
+      () => mock.ctx.get('agents').resume({ resumeSessionId: created.sessionId }),
+      /already owned by an active write handle/,
+    )
+    mock.closeLiveAgents()
     const restored = await activateBoundSession({
       ctx: mock.ctx,
       bot: { id: 'alpha', name: 'Alpha', tier: 'workspace', workspace, sessionId: created.sessionId },
@@ -183,7 +212,8 @@ test('session restoration after restart calls agents.resume({ resumeSessionId })
     })
     assert.equal(restored.created, false)
     assert.equal(restored.sessionId, created.sessionId)
-    assert.deepEqual(mock.resumed, [created.sessionId])
+    assert.deepEqual(mock.resumed.map((item) => item.sessionId), [created.sessionId])
+    assert.equal(mock.resumed[0].agentOptions.model, 'deepseek-chat')
     assert.equal(describeSessionGrouping(mock.workspaceRegistry, created.sessionId).ungrouped, false)
     await assert.rejects(() => mock.ctx.get('agents').resume({ sessionId: created.sessionId }), /resumeSessionId/)
   } finally {

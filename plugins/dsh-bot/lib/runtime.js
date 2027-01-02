@@ -183,8 +183,18 @@ export function createBotRuntime(options) {
     return { ...activated, grouping }
   }
 
+  const sessionTurns = new Map()
+
+  function withSessionTurn(sessionId, task) {
+    const previous = sessionTurns.get(sessionId) ?? Promise.resolve()
+    const next = previous.then(task, task)
+    sessionTurns.set(sessionId, next.then(() => undefined, () => undefined))
+    return next
+  }
+
   async function runModelTurn(bot, text, context) {
-    return await runDshConversationTurn({
+    const sessionId = context.session.sessionId
+    return await withSessionTurn(sessionId, () => runDshConversationTurn({
       ctx,
       bot,
       session: context.session,
@@ -194,7 +204,7 @@ export function createBotRuntime(options) {
       onDelta(delta, assembled) {
         emit(outbound('text_delta', { botId: bot.id, delta, text: assembled, taskId: context.taskId ?? null }))
       },
-    })
+    }))
   }
 
   async function streamReply(bot, text, context) {

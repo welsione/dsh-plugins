@@ -20,6 +20,46 @@ import { mkdirSync, realpathSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { BotError, messageOf } from './errors.js'
 import { serviceOf } from './cordis-services.js'
+import { resolveAgentOptions } from './model-options.js'
+
+/** Live Agent handles owned by this process, keyed by Session id. */
+const liveHandles = new Map()
+
+function rememberHandle(sessionId, handle) {
+  if (handle !== undefined && handle !== null) liveHandles.set(sessionId, handle)
+  return handle
+}
+
+function forgetHandle(sessionId) {
+  liveHandles.delete(sessionId)
+}
+
+/**
+ * Return the in-memory agent handle when the Session is already open.
+ * Resume must not run while that write handle is still active.
+ * @param {any} agents
+ * @param {string} sessionId
+ */
+export function liveSessionHandle(agents, sessionId) {
+  const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
+  if (agent === undefined || agent === null) {
+    liveHandles.delete(sessionId)
+    return undefined
+  }
+  const cached = liveHandles.get(sessionId)
+  if (cached?.agent === agent && typeof cached.agent.followup === 'function') return cached
+  if (typeof agent.followup === 'function') {
+    const handle = { agent, session: agent.session }
+    liveHandles.set(sessionId, handle)
+    return handle
+  }
+  return undefined
+}
+
+function startOptions(ctx) {
+  const agentOptions = resolveAgentOptions(ctx)
+  return agentOptions === undefined ? {} : { agentOptions }
+}
 
 /** Sidebar group key used by DSH for Sessions outside every Workspace. */
 export const UNGROUPED_KEY = ''
@@ -205,7 +245,7 @@ export async function activateBoundSession(options) {
 
   let handle
   try {
-    handle = await agents.create({ sessionId, meta })
+    handle = rememberHandle(sessionId, await agents.create({ sessionId, meta, ...startOptions(ctx) }))
   } catch (error) {
     throw new BotError('SESSION_CREATE_FAILED', 'failed to create Bot session: ' + messageOf(error))
   }
@@ -214,6 +254,7 @@ export async function activateBoundSession(options) {
     await flushSession(sessions, handle)
     await attachAndVerify(registry, ensured.workspace, sessionId)
   } catch (error) {
+    forgetHandle(sessionId)
     try { await handle?.dispose?.() } catch { /* rollback best effort */ }
     throw error instanceof BotError ? error : new BotError('SESSION_BIND_FAILED', messageOf(error))
   }
@@ -254,13 +295,11 @@ async function restoreExistingSession(options) {
     })
   }
 
-  let handle
-  if (typeof agents.resume === 'function') {
-    handle = await agents.resume({ resumeSessionId: sessionId })
-  } else if (typeof agents.get === 'function' && agents.get(sessionId)) {
-    handle = { agent: agents.get(sessionId) }
-  } else if (typeof agents.create === 'function') {
-    handle = await agents.create({
+  let handle = liveSessionHandle(agents, sessionId)
+  if (handle === undefined && typeof agents.resume === 'function') {
+    handle = rememberHandle(sessionId, await agents.resume({ resumeSessionId: sessionId, ...startOptions(options.ctx) }))
+  } else if (handle === undefined && typeof agents.create === 'function') {
+    handle = rememberHandle(sessionId, await agents.create({
       sessionId,
       meta: {
         cwd,
@@ -268,7 +307,8 @@ async function restoreExistingSession(options) {
           ? { origin: 'subagent', parentSession: options.parentSessionId ?? options.bot.sessionId }
           : {}),
       },
-    })
+      ...startOptions(options.ctx),
+    }))
   }
 
   await flushSession(sessions, handle)

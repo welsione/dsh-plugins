@@ -219,13 +219,13 @@ export function createMockDsh(options = {}) {
   }
 
   const agents = {
-    async create({ sessionId, meta }) {
+    async create({ sessionId, meta, agentOptions }) {
       if (options.omitCwd === true) {
         sessions.set(sessionId, attachSessionShape({ id: sessionId, header: { id: sessionId, ...meta, cwd: undefined } }))
       } else {
         sessions.set(sessionId, attachSessionShape({ id: sessionId, header: { id: sessionId, cwd: meta.cwd, origin: meta.origin, parentSession: meta.parentSession } }))
       }
-      created.push({ sessionId, meta })
+      created.push({ sessionId, meta, agentOptions })
       const agent = createAgent(sessionId)
       return {
         agent,
@@ -241,10 +241,13 @@ export function createMockDsh(options = {}) {
       if (typeof sessionId !== 'string' || sessionId === '') {
         throw new Error('agents.resume requires resumeSessionId')
       }
-      resumed.push(sessionId)
+      if (agentsById.has(sessionId)) {
+        throw new Error('session "' + sessionId + '" is already owned by an active write handle')
+      }
+      resumed.push({ sessionId, agentOptions: options.agentOptions })
       const session = sessions.get(sessionId)
       if (session === undefined) throw new Error('missing session')
-      const agent = agentsById.get(sessionId) ?? createAgent(sessionId)
+      const agent = createAgent(sessionId)
       return { agent, session }
     },
   }
@@ -263,12 +266,18 @@ export function createMockDsh(options = {}) {
       },
     },
     workspaceRegistry: options.omitRegistry === true ? undefined : workspaceRegistry,
+    agentDefaultModel: {
+      currentSelection() {
+        return options.defaultModel ?? { provider: 'deepseek', model: 'deepseek-chat' }
+      },
+    },
     get(name) {
       if (name === 'workspaceRegistry') return this.workspaceRegistry
       if (name === 'agents') return agents
       if (name === 'sessions') return this.sessions
       if (name === 'sessionPersistence') return this.sessionPersistence
       if (name === 'profileContext') return options.profileContext
+      if (name === 'agentDefaultModel') return this.agentDefaultModel
       return undefined
     },
     on(event, listener) {
@@ -283,7 +292,11 @@ export function createMockDsh(options = {}) {
     },
   }
 
-  return { ctx, workspaces, sessions, created, resumed, workspaceRegistry }
+  function closeLiveAgents() {
+    agentsById.clear()
+  }
+
+  return { ctx, workspaces, sessions, created, resumed, workspaceRegistry, closeLiveAgents }
 }
 
 export async function waitFor(predicate, timeoutMs = 2000) {

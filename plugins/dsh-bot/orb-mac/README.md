@@ -15,8 +15,8 @@ Text controls live only in the right-click menu.
 ## Requirements
 
 - macOS 13+ on Apple Silicon
-- Swift 5.9+
-- `dsh-bot` listening on `ws://127.0.0.1:17890`
+- Swift 5.9+ from Xcode Command Line Tools; full Xcode is not required
+- `dsh-bot` listening on loopback. The orb reads `$DSH_HOME/dsh-bot/local-host.json` (or `~/.dsh/dsh-bot/local-host.json`) and falls back to `ws://127.0.0.1:17890`
 
 ## Build and run
 
@@ -40,4 +40,4 @@ The window is transparent, borderless, draggable, and always on top. Right-click
 
 Open `orb-preview.html` in any browser while the server is running. The default view is the orb only. Right-click or open the collapsed corner panel for the same debug controls.
 
-If the server uses another port, change the WebSocket URL in `OrbClient.swift` and `orb-preview.html`.
+If the server uses another port, set `DSH_BOT_PORT` or open the preview from the bound host. The AppKit orb has no SwiftUI dependency, so `swift build -c release` works with Command Line Tools alone.

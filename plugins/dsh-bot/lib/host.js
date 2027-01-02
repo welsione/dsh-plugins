@@ -4,7 +4,7 @@
  * @module dsh-bot/host
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveConfig } from './config.js'
@@ -50,10 +50,11 @@ export async function createBotHost(options = {}) {
 
   const api = createApiHandler(runtime)
   let ws
+  let hostError
   if (options.startWs ?? config.autoStartWs) {
-    ws = createWebSocketServer({
+    const serverOptions = (port) => ({
       host: config.wsHost,
-      port: config.wsPort,
+      port,
       authorizeUpgrade(req) {
         return authorizeRequest(req, token, { requireToken: true })
       },
@@ -125,9 +126,35 @@ export async function createBotHost(options = {}) {
         }
       },
     })
-    runtime.onEvent((event) => ws.broadcast(event))
-    const address = await ws.listen()
-    config.wsPort = address.port
+    const preferred = config.wsPort
+    const candidates = preferred === 0
+      ? [0]
+      : [preferred, ...Array.from({ length: 10 }, (_, index) => preferred + index + 1), 0]
+    for (const port of candidates) {
+      const candidate = createWebSocketServer(serverOptions(port))
+      try {
+        const address = await candidate.listen()
+        ws = candidate
+        config.wsPort = address.port
+        hostError = undefined
+        break
+      } catch (error) {
+        hostError = error
+        try { await candidate.close() } catch { /* the failed listener may already be closed */ }
+        if (error?.code !== 'EADDRINUSE' && error?.code !== 'EACCES') break
+      }
+    }
+    if (ws !== undefined) {
+      runtime.onEvent((event) => ws.broadcast(event))
+      try {
+        writeFileSync(join(config.dataDir, 'local-host.json'), JSON.stringify({
+          host: config.wsHost,
+          port: config.wsPort,
+        }) + '\n', { mode: 0o600 })
+      } catch { /* discovery file is best effort */ }
+    } else {
+      ctx?.logger?.warn?.('dsh-bot local host unavailable: ' + (hostError?.message ?? 'listen failed'))
+    }
   }
 
   return {
@@ -135,6 +162,7 @@ export async function createBotHost(options = {}) {
     registry,
     runtime,
     ws,
+    hostError,
     authToken: token,
     async close() {
       await runtime.dispose()
