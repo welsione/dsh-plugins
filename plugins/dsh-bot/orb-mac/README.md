@@ -16,7 +16,7 @@ Text controls live only in the right-click menu.
 
 - macOS 13+ on Apple Silicon
 - Swift 5.9+ from Xcode Command Line Tools; full Xcode is not required
-- `dsh-bot` listening on loopback. The orb reads `$DSH_HOME/dsh-bot/local-host.json` (or `~/.dsh/dsh-bot/local-host.json`) and falls back to `ws://127.0.0.1:17890`
+- `dsh-bot` listening on loopback. The orb checks `DSH_BOT_DATA_DIR` / `DSH_BOT_HOST` / `DSH_BOT_PORT` / `DSH_BOT_TOKEN`, then the newest `$DSH_HOME/profiles/*/dsh-bot/local-host.json`, then `$DSH_HOME/dsh-bot` and `~/.dsh/dsh-bot`, and falls back to `ws://127.0.0.1:17890`
 
 ## Build and run
 

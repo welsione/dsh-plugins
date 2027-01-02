@@ -326,6 +326,24 @@ async function restoreExistingSession(options) {
 }
 
 /**
+ * Public, JSON-safe session summary. Live agent handles and Cordis proxies
+ * must never leave the host integration boundary.
+ * @param {object | null | undefined} session
+ */
+export function publicSessionSummary(session) {
+  if (session === undefined || session === null) return null
+  return {
+    sessionId: session.sessionId ?? null,
+    workspaceId: session.workspaceId ?? null,
+    cwd: session.cwd ?? null,
+    created: session.created === true,
+    kind: session.kind ?? 'bot',
+    origin: session.origin ?? null,
+    parentSession: session.parentSession ?? null,
+  }
+}
+
+/**
  * Inspect grouping for tests and diagnostics.
  * @param {any} registry
  * @param {string} sessionId

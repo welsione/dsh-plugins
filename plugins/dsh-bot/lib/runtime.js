@@ -10,7 +10,7 @@ import { HELP_TEXT, parseBotCommand } from './commands.js'
 import { createDelegationHub } from './delegation.js'
 import { buildSummaryRecord, createMemoryStore } from './memory.js'
 import { botPublicMeta, outbound } from './protocol.js'
-import { activateBoundSession, describeSessionGrouping } from './session-binding.js'
+import { activateBoundSession, describeSessionGrouping, publicSessionSummary } from './session-binding.js'
 import { createSafetyGate } from './safety.js'
 import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
@@ -373,7 +373,7 @@ export function createBotRuntime(options) {
       if (machine.state !== 'idle' && machine.state !== 'listening') machine.reset('new_turn')
       setState('listening', 'user_input')
       const result = await streamReply(bot, trimmed, { session, signal: currentAbort.signal })
-      return { ...result, bot: botPublicMeta(bot), session }
+      return { ...result, bot: botPublicMeta(bot), session: publicSessionSummary(session) }
     } catch (error) {
       machine.reset('turn_error')
       emitState('turn_error')

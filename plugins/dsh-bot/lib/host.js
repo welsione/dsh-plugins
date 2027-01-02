@@ -30,8 +30,9 @@ function profileDirOf(ctx) {
 }
 
 function reject(res, decision) {
+  const payload = JSON.stringify({ ok: false, error: { code: decision.code, message: decision.message } })
   res.writeHead(decision.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
-  res.end(JSON.stringify({ ok: false, error: { code: decision.code, message: decision.message } }))
+  res.end(payload)
 }
 
 /**
@@ -77,8 +78,9 @@ export async function createBotHost(options = {}) {
             reject(res, gate)
             return
           }
+          const payload = JSON.stringify({ ok: true, token })
           res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
-          res.end(JSON.stringify({ ok: true, token }))
+          res.end(payload)
           return
         }
         if (isApiPath(req.url)) {
@@ -104,8 +106,9 @@ export async function createBotHost(options = {}) {
           return
         }
         if (path === '/health' || path === '/') {
+          const payload = JSON.stringify({ ok: true, service: 'dsh-bot', clients: clientCount })
           res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ ok: true, service: 'dsh-bot', clients: clientCount }))
+          res.end(payload)
           return
         }
         res.writeHead(426, { 'content-type': 'text/plain; charset=utf-8' })

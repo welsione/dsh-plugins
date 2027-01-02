@@ -218,6 +218,15 @@ export function createMockDsh(options = {}) {
     },
   }
 
+  function strictHandle(handle) {
+    return new Proxy(handle, {
+      get(target, prop, receiver) {
+        if (prop === 'toJSON') throw new Error('cannot get property "toJSON" without inject')
+        return Reflect.get(target, prop, receiver)
+      },
+    })
+  }
+
   const agents = {
     async create({ sessionId, meta, agentOptions }) {
       if (options.omitCwd === true) {
@@ -227,11 +236,11 @@ export function createMockDsh(options = {}) {
       }
       created.push({ sessionId, meta, agentOptions })
       const agent = createAgent(sessionId)
-      return {
+      return strictHandle({
         agent,
         session: sessions.get(sessionId),
         async dispose() { sessions.delete(sessionId); agentsById.delete(sessionId) },
-      }
+      })
     },
     get(sessionId) {
       return agentsById.get(sessionId)
@@ -248,7 +257,7 @@ export function createMockDsh(options = {}) {
       const session = sessions.get(sessionId)
       if (session === undefined) throw new Error('missing session')
       const agent = createAgent(sessionId)
-      return { agent, session }
+      return strictHandle({ agent, session })
     },
   }
 
