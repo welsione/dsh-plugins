@@ -17,7 +17,7 @@ The `emobile_*` MCP tools still perform individual reads and writes. This plugin
 
 ## Compatibility
 
-- DeepSeek Harness `>=0.4.0-rc.2 <0.5.0` (verified on Desktop 0.4.0-rc.2)
+- DeepSeek Harness `>=0.4.0-rc.2 <0.5.0-0 || >=0.4.1-alpha.2 <0.5.0-0` (matrix verified on `0.4.0-rc.2` / `0.4.1-alpha.2`)
 - Node.js ^22.19.0 or >=24.0.0
 - A local [emobile-cli](https://github.com/welsione/emobile-cli) checkout (auto-detected in common locations, or set `emobileCliPath`)
 - EMobile10 desktop client running and signed in

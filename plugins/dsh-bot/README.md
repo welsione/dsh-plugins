@@ -37,7 +37,7 @@ Every Bot session is created in the owning workspace directory and attached thro
 
 | Component | Version |
 |---|---|
-| DeepSeek Harness | `>=0.4.0-rc.2 <0.5.0-0` |
+| DeepSeek Harness | Verified on `0.4.0-rc.2` and `0.4.1-alpha.2` (`validate.mjs` matrix PASS; `engines.dsh` accepts both 0.4 lines) |
 | Node.js | `^22.19.0 \|\| >=24.0.0` |
 
 ## Installation

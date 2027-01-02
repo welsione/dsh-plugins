@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **DSH 0.4.1-alpha.2 审计（无需代码变更）**：核对 `0.4.0-rc.2` → `0.4.1-alpha.2` 的升级指南与源码差异（Cordis 4.3.1 函数插件 effect 校验、`fiber.inject` getter、符号宿主与服务可见性、`api-session/removed` 语义、客户端槽位/会话服务更新），确认 Host `ctx.on('session/event')`、`ctx.systemPrompt.section`、`ctx.tools.register/guard`、`ctx.agents`、`ctx.sessions`、`ctx.inject(['webServer'])` 与 Client `sessions`/`sidebarRight`/`slots` 接口兼容。`npm test` 通过，`validate.mjs` 在 `0.4.0-rc.2` 与 `0.4.1-alpha.2` PASS。
+
 ## 0.11.0
 
 - V3 第六批（AI 助手与多选消息可选择 DSH 会话目标）：

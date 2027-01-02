@@ -33,7 +33,7 @@ final answer returns to the parent conversation.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: real desktop-profile install and `subagent_pi` delegation; `0.4.0-alpha.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`); `engines.dsh` also accepts the 0.4 lines from `0.4.0-alpha.1` and `0.4.1-alpha.1` |
+| DeepSeek Harness | `0.3.0-rc.5`: real desktop-profile install and `subagent_pi` delegation; `0.4.0-alpha.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`); `engines.dsh` also accepts the 0.4 lines from `0.4.0-alpha.1`, `0.4.1-alpha.1` and `0.4.1-alpha.2` |
 | pi CLI | `1.11.0` on macOS; `--print --mode json` JSONL includes `turn_end` / `agent_settled` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platforms | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |

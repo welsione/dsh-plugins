@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **DSH 0.4.1-alpha.2 审计（无需代码变更）**：核对 `0.4.0-rc.2` → `0.4.1-alpha.2` 升级指南与源码差异，确认 Host 使用的 `ctx.agents.create/get`、`ctx.sessions`、`ctx.sessionPersistence.stat/list`、`ctx.agentPresets.resolve/mount`、`ctx.subagents.startActivation`、`ctx.llm.prepareCall`/`llm/stream`、`agent/pre-step` 与 Client `sessions`/`sidebarRight`/`inputTriggers`/`uiWorkspace`/slots 接口均兼容；未使用被移除的 `agentPresets.recompose`、`fiber.inject` 写入、`ctx.reflect` 或旧 `SessionSnapshot.pendingSubmissions` 字段。`npm test` 通过，`validate.mjs` 在 `0.4.0-rc.2` 与 `0.4.1-alpha.2` PASS。
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

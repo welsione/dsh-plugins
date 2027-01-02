@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **DSH 0.4.1-alpha.2 / Cordis 4.3.1 激活修复**：函数插件返回普通对象会被 Cordis 判为 `TypeError: Invalid effect`，导致整个 Suite entry 未激活。`apply()` 现在返回幂等清理函数并把 `state` 访问器挂在其上，`ctx.effect` 生命周期仍为旧版 Cordis（构造函数插件并忽略返回值）保留清理；保留 `apply(...).state()` 调用方式，并新增回归测试覆盖 effect 返回值与重复清理。
+
+### Verified
+
+- Audited against DSH `0.4.1-alpha.2`: suite Host/Client surfaces, provider adapters and router modules match the alpha2 APIs; `npm test` passes, `validate.mjs` passes on `0.4.0-rc.2` and `0.4.1-alpha.2`, and alpha2 startup logs report no unactivated plugin entries.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added

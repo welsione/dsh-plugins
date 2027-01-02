@@ -50,7 +50,7 @@ the monorepo that manages our DSH plugins.
 
 | Component | Verified |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`: desktop-profile install and real `agy` delegation passed (verified through the legacy `/antigravity` command of the earlier router generation); `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` keeps the subagent seam unchanged and only changes Cordis internals/features this provider does not use) |
+| DeepSeek Harness | `0.3.0-rc.5`: desktop-profile install and real `agy` delegation passed (verified through the legacy `/antigravity` command of the earlier router generation); `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`: pack, install, `--dump-config` layer and web profile boot smoke pass (`validate.mjs`; `0.4.0-rc.2` only changes DSH's default file-write permissions; `0.4.1-alpha.1` / `0.4.1-alpha.2` keep the subagent seam unchanged and only change Cordis internals/features this provider does not use) |
 | Antigravity CLI (`agy`) | `1.6.4` on macOS; stream-json events `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` or `>=24.0.0` |
 | Platform | macOS tested; Linux expected to work; Windows lookup is best-effort and untested |

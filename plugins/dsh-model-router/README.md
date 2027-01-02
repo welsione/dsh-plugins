@@ -50,7 +50,7 @@
 ## Compatibility / 兼容性
 
 - `engines.dsh`：`>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`。
-- 已在本仓库验证 DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：隔离安装、层加载、web profile 启动冒烟与 `/api/model-router/*` 端点/设置保存。`0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` 经 `validate.mjs` 验证，插件的相关接口自 `0.4.0-alpha.3` 起没有变化（`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 的 Cordis 内部变更与本插件无关）。
+- 已在本仓库验证 DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`：隔离安装、层加载、web profile 启动冒烟与 `/api/model-router/*` 端点/设置保存。`0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2` 经 `validate.mjs` 验证，插件的相关接口自 `0.4.0-alpha.3` 起没有变化（`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` / `0.4.1-alpha.2` 的 Cordis 内部变更与本插件无关）。
 - Node.js ≥ 22（React 18/19）；同时兼容 0.1.x 的 `SettingsProvider.installSection` 与 0.2+ 的 `SettingsForms`（导出 `Config` 顶层 volatile 字段 + profile 条目 id）。
 
 ## Install / Uninstall · 安装 / 卸载

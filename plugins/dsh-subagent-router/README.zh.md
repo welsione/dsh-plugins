@@ -121,9 +121,9 @@ dsh plugin --profile desktop add ./dsh-subagent-router-0.6.2.tgz
 
 ## 兼容性与验证
 
-- 目标宿主：DSH `0.4.0-rc.2`。`engines.dsh` 为 `>=0.4.0-rc.2 <0.5.0-0`。
-- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router` 覆盖 pack → 独立 profile 安装 → bundle 注册 → dump-config → web 启动冒烟。
-- 仓库测试继续使用本地解析的 DSH `0.4.0-rc.1` 工具包；真实 `rc.2` 宿主安装与启动验证通过。
+- 目标宿主：DSH `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`（矩阵全部通过 `validate.mjs`；`engines.dsh` 同时接受 0.3 与 0.4 版本线）。
+- `node scripts/dsh-upgrade/validate.mjs --version <version> --dsh <DSH CLI> --only dsh-subagent-router` 在矩阵每个版本覆盖 pack → 独立 profile 安装 → bundle 注册 → dump-config → web 启动冒烟。
+- 仓库测试继续使用本地解析的 DSH `0.4.0-rc.1` 工具包；真实矩阵宿主安装与启动验证通过。
 - `npm test --workspace dsh-subagent-router` 覆盖 39 项测试：State v3、并发锁/进程竞争、手工绑定、主 Agent 自动配置与权限边界、权限/CSRF、路由回退、事件时序、原生用量、headless、客户端 bundle。
 
 ### Headless 边界

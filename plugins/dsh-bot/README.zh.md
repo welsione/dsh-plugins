@@ -37,7 +37,7 @@
 
 | 组件 | 版本 |
 |---|---|
-| DeepSeek Harness | `>=0.4.0-rc.2 <0.5.0-0` |
+| DeepSeek Harness | 已验证 `0.4.0-rc.2` 与 `0.4.1-alpha.2`（`validate.mjs` 矩阵全部 PASS；`engines.dsh` 同时接受两条 0.4 版本线） |
 | Node.js | `^22.19.0 \|\| >=24.0.0` |
 
 ## 安装

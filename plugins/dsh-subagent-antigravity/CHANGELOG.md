@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Verified
+
+- Audited against DSH `0.4.1-alpha.2` (no plugin code change): the `@deepseek-ai/dsh-subagent` provider seam (`NO_START_CAPABILITIES`, `assertUsableCwd`, `settleRunResult`, `subprocessRunHandle`, `SubagentProvider.start`), `dsh-subprocess`, `dsh-sdk-protocol`, `dsh-tool-subagent` (`maxDepth: provider-managed`) and `lib/seam.js` are unchanged from `0.4.1-alpha.1`; alpha2 only changes Cordis internals (`fiber.inject` getter, function-effect dispatch, symbol hosts) plus unrelated Host features. `npm test` passes; `validate.mjs` passes on all five matrix versions (`0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-rc.2`, `0.4.1-alpha.1`, `0.4.1-alpha.2`).
+
 ### Added
 
 - Successful results now append a compact `Usage:` diagnostic built from the terminal `result.usage` and `duration_seconds` (model when configured, total/input/output/thinking/cache_read tokens, duration). DSH appends it to the completion notice so model and token spend are visible.

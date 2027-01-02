@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { apply, inject, name } from '../lib/index.js'
 import { TOOL_NAMES } from '../lib/tools.js'
+import { isCordisContext } from '../lib/cordis-services.js'
 import { cleanup, createMockDsh, tempDir } from './helpers.mjs'
 
 test('plugin entry exports identity and registers text tools, prompt, command, and UI API', async () => {
@@ -112,4 +113,14 @@ test('plugin entry bot_chat waits for the DSH agent turn and returns the model r
     await host.close()
     cleanup(dir)
   }
+})
+
+test('isCordisContext recognizes both the symbol hosts and the legacy reflect alias', () => {
+  assert.equal(isCordisContext(undefined), false)
+  assert.equal(isCordisContext(null), false)
+  assert.equal(isCordisContext({}), false)
+  assert.equal(isCordisContext({ get() {} }), false)
+  assert.equal(isCordisContext({ get() {}, reflect: {} }), true)
+  assert.equal(isCordisContext({ get() {}, [Symbol.for('cordis.services')]: {} }), true)
+  assert.equal(isCordisContext({ get() {}, [Symbol.for('cordis.components')]: {} }), true)
 })

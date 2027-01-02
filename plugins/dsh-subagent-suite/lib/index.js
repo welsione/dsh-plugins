@@ -78,9 +78,21 @@ export function apply(ctx, rawConfig = {}) {
     });
   }
 
+  // Cordis 4.3.1 treats function plugins as effects: a plain object return
+  // fails the fiber with `TypeError: Invalid effect`. Return the disposer
+  // itself (the same shape dsh-bot uses) and expose the diagnostic state on
+  // it so module callers and tests keep `apply(...).state()` while older
+  // Cordis versions, which construct function plugins, still clean up via
+  // the registered effect below.
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    manager.dispose();
+  };
   if (typeof ctx.effect === "function") {
-    ctx.effect(() => () => { manager.dispose(); }, "dsh-subagent-suite: lifecycle");
+    ctx.effect(() => dispose, "dsh-subagent-suite: lifecycle");
   }
-
-  return { state };
+  dispose.state = state;
+  return dispose;
 }
