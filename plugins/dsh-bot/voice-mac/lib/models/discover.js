@@ -113,6 +113,7 @@ export function probeRuntimes() {
     python3: commandOk('python3', ['--version']),
     sherpaOnnx: probeSherpaRuntime().available,
     sherpaRuntime: probeSherpaRuntime(),
+    sherpaPython: probeSherpaRuntime().python ?? '',
     kokoro: pythonImport('kokoro') || pythonImport('kokoro_onnx'),
     breeze: pythonImport('mlx') && (pythonImport('breeze_tts') || existsSync(process.env.BREEZE_TTS_ENDPOINT || '')),
     whisper: commandOk(process.env.WHISPER_BIN || 'mlx_whisper', ['--help'])
@@ -224,8 +225,8 @@ function runtimeReady(provider, runtime, modelPath) {
 
 function suggestConfig(discovered) {
   const llmRow = discovered.llm.find((item) => item.available)
-  const asrRow = discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-paraformer')
-    ?? discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-sensevoice')
+  const asrRow = discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-sensevoice')
+    ?? discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-paraformer')
     ?? discovered.asr.find((item) => item.available)
   const ttsRow = discovered.tts.find((item) => item.available && item.provider === 'macos-say')
     ?? discovered.tts.find((item) => item.available)

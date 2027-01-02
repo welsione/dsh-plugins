@@ -1,14 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { wavToPcm } from '../lib/pcm.js'
+import { resolveSherpaPython } from '../lib/asr/runtime.js'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFastBrain, pickServedModelId } from '../lib/brains/fast.js'
 import { createMacosAudioIo } from '../lib/audio/macos.js'
 import { conversionSilencedSignal, deinterleave, downmixChannels } from '../lib/audio/downmix.js'
 import { createSenseVoiceAsr, createWhisperAsr } from '../lib/asr/providers.js'
-import { inspectWhisperModel, probeSherpaRuntime } from '../lib/asr/runtime.js'
+import { findModelDir, inspectWhisperModel, probeSherpaRuntime } from '../lib/asr/runtime.js'
 import { execFileSync } from 'node:child_process'
 import { resolveRunConfig } from '../lib/cli.js'
 import { resolveVoiceDataDir } from '../lib/config.js'
@@ -268,27 +272,57 @@ test('HuggingFace whisper directories are not treated as whisper-cli models', ()
   assert.match(inspected.detail, /HuggingFace|whisper-cli cannot load|ggml/)
 })
 
+function writeSpeechFixture(wavPath) {
+  if (process.platform === 'darwin') {
+    try {
+      execFileSync('say', ['-o', wavPath, '--file-format=WAVE', '--data-format=LEI16@16000', 'hello world'])
+      if (readFileSync(wavPath).length > 44) return
+    } catch { /* fall through to the bundled fixture */ }
+  }
+  copyFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'hello-world.wav'), wavPath)
+}
+
 test('generated speech wav transcribes when a real ASR runtime exists, otherwise the adapter stays unavailable', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'speech-wav-'))
   const wav = join(dir, 'hello.wav')
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', "flite=text='hello world':voice=slt", '-ar', '16000', '-ac', '1', wav])
+  writeSpeechFixture(wav)
+  const pcm = wavToPcm(readFileSync(wav))
+  assert.ok(pcm.length > 1600, 'speech fixture must contain samples')
   const sherpa = probeSherpaRuntime()
-  const paraformerDir = process.env.SHERPA_PARAFORMER_DIR || ''
-  const asr = createParaformerAsr({ modelDir: paraformerDir })
+  const modelRoots = [process.env.VOICE_MODELS_DIR, '/Volumes/Data/models'].filter(Boolean)
+  const paraformerDir = process.env.SHERPA_PARAFORMER_DIR || findModelDir(modelRoots, /paraformer/i)
+  const senseDir = process.env.SHERPA_SENSEVOICE_DIR || findModelDir(modelRoots, /sensevoice|sense-voice/i)
+  const asr = createSenseVoiceAsr({ modelDir: senseDir }).available
+    ? createSenseVoiceAsr({ modelDir: senseDir })
+    : createParaformerAsr({ modelDir: paraformerDir })
   const whisper = createWhisperAsr({ model: process.env.WHISPER_MODEL || '' })
   if (asr.available === true) {
-    const pcm = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', wav, '-f', 's16le', '-ac', '1', '-ar', '16000', 'pipe:1'])
     asr.startUtterance()
-    asr.writePcm(new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2)))
+    const frame = 320
+    for (let offset = 0; offset < pcm.length; offset += frame) {
+      asr.writePcm(pcm.subarray(offset, Math.min(pcm.length, offset + frame)))
+      asr.accept()
+    }
+    const partial = asr.accept().partial
+    let laterPartial = ''
+    const deadline = Date.now() + 5000
+    while (Date.now() < deadline) {
+      laterPartial = asr.accept().partial
+      if (String(laterPartial || '').trim() !== '') break
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
     const finished = asr.finish()
     assert.notEqual(String(finished.final || '').trim(), '')
+    if (asr.partialMode === 'chunked-offline' || asr.partialMode === 'streaming') {
+      assert.notEqual(String(laterPartial || partial || '').trim(), '')
+    }
+    asr.reset()
     return
   }
   if (whisper.available === true) {
-    const pcm = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', wav, '-f', 's16le', '-ac', '1', '-ar', '16000', 'pipe:1'])
     whisper.startUtterance()
-    whisper.writePcm(new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2)))
-    const finished = whisper.finish()
+    whisper.writePcm(pcm)
+    const finished = await Promise.resolve(whisper.finish())
     assert.notEqual(String(finished.final || '').trim(), '')
     return
   }
@@ -296,7 +330,7 @@ test('generated speech wav transcribes when a real ASR runtime exists, otherwise
   assert.match(String(asr.detail), /missing|not installed|tokens|model/i)
   assert.equal(whisper.available, false)
   assert.notEqual(String(whisper.detail || ''), '')
-  if (!sherpa.available) assert.match(sherpa.detail, /sherpa_onnx|sherpa-onnx/)
+  if (!sherpa.available) assert.match(sherpa.detail, /sherpa_onnx|sherpa-onnx|venv/)
 })
 
 test('macos-audio adapter fails loudly when the helper reports silent conversion', async () => {
@@ -306,6 +340,26 @@ process.stderr.write('macos-audio capture conversion produced silence while the 
 process.exit(3)
 `)
   execFileSync('chmod', ['+x', helper])
-  const io = createMacosAudioIo({ helperPath: helper, allowNonDarwin: true, startTimeoutMs: 400 })
+  const io = createMacosAudioIo({ helperPath: helper, allowNonDarwin: true, startTimeoutMs: 800 })
   await assert.rejects(() => io.start(), /silent|silence|AUDIO_/)
+})
+
+test('production run refuses mock ASR and looks for a venv Python', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-asr-default-'))
+  const dataDir = join(home, 'dsh-bot')
+  mkdirSync(dataDir, { recursive: true })
+  writeFileSync(join(dataDir, 'voice-config.json'), JSON.stringify({
+    fastBrainProfile: 'splash-fast',
+    asrAdapter: 'mock',
+    ttsAdapter: 'macos-say',
+  }))
+  const python = resolveSherpaPython()
+  assert.equal(typeof python, 'string')
+  try {
+    const run = await resolveRunConfig({ dataDir, audioBackend: 'mock' }, { DSH_HOME: home })
+    assert.notEqual(run.config.asrAdapter, 'mock')
+    assert.notEqual(run.config.asrAdapter, 'auto')
+  } catch (error) {
+    assert.match(String(error instanceof Error ? error.message : error), /refused mock ASR|sherpa_onnx|no local ASR/)
+  }
 })

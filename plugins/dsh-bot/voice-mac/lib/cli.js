@@ -39,12 +39,13 @@ function parseArgs(argv) {
 export async function resolveRunConfig(args = {}, env = process.env) {
   const dataDir = resolveVoiceDataDir({ dataDir: args.dataDir, env })
   const saved = loadSavedVoiceConfig(dataDir) ?? {}
-  let discovered
-  if (Object.keys(saved).length === 0) {
-    discovered = await discoverModels({ modelDirs: env.VOICE_MODELS_DIR ? [env.VOICE_MODELS_DIR, '/Volumes/Data/models'] : undefined })
-  }
-  const suggested = discovered?.config ?? {}
   const production = args.allowMock !== true
+  const savedAsr = String(saved.asrAdapter || '')
+  const needsDiscover = Object.keys(saved).length === 0 || savedAsr === '' || savedAsr === 'mock' || savedAsr === 'auto'
+  const discovered = needsDiscover
+    ? await discoverModels({ modelDirs: env.VOICE_MODELS_DIR ? [env.VOICE_MODELS_DIR, '/Volumes/Data/models'] : undefined })
+    : undefined
+  const suggested = discovered?.config ?? {}
   const audioBackend = args.audioBackend
     ?? saved.audioBackend
     ?? (process.platform === 'darwin' ? 'macos' : (production ? 'macos' : 'mock'))
@@ -58,8 +59,12 @@ export async function resolveRunConfig(args = {}, env = process.env) {
     fastBrainEndpoint: args.fastBrainEndpoint ?? saved.fastBrainEndpoint,
     fastBrainProfile: args.fastBrainProfile ?? saved.fastBrainProfile ?? suggested.fastBrainProfile,
     fastBrainModel: saved.fastBrainModel ?? suggested.fastBrainModel,
-    asrAdapter: args.asrAdapter ?? saved.asrAdapter ?? suggested.asrAdapter,
+    asrAdapter: args.asrAdapter
+      ?? ((saved.asrAdapter && saved.asrAdapter !== 'mock' && saved.asrAdapter !== 'auto') ? saved.asrAdapter : (suggested.asrAdapter || saved.asrAdapter)),
     ttsAdapter: args.ttsAdapter ?? saved.ttsAdapter ?? suggested.ttsAdapter,
+    sherpaParaformerDir: saved.sherpaParaformerDir ?? suggested.sherpaParaformerDir,
+    sherpaSensevoiceDir: saved.sherpaSensevoiceDir ?? suggested.sherpaSensevoiceDir,
+    whisperModel: saved.whisperModel ?? suggested.whisperModel,
     env,
   })
   if (production && config.fastBrainProfile === 'mock' && !args.fastBrainProfile && !saved.fastBrainProfile) {
@@ -67,6 +72,11 @@ export async function resolveRunConfig(args = {}, env = process.env) {
   }
   if (production && config.audioBackend === 'mock' && process.platform === 'darwin') {
     throw new Error('voice-mac run refused mock audio on macOS; build native/macos-audio or pass --audio mock --allow-mock')
+  }
+  if (production && (config.asrAdapter === 'mock' || config.asrAdapter === 'auto')) {
+    const detail = discovered?.runtime?.sherpaRuntime?.detail
+      || 'no local ASR runtime/model is available'
+    throw new Error('voice-mac run refused mock ASR; ' + detail + '. Pass --asr mock --allow-mock only for tests')
   }
   return { config, dataDir, saved, discovered }
 }

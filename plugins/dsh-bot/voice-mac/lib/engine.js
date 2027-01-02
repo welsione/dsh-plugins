@@ -454,7 +454,10 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       if (slowBrain !== undefined && overrides.connectSlow !== false) {
         await slowBrain.connect()
       }
-      if (config.keepAlive !== false) llmRegistry.startKeepAlive()
+      if (config.keepAlive !== false) {
+        if (typeof llmRegistry.startKeepAliveAndWait === 'function') await llmRegistry.startKeepAliveAndWait()
+        else llmRegistry.startKeepAlive()
+      }
       started = true
       setVoiceState('listening', 'start')
       return this.snapshot()

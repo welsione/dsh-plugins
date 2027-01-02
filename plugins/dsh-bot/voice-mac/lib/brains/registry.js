@@ -33,6 +33,8 @@ export function createFastBrainRegistry(options = {}) {
         baseUrl: profile.baseUrl,
         path: profile.keepAlive.path,
         intervalMs: profile.keepAlive.intervalMs,
+        warmup: profile.keepAlive.warmup === true,
+        model: useOverride && initialModel !== '' ? initialModel : profile.model,
         headers: {
           ...profile.headers,
           ...(resolveApiKey(profile, options.env) ? { authorization: 'Bearer ' + resolveApiKey(profile, options.env) } : {}),
@@ -72,6 +74,9 @@ export function createFastBrainRegistry(options = {}) {
     },
     startKeepAlive() {
       keepAlive?.start()
+    },
+    async startKeepAliveAndWait() {
+      await keepAlive?.startAndWait?.()
     },
     stopKeepAlive() {
       keepAlive?.stop()

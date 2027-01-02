@@ -5,5 +5,7 @@ voice-mac/native/macos-audio/.build/
 voice-mac/native/macos-audio/.swiftpm/
 voice-mac/native/**/.build/
 voice-mac/native/**/.swiftpm/
+voice-mac/.venv/
 **/.build/
 **/.swiftpm/
+**/.venv/

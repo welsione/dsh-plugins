@@ -17,7 +17,7 @@ export const DEFAULT_LLM_PROFILES = Object.freeze({
     apiKeyEnv: 'SPLASH_API_KEY',
     headers: {},
     params: {},
-    keepAlive: { enabled: true, intervalMs: 20000, path: '/models' },
+    keepAlive: { enabled: true, intervalMs: 4000, path: '/models', warmup: true },
   },
   'splash-vision': {
     id: 'splash-vision',
@@ -27,7 +27,7 @@ export const DEFAULT_LLM_PROFILES = Object.freeze({
     apiKeyEnv: 'SPLASH_API_KEY',
     headers: {},
     params: {},
-    keepAlive: { enabled: true, intervalMs: 20000, path: '/models' },
+    keepAlive: { enabled: true, intervalMs: 4000, path: '/models', warmup: true },
   },
   'mlx-local': {
     id: 'mlx-local',
@@ -123,6 +123,7 @@ export function normalizeLlmProfile(raw, id) {
       enabled: keepAliveRaw.enabled === true,
       intervalMs: Number.isFinite(Number(keepAliveRaw.intervalMs)) ? Number(keepAliveRaw.intervalMs) : 20000,
       path: String(keepAliveRaw.path || '/models'),
+      warmup: keepAliveRaw.warmup === true,
     },
   }
 }

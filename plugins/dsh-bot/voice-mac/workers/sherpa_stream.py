@@ -5,8 +5,12 @@ Protocol (stdin):
   START <paraformer|sensevoice> <model_dir>
   PCM <nbytes>
   <raw int16le bytes>
+  PARTIAL
   END
   QUIT
+
+Offline Paraformer / SenseVoice have no native partials. PARTIAL re-decodes
+the audio accumulated so far and returns that text as a chunked partial.
 
 One-shot:
   python3 sherpa_stream.py --once <paraformer|sensevoice> <model_dir> <wav>
@@ -124,6 +128,7 @@ def main() -> int:
 
     recognizer = None
     stream = None
+    online = False
     kind = "paraformer"
     pcm = bytearray()
     while True:
@@ -134,25 +139,35 @@ def main() -> int:
         if text.startswith("START "):
             _, kind, model_dir = text.split(" ", 2)
             recognizer = load_recognizer(kind, model_dir)
-            stream = recognizer.create_stream() if hasattr(recognizer, "create_stream") else None
+            online = type(recognizer).__name__ == "OnlineRecognizer"
+            stream = recognizer.create_stream() if online else None
             pcm = bytearray()
-            emit({"ready": True, "kind": kind})
+            emit({"ready": True, "kind": kind, "online": online})
             continue
         if text.startswith("PCM "):
             nbytes = int(text.split(" ", 1)[1])
             chunk = sys.stdin.buffer.read(nbytes)
             pcm.extend(chunk)
-            if stream is not None and hasattr(recognizer, "is_ready"):
+            if online and stream is not None:
                 stream.accept_waveform(16000, samples_from_pcm(chunk))
                 while recognizer.is_ready(stream):
                     recognizer.decode_stream(stream)
-                emit({"partial": recognizer.get_result(stream)})
+                emit({"partial": recognizer.get_result(stream), "mode": "streaming"})
+            continue
+        if text == "PARTIAL":
+            if recognizer is None or len(pcm) < 3200:
+                emit({"partial": "", "mode": "chunked-offline"})
+                continue
+            if online and stream is not None:
+                emit({"partial": recognizer.get_result(stream), "mode": "streaming"})
+            else:
+                emit({"partial": decode_offline(recognizer, samples_from_pcm(bytes(pcm))), "mode": "chunked-offline"})
             continue
         if text == "END":
             if recognizer is None:
                 emit({"final": ""})
                 continue
-            if stream is not None and hasattr(recognizer, "is_ready"):
+            if online and stream is not None:
                 emit({"final": recognizer.get_result(stream)})
             else:
                 emit({"final": decode_offline(recognizer, samples_from_pcm(bytes(pcm)))})

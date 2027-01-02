@@ -4,7 +4,7 @@
  * @module dsh-bot/voice-mac/asr/providers
  */
 
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -87,8 +87,58 @@ function createSherpaWorkerAsr(kind, options) {
   if (!runtime.available) return wrapUnavailable(kind, options, runtime.detail)
   if (runtime.kind === 'cli') return createSherpaCliAsr(kind, options, runtime)
 
-  const chunks = []
+  const python = runtime.python || 'python3'
+  const streamingNative = Boolean(model.encoder && model.decoder)
+  let child
   let partial = ''
+  let finalText = ''
+  let pending = ''
+  let bytes = 0
+  let lastPartialAt = 0
+  const chunks = []
+  const partialEveryBytes = Math.max(3200, Math.round(((options.partialMs ?? 400) / 1000) * 16000 * 2))
+
+  function onStdout(chunk) {
+    pending += String(chunk)
+    const lines = pending.split('\n')
+    pending = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line.trim() === '') continue
+      try {
+        const payload = JSON.parse(line)
+        if (typeof payload.partial === 'string') partial = payload.partial
+        if (typeof payload.final === 'string') finalText = payload.final
+      } catch { /* ignore malformed worker lines */ }
+    }
+  }
+
+  function ensure() {
+    if (child) return
+    child = spawn(python, [join(WORKERS, 'sherpa_stream.py')], { stdio: ['pipe', 'pipe', 'pipe'] })
+    child.stdout.on('data', onStdout)
+    child.stdin.write('START ' + workerKind + ' ' + modelDir + '\n')
+  }
+
+  function transcribeOnce() {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-sherpa-'))
+    const wav = join(dir, 'utt.wav')
+    try {
+      writeFileSync(wav, pcmToWav(Buffer.concat(chunks)))
+      const result = spawnSync(python, [join(WORKERS, 'sherpa_stream.py'), '--once', workerKind, modelDir, wav], {
+        encoding: 'utf8',
+      })
+      for (const line of String(result.stdout || '').split('\n')) {
+        if (line.trim() === '') continue
+        try {
+          const payload = JSON.parse(line)
+          if (typeof payload.final === 'string' && payload.final !== '') return payload.final
+        } catch { /* ignore malformed worker lines */ }
+      }
+      return ''
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
 
   return {
     kind,
@@ -96,46 +146,51 @@ function createSherpaWorkerAsr(kind, options) {
     provider: kind,
     modelDir,
     runtime: 'python',
+    python,
+    partialMode: streamingNative ? 'streaming' : 'chunked-offline',
     startUtterance() {
-      chunks.length = 0
       partial = ''
+      finalText = ''
+      bytes = 0
+      lastPartialAt = 0
+      chunks.length = 0
+      ensure()
     },
     writePcm(frame) {
-      chunks.push(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength))
+      ensure()
+      const buf = Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)
+      chunks.push(buf)
+      bytes += buf.length
+      child.stdin.write('PCM ' + buf.length + '\n')
+      child.stdin.write(buf)
+      if (!streamingNative && bytes - lastPartialAt >= partialEveryBytes) {
+        lastPartialAt = bytes
+        child.stdin.write('PARTIAL\n')
+      }
     },
     accept() {
       return { partial, final: '', events: partial === '' ? [] : [{ type: 'partial', text: partial }] }
     },
     finish() {
-      const dir = mkdtempSync(join(tmpdir(), 'dsh-sherpa-'))
-      const wav = join(dir, 'utt.wav')
-      try {
-        writeFileSync(wav, pcmToWav(Buffer.concat(chunks)))
-        const result = spawnSync('python3', [join(WORKERS, 'sherpa_stream.py'), '--once', workerKind, modelDir, wav], {
-          encoding: 'utf8',
-        })
-        let text = ''
-        for (const line of String(result.stdout || '').split('\n')) {
-          if (line.trim() === '') continue
-          try {
-            const payload = JSON.parse(line)
-            if (typeof payload.final === 'string') text = payload.final
-            if (typeof payload.error === 'string' && text === '') text = ''
-          } catch { /* ignore malformed worker lines */ }
-        }
-        chunks.length = 0
-        partial = ''
-        return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
+      try { child?.stdin?.write('END\n') } catch { /* worker may have exited */ }
+      const text = transcribeOnce() || finalText || partial
+      partial = ''
+      finalText = ''
+      bytes = 0
+      chunks.length = 0
+      return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
     },
     reset() {
-      chunks.length = 0
+      try { child?.stdin?.write('QUIT\n') } catch { /* ignore */ }
+      child?.kill('SIGTERM')
+      child = undefined
       partial = ''
+      finalText = ''
+      bytes = 0
+      chunks.length = 0
     },
     enqueue() {},
-    snapshot() { return { bytes: chunks.reduce((n, c) => n + c.length, 0) } },
+    snapshot() { return { partial, bytes, partialMode: streamingNative ? 'streaming' : 'chunked-offline' } },
   }
 }
 

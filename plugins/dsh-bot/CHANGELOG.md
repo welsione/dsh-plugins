@@ -20,6 +20,9 @@
 - Whisper availability requires a loadable ggml/MLX model path; Sherpa adapters report the exact missing runtime or model file.
 - Fast brain keeps an explicit served model id and fails closed on unknown ids instead of rewriting them to `local`.
 - `npm pack` excludes `voice-mac/native/macos-audio/.build`.
+- Speech ASR tests use `say` or a bundled wav instead of ffmpeg flite.
+- Production voice runs look for a project-local Sherpa venv and refuse mock ASR.
+- Offline Sherpa models emit chunked partials; Splash keep-alive warms the model and probes every 4 s.
 
 ### Fixed
 

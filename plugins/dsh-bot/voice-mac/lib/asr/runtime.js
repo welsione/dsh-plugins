@@ -7,7 +7,11 @@
 
 import { spawnSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const VOICE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 export function binaryExists(name) {
   if (typeof name !== 'string' || name.trim() === '') return false
@@ -15,17 +19,50 @@ export function binaryExists(name) {
   return result.error === undefined
 }
 
-export function pythonImport(name) {
-  const result = spawnSync('python3', ['-c', 'import ' + name], { encoding: 'utf8' })
+export function pythonCandidates(env = process.env) {
+  const home = env.DSH_HOME && env.DSH_HOME.trim() !== '' ? env.DSH_HOME.trim() : join(homedir(), '.dsh')
+  return [
+    env.SHERPA_PYTHON,
+    env.VOICE_PYTHON,
+    join(VOICE_ROOT, '.venv', 'bin', 'python'),
+    join(VOICE_ROOT, '.venv', 'bin', 'python3'),
+    join(VOICE_ROOT, '..', '.venv', 'bin', 'python'),
+    join(home, 'dsh-bot', 'voice-venv', 'bin', 'python'),
+    join(homedir(), '.dsh', 'dsh-bot', 'voice-venv', 'bin', 'python'),
+    '/opt/homebrew/bin/python3.12',
+    '/opt/homebrew/bin/python3.11',
+    '/usr/local/bin/python3.12',
+    'python3.12',
+    'python3.11',
+    'python3',
+  ].filter((item) => typeof item === 'string' && item.trim() !== '')
+}
+
+export function pythonImport(name, python = 'python3') {
+  const result = spawnSync(python, ['-c', 'import ' + name], { encoding: 'utf8' })
   return result.error === undefined && result.status === 0
 }
 
 /**
- * @returns {{ available: boolean, kind: 'python' | 'cli' | 'missing', binary?: string, detail: string }}
+ * Prefer a project-local or known venv Python that can import sherpa_onnx.
+ * System python3 on macOS is often 3.9 and has no sherpa_onnx.
+ * @param {NodeJS.ProcessEnv} [env]
  */
-export function probeSherpaRuntime() {
-  if (pythonImport('sherpa_onnx')) {
-    return { available: true, kind: 'python', detail: 'Python package sherpa_onnx is installed' }
+export function resolveSherpaPython(env = process.env) {
+  for (const python of pythonCandidates(env)) {
+    if (python.includes('/') && !existsSync(python)) continue
+    if (pythonImport('sherpa_onnx', python)) return python
+  }
+  return ''
+}
+
+/**
+ * @returns {{ available: boolean, kind: 'python' | 'cli' | 'missing', binary?: string, python?: string, detail: string }}
+ */
+export function probeSherpaRuntime(env = process.env) {
+  const python = resolveSherpaPython(env)
+  if (python !== '') {
+    return { available: true, kind: 'python', python, detail: 'Python package sherpa_onnx is installed in ' + python }
   }
   for (const binary of ['sherpa-onnx-offline', 'sherpa-onnx', 'sherpa-onnx-online']) {
     if (binaryExists(binary)) {
@@ -35,7 +72,9 @@ export function probeSherpaRuntime() {
   return {
     available: false,
     kind: 'missing',
-    detail: 'Python package sherpa_onnx is not installed and no sherpa-onnx CLI (sherpa-onnx-offline / sherpa-onnx) is on PATH',
+    detail: 'sherpa_onnx is not importable from system python3 or a known venv ('
+      + pythonCandidates(env).slice(0, 6).join(', ')
+      + '). Create plugins/dsh-bot/voice-mac/.venv with Python 3.11+ and pip install sherpa-onnx. Also need a sherpa-onnx CLI only if no Python runtime is used.',
   }
 }
 

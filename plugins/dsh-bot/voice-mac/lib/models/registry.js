@@ -23,15 +23,26 @@ import { ASR_PROVIDERS, TTS_PROVIDERS } from './profiles.js'
  * @param {ReturnType<import('../config.js').resolveVoiceConfig>} config
  */
 export function createAsrRegistry(config) {
-  let activeId = config.asrAdapter === 'auto' ? 'mock' : config.asrAdapter
+  let activeId = config.asrAdapter === 'auto' ? pickAutoAsr(config) : config.asrAdapter
   let adapter = buildAsr(activeId, config)
+
+  function pickAutoAsr(cfg) {
+    const roots = [cfg.modelsDir, process.env.VOICE_MODELS_DIR, '/Volumes/Data/models'].filter((dir) => typeof dir === 'string' && dir !== '')
+    const senseDir = cfg.sherpaSensevoiceDir || findModelDir(roots, /sensevoice|sense-voice/i)
+    const paraDir = cfg.sherpaParaformerDir || cfg.sherpaModelDir || findModelDir(roots, /paraformer/i)
+    if (createSenseVoiceAsr({ modelDir: senseDir }).available) return 'sherpa-onnx-sensevoice'
+    if (createParaformerAsr({ modelDir: paraDir }).available) return 'sherpa-onnx-paraformer'
+    if (createWhisperAsr({ binary: cfg.whisperBin, model: cfg.whisperModel || findModelDir(roots, /whisper/i) }).available) return 'whisper'
+    return 'mock'
+  }
 
   function modelRoots(cfg) {
     return [cfg.modelsDir, process.env.VOICE_MODELS_DIR, '/Volumes/Data/models'].filter((dir) => typeof dir === 'string' && dir !== '')
   }
 
   function buildAsr(id, cfg) {
-    if (id === 'mock' || id === 'auto') return createMockAsr({ partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+    if (id === 'auto') return buildAsr(pickAutoAsr(cfg), cfg)
+    if (id === 'mock') return createMockAsr({ partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     if (id === 'sherpa-onnx-paraformer' || id === 'sherpa') {
       const modelDir = cfg.sherpaParaformerDir || cfg.sherpaModelDir || findModelDir(modelRoots(cfg), /paraformer/i)
       return createParaformerAsr({ modelDir, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })

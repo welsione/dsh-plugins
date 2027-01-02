@@ -110,7 +110,7 @@ export function resolveVoiceConfig(raw = {}) {
     dshBotPort: finiteNumber(input.dshBotPort, 'dshBotPort', DEFAULT_DSH_BOT_PORT),
     dshBotToken: String(input.dshBotToken || ''),
     dshBotDataDir: String(input.dshBotDataDir || dataDir),
-    asrAdapter: String(input.asrAdapter || 'mock'),
+    asrAdapter: String(input.asrAdapter || 'auto'),
     ttsAdapter: String(input.ttsAdapter || 'mock'),
     vadAdapter: String(input.vadAdapter || 'auto'),
     voiceId: String(input.voiceId || 'default'),

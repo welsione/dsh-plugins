@@ -14,6 +14,8 @@
  *   fetchImpl?: typeof fetch,
  *   setIntervalImpl?: typeof setInterval,
  *   clearIntervalImpl?: typeof clearInterval,
+ *   warmup?: boolean,
+ *   model?: string,
  * }} options
  */
 export function createKeepAlive(options) {
@@ -26,6 +28,7 @@ export function createKeepAlive(options) {
   let beats = 0
   let lastOk = false
   let lastError = ''
+  let warmed = false
 
   async function beat() {
     if (typeof fetchImpl !== 'function' || !options.baseUrl) return false
@@ -43,20 +46,50 @@ export function createKeepAlive(options) {
     }
   }
 
+  async function warmup() {
+    if (options.warmup !== true || typeof fetchImpl !== 'function' || !options.baseUrl) return false
+    const url = options.baseUrl.replace(/\/+$/u, '') + '/chat/completions'
+    try {
+      const response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(options.headers ?? {}) },
+        body: JSON.stringify({
+          model: options.model || 'local',
+          stream: false,
+          max_tokens: 1,
+          messages: [{ role: 'user', content: 'ping' }],
+        }),
+      })
+      warmed = response.ok
+      if (!response.ok) lastError = 'warmup status ' + response.status
+      return response.ok
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+      return false
+    }
+  }
+
   return {
     beat,
+    warmup,
     start() {
       if (timer !== undefined) return
       void beat()
+      if (options.warmup === true) void warmup()
       timer = setIntervalImpl(() => { void beat() }, intervalMs)
       if (typeof timer?.unref === 'function') timer.unref()
+    },
+    async startAndWait() {
+      this.start()
+      await beat()
+      if (options.warmup === true) await warmup()
     },
     stop() {
       if (timer !== undefined) clearIntervalImpl(timer)
       timer = undefined
     },
     snapshot() {
-      return { running: timer !== undefined, beats, lastOk, lastError, intervalMs, path }
+      return { running: timer !== undefined, beats, lastOk, lastError, intervalMs, path, warmed }
     },
   }
 }

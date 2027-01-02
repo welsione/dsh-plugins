@@ -37,6 +37,7 @@
     "voice-mac/workers",
     "voice-mac/scripts",
     "voice-mac/test",
+    "voice-mac/test/fixtures",
     "voice-mac/README.md",
     "voice-mac/README.zh.md",
     "voice-mac/native/macos-audio/Package.swift",

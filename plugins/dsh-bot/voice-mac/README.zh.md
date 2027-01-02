@@ -16,6 +16,8 @@ npm run voice:setup --workspace dsh-bot
 npm run voice:check --workspace dsh-bot
 ```
 
+`setup` 会在 `voice-mac/.venv` 里安装 `sherpa-onnx`。引擎会查找该虚拟环境，而不是只使用系统自带的 Python 3.9。正式运行不会静默使用 mock ASR。
+
 ## Mac Studio 运行
 
 ```bash

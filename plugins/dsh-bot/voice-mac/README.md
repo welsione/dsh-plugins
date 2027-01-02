@@ -28,7 +28,11 @@ npm run voice:check --workspace dsh-bot
 npm run voice:models --workspace dsh-bot
 ```
 
+`setup` creates `plugins/dsh-bot/voice-mac/.venv` with Python 3.11+ when available and installs `sherpa-onnx` there. The engine looks for that venv, `$DSH_HOME/dsh-bot/voice-venv`, `SHERPA_PYTHON`, then Homebrew `python3.12` / `python3.11`. System `python3` 3.9 without `sherpa_onnx` is not treated as a working ASR runtime.
+
 `check` fails only when Node is missing. Mac-only tools are warnings unless you pass `--strict-mac`.
+
+A normal `voice-mac run` refuses mock ASR. Offline SenseVoice / Paraformer models emit chunked partials by re-decoding audio so far. Native streaming partials need a streaming model such as `sherpa-onnx-streaming-paraformer-bilingual-zh-en`.
 
 ## Run on Mac Studio
 
@@ -77,16 +81,16 @@ npm test --workspace dsh-bot
 
 Phase 1 tests stay in `plugins/dsh-bot/test`. Phase 2 tests live in `voice-mac/test` and cover the duplex state machine, AEC, cough filtering, barge-in truncation, AI interrupt, TTS cancellation, authenticated bridge round-trip, amplitude forwarding, and the doctor command.
 
-`macos-say` still synthesizes a real WAV before the duplex engine can play it. The first clause is split to about 12 characters so synthesis starts sooner, and cancel still kills the `say` process. First-chunk latency on Mac Studio was ~720 ms for a full clause; a shorter lead-in should reduce that, but `say` itself may still miss the 150 ms barge-in budget. Cancellation must stay under that budget.
+`macos-say` still synthesizes a real WAV before playback. The adapter prewarms `say` and uses an 8-character lead-in. Mac Studio first-chunk latency was still about 580–690 ms, above the 150 ms target. Cancellation stays immediate. A faster local TTS is used only when Kokoro or another real runtime is actually available.
+
+Splash keep-alive now probes every 4 s and sends a one-token warmup completion so `--idle-release` is less likely to unload weights. A cold first request of ~5 s still needs Mac verification after the engine has been idle.
 
 ## Hardware still to verify on Mac Studio
 
-- Native helper 3-channel voice-processing downmix produces non-zero mic PCM, and silent conversion fails loudly
-- Sherpa Paraformer / SenseVoice transcription once `sherpa_onnx` or a sherpa CLI is installed; Whisper only with a ggml model
-- Explicit served model ids, and fail-closed errors for unknown ids
-- `macos-say` first-chunk latency after the shorter lead-in
-- Real microphone/speaker AEC with AVAudioEngine voice processing
-- MLX / local LLM first-token latency
-- Kokoro / CosyVoice / Sherpa TTS playback
-- LiveKit loopback room, if used
-- Orb amplitude under live speech
+- `downmix-self-test` builds a 3-channel buffer and keeps channel 0 signal
+- `npm test --workspace dsh-bot` on Mac, including the speech fixture without ffmpeg flite
+- Project venv `sherpa_onnx` is discovered and production run selects SenseVoice or Paraformer
+- Chunked offline partials are non-empty during a live utterance
+- Splash stays warm across idle gaps with the 4 s keep-alive and warmup
+- `macos-say` first-chunk latency after prewarm
+- Real microphone/speaker AEC, orb amplitude, and Open Settings from the Mac menu

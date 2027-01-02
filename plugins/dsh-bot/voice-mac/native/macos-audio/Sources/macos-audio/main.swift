@@ -125,16 +125,29 @@ func peak(of buffer: AVAudioPCMBuffer) -> Float {
     return peak
 }
 
+func makeThreeChannelFormat() -> AVAudioFormat? {
+    // AVAudioFormat(commonFormat:sampleRate:channels:interleaved:) returns nil
+    // for 3 channels because macOS has no standard 3-channel layout.
+    if let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | 3) {
+        return AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, interleaved: false, channelLayout: layout)
+    }
+    return AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 3, interleaved: true)
+}
+
 func makeThreeChannelFixture() -> AVAudioPCMBuffer? {
-    guard let format = AVAudioFormat(
-        commonFormat: .pcmFormatFloat32,
-        sampleRate: 48000,
-        channels: 3,
-        interleaved: false
-    ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480) else {
+    guard let format = makeThreeChannelFormat(),
+          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480) else {
         return nil
     }
     buffer.frameLength = 480
+    if format.isInterleaved, let data = buffer.floatChannelData?[0] {
+        for frame in 0..<480 {
+            data[frame * 3] = sin(Float(frame) * 0.1) * 0.4
+            data[frame * 3 + 1] = 0
+            data[frame * 3 + 2] = 0
+        }
+        return buffer
+    }
     guard let data = buffer.floatChannelData else { return nil }
     for frame in 0..<480 {
         data[0][frame] = sin(Float(frame) * 0.1) * 0.4
