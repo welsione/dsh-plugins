@@ -4,7 +4,7 @@ Local-first, full-duplex real-time voice for Apple Silicon Mac Studio. No cloud 
 
 The engine sits beside `dsh-bot`:
 
-- **Fast brain** talks to a local OpenAI-compatible server (`mlx-lm` or equivalent) for short spoken replies, bot routing, and interrupt decisions.
+- **Fast brain** talks to a named local profile (`splash-fast`, `splash-vision`, `mlx-local`, `ollama`, `openai-compatible`, `deepseek`, `mock`) for short spoken replies, bot routing, and interrupt decisions. Splash profiles send a keep-alive heartbeat so `--idle-release` does not unload weights.
 - **Slow brain** connects to the authenticated `dsh-bot` WebSocket (`local-auth.token`, loopback Host/Origin) for real tasks, switches, `barge_in`, `confirm_action`, streaming deltas, and delegation events.
 - Capture stays live while the assistant speaks. AEC + VAD implement user barge-in and AI proactive interrupt.
 - Live `inputLevel` / `outputLevel` and orb states `interrupted` / `ai_interrupting` go out on the existing WebSocket so `orb-mac` and `/orb` stay visual-only.
@@ -25,6 +25,7 @@ From the repository root:
 ```bash
 npm run voice:setup --workspace dsh-bot
 npm run voice:check --workspace dsh-bot
+npm run voice:models --workspace dsh-bot
 ```
 
 `check` fails only when Node is missing. Mac-only tools are warnings unless you pass `--strict-mac`.

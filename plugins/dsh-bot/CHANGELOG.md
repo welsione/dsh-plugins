@@ -7,6 +7,8 @@
 - Phase 2 local full-duplex voice engine in `voice-mac/`: AEC, streaming ASR/VAD adapters, sentence-chunked TTS, fast/slow brains, user barge-in with spoken-offset truncation, and AI proactive interrupt.
 - WebSocket `voice_telemetry`, `audio_level`, and `interrupt` events, plus orb states `interrupted` and `ai_interrupting`.
 - Mac Studio `voice:setup` / `voice:check` doctor commands.
+- Pluggable Fast Brain / ASR / TTS registries with named profiles, Splash keep-alive, model discovery, and per-Bot voice overrides.
+- Visual-first Settings page at `/settings` and inside the Bot switchboard panel, persisted through authenticated `/api/dsh-bot/settings`.
 
 ### Fixed
 

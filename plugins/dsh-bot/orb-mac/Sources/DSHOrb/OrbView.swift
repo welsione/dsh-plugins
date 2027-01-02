@@ -127,6 +127,7 @@ final class OrbView: NSView {
         menu.addItem(switchItem)
         menu.addItem(withTitle: "Send test input", action: #selector(sendTest), keyEquivalent: "")
         menu.addItem(withTitle: "Barge in", action: #selector(bargeIn), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Settings…", action: #selector(openSettings), keyEquivalent: "")
         if client?.pending != nil {
             menu.addItem(withTitle: "Approve confirmation", action: #selector(approve), keyEquivalent: "")
             menu.addItem(withTitle: "Reject confirmation", action: #selector(reject), keyEquivalent: "")
@@ -159,6 +160,7 @@ final class OrbView: NSView {
     }
     @objc private func sendTest() { client?.sendText("Hello from the orb") }
     @objc private func bargeIn() { client?.bargeIn() }
+    @objc private func openSettings() { client?.openSettings() }
     @objc private func approve() { client?.confirm("approve") }
     @objc private func reject() { client?.confirm("reject") }
     @objc private func simulateState(_ sender: NSMenuItem) {

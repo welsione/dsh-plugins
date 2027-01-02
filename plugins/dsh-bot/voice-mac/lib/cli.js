@@ -10,8 +10,10 @@
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeFileSync } from 'node:fs'
 import { resolveVoiceConfig } from './config.js'
 import { createVoiceEngine } from './engine.js'
+import { discoverModels } from './models/discover.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -23,6 +25,10 @@ function parseArgs(argv) {
     else if (item === '--port') args.dshBotPort = Number(argv[++i])
     else if (item === '--audio') args.audioBackend = argv[++i]
     else if (item === '--fast-brain') args.fastBrainEndpoint = argv[++i]
+    else if (item === '--profile') args.fastBrainProfile = argv[++i]
+    else if (item === '--asr') args.asrAdapter = argv[++i]
+    else if (item === '--tts') args.ttsAdapter = argv[++i]
+    else if (item === '--write-config') args.writeConfig = argv[++i] ?? 'voice-config.json'
     else if (item === '--strict-mac') args.strictMac = true
     else args._.push(item)
   }
@@ -33,7 +39,18 @@ async function main() {
   const args = parseArgs(process.argv.slice(2))
   const command = args._[0] ?? 'check'
 
-  if (command === 'check' || command === 'doctor') {
+  if (command === 'models' || command === 'doctor' || command === 'check') {
+    if (command === 'models' || command === 'doctor') {
+      const discovered = await discoverModels()
+      process.stdout.write(JSON.stringify({
+        llm: discovered.llm,
+        asr: discovered.asr,
+        tts: discovered.tts,
+        suggested: discovered.config,
+      }, null, 2) + '\n')
+      if (args.writeConfig) writeFileSync(args.writeConfig, JSON.stringify(discovered.config, null, 2) + '\n')
+      if (command === 'models') return
+    }
     const result = spawnSync(process.execPath, [join(ROOT, 'scripts', 'check.mjs'), ...(args.strictMac ? ['--strict-mac'] : [])], {
       stdio: 'inherit',
     })
@@ -53,6 +70,9 @@ async function main() {
       dshBotPort: args.dshBotPort,
       audioBackend: args.audioBackend ?? 'auto',
       fastBrainEndpoint: args.fastBrainEndpoint,
+      fastBrainProfile: args.fastBrainProfile,
+      asrAdapter: args.asrAdapter,
+      ttsAdapter: args.ttsAdapter,
     })
     const engine = createVoiceEngine(config)
     await engine.start()
@@ -67,7 +87,7 @@ async function main() {
     return
   }
 
-  process.stderr.write('usage: dsh-bot-voice <check|setup|run>\n')
+  process.stderr.write('usage: dsh-bot-voice <check|doctor|models|setup|run>\n')
   process.exitCode = 1
 }
 

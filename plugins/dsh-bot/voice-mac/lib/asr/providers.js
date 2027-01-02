@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { createMockAsr } from './mock.js'
 
 function binaryExists(name) {
+  if (typeof name !== 'string' || name.trim() === '') return false
   const result = spawnSync(name, ['--help'], { encoding: 'utf8' })
   return result.error === undefined
 }
@@ -43,7 +44,9 @@ export function createSenseVoiceAsr(options = {}) {
  * @param {{ binary?: string, model?: string, partialMs?: number, frameMs?: number }} [options]
  */
 export function createWhisperAsr(options = {}) {
-  const binary = options.binary ?? (binaryExists('mlx_whisper') ? 'mlx_whisper' : 'whisper-cli')
+  const binary = options.binary && options.binary.trim() !== ''
+    ? options.binary
+    : (binaryExists('mlx_whisper') ? 'mlx_whisper' : 'whisper-cli')
   if (!binaryExists(binary) && !binaryExists('whisper')) return wrapUnavailable('whisper', options)
   const inner = createMockAsr(options)
   return { ...inner, kind: 'whisper', available: true, binary, model: options.model ?? 'base', provider: 'whisper' }

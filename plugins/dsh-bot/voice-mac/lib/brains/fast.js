@@ -15,6 +15,10 @@ import { detectBotIntent, detectSafetyPartial } from './router.js'
  *   apiKey?: string,
  *   fetchImpl?: typeof fetch,
  *   replyFor?: (text: string, ctx: object) => string | Promise<string>,
+ *   headers?: Record<string, string>,
+ *   params?: Record<string, unknown>,
+ *   profileId?: string,
+ *   provider?: string,
  * }} [options]
  */
 export function createFastBrain(options = {}) {
@@ -24,13 +28,13 @@ export function createFastBrain(options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
 
   async function completeRemote(messages, signal) {
-    if (endpoint === '' || typeof fetchImpl !== 'function') return undefined
-    const headers = { 'content-type': 'application/json' }
+    if (endpoint === '' || typeof fetchImpl !== 'function' || options.provider === 'mock') return undefined
+    const headers = { 'content-type': 'application/json', ...(options.headers ?? {}) }
     if (apiKey !== '') headers.authorization = 'Bearer ' + apiKey
     const response = await fetchImpl(endpoint + '/chat/completions', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model, messages, stream: false, temperature: 0.4 }),
+      body: JSON.stringify({ model, messages, stream: false, temperature: 0.4, ...(options.params ?? {}) }),
       signal,
     })
     if (!response.ok) return undefined
@@ -41,6 +45,8 @@ export function createFastBrain(options = {}) {
 
   return {
     kind: 'fast',
+    profileId: options.profileId ?? 'mock',
+    provider: options.provider ?? 'openai-compatible',
     endpoint,
     async decide(input) {
       const text = String(input.text ?? '')

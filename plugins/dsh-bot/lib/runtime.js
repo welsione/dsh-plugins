@@ -16,6 +16,7 @@ import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
 import { describeConversationRuntime, hasDshConversationRuntime, runDshConversationTurn } from './conversation.js'
 import { serviceOf } from './cordis-services.js'
+import { catalog, createSettingsStore } from './settings-store.js'
 
 /**
  * @param {object} options
@@ -37,6 +38,7 @@ export function createBotRuntime(options) {
   const machine = createStateMachine({ now })
   const switchboard = createSwitchboard({ registry, idleFallbackMs: config.idleFallbackMs, now })
   const safety = createSafetyGate({ dataDir: config.dataDir, now })
+  const settings = createSettingsStore(config.dataDir)
   const localSessions = new Map()
   /** @type {Map<string, { role: string, text: string, at: number }[]>} */
   const transcripts = new Map()
@@ -464,6 +466,7 @@ export function createBotRuntime(options) {
       ws: { host: config.wsHost, port: config.wsPort },
       conversation: describeConversationRuntime(ctx),
       voice: { ...voiceTelemetry },
+      settings: settings.load(),
     }
   }
 
@@ -476,6 +479,8 @@ export function createBotRuntime(options) {
     registry,
     switchboard,
     safety,
+    settings,
+    catalog,
     delegation,
     machine,
     onEvent(listener) {

@@ -88,6 +88,13 @@ final class OrbClient {
     func returnRoot() { send(["type": "return_root"]) }
     func sendText(_ text: String) { send(["type": "user_input", "text": text, "source": "orb"]) }
     func bargeIn() { send(["type": "barge_in"]) }
+    func openSettings() {
+        let endpoint = Self.resolveEndpoint()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["http://\(endpoint.host):\(endpoint.port)/settings"]
+        try? process.run()
+    }
     func confirm(_ decision: String) {
         guard let pending else { return }
         send(["type": "confirm_action", "id": pending.id, "decision": decision])

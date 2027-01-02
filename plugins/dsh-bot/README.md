@@ -112,6 +112,8 @@ Mac orb instructions: [orb-mac/README.md](orb-mac/README.md).
 
 Mac Studio voice engine: [voice-mac/README.md](voice-mac/README.md).
 
+Visual settings: open `/settings` on the local host, `/ui#settings`, the **设置** tab in the Bot switchboard, or **Open Settings…** from the Mac orb menu.
+
 ## License
 
 MIT

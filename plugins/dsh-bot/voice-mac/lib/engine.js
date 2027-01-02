@@ -11,12 +11,15 @@ import { createEchoCanceller } from './audio/aec.js'
 import { createAudioIo } from './audio/select.js'
 import { createAsr } from './asr/select.js'
 import { createFastBrain } from './brains/fast.js'
+import { createFastBrainRegistry } from './brains/registry.js'
 import { createSlowBrain } from './brains/slow.js'
 import { createClock } from './clock.js'
 import { resolveVoiceConfig } from './config.js'
 import { createSpokenContext } from './context.js'
 import { VoiceError, messageOf } from './errors.js'
 import { createInterruptController } from './interrupt/controller.js'
+import { createAsrRegistry, createTtsRegistry } from './models/registry.js'
+import { resolveBotModels } from './models/voices.js'
 import { createVoiceStateMachine } from './state-machine.js'
 import { createTts } from './tts/select.js'
 import { createSileroVad } from './vad/silero.js'
@@ -37,9 +40,17 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     frameMs: config.frameMs ?? FRAME_MS,
     now: clock.now,
   })
-  const asr = overrides.asr ?? createAsr(config, overrides)
-  const tts = overrides.tts ?? createTts(config, overrides)
-  const fastBrain = overrides.fastBrain ?? createFastBrain({
+  const asrRegistry = overrides.asrRegistry ?? createAsrRegistry(config)
+  const ttsRegistry = overrides.ttsRegistry ?? createTtsRegistry(config)
+  const llmRegistry = overrides.llmRegistry ?? createFastBrainRegistry({
+    profiles: config.llmProfiles,
+    active: config.fastBrainProfile,
+    replyFor: overrides.replyFor,
+    fetchImpl: overrides.fetchImpl,
+  })
+  let asr = overrides.asr ?? asrRegistry.adapter ?? createAsr(config, overrides)
+  let tts = overrides.tts ?? ttsRegistry.adapter ?? createTts(config, overrides)
+  let fastBrain = overrides.fastBrain ?? llmRegistry.brain ?? createFastBrain({
     endpoint: config.fastBrainEndpoint,
     model: config.fastBrainModel,
     apiKey: config.fastBrainApiKey,
@@ -63,7 +74,8 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   let outputLevel = 0
   let lastPartial = ''
   let lastFinal = ''
-  let bots = overrides.bots ?? [{ id: 'root', name: 'Root', aliases: [], tier: 'root' }]
+  let bots = overrides.bots ?? [{ id: 'root', name: 'Root', aliases: [], tier: 'root', voiceId: 'default' }]
+  let activeBot = bots[0]
   let speakAbort
   let currentSpeakText = ''
   let speakStartedAt = 0
@@ -212,6 +224,14 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     }
     context.addUser(text)
     setVoiceState('thinking', 'final_asr')
+    const models = resolveBotModels({
+      bot: activeBot,
+      overrides: config.botOverrides,
+      defaults: { fastBrain: llmRegistry.active().id, asr: asrRegistry.active().id, tts: ttsRegistry.active().id, voiceId: config.voiceId },
+      voiceMap: config.voiceMap,
+    })
+    if (models.fastBrain !== llmRegistry.active().id) llmRegistry.switchTo(models.fastBrain)
+    fastBrain = llmRegistry.brain
     const result = await fastBrain.decide({ text, bots, partial: lastPartial })
     emit({ type: 'fast_brain', result })
 
@@ -291,7 +311,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
           partial: lastPartial,
           vadSpeaking: vadResult.speaking,
         })
-        if (mid.action === 'ai_interrupt') await aiInterrupt(mid)
+        if (mid.action === 'ai_interrupt' && config.interruptSafety !== false) await aiInterrupt(mid)
       }
     }
 
@@ -313,7 +333,13 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     slowBrain.onEvent((event) => {
       emit({ type: 'slow_event', event })
       const classified = interrupts.ingestSlowEvent(event)
-      if (classified.urgent && (machine.state === 'user_speaking' || machine.state === 'listening' || machine.state === 'speaking')) {
+      if (event.type === 'event' && event.name === 'voice_switch_model') {
+        switchModels({ layer: event.layer, profile: event.profile, botId: event.botId })
+      }
+      if (event.type === 'hello' || event.type === 'status') {
+        if (event.status?.activeBot) activeBot = event.status.activeBot
+      }
+      if (classified.urgent && config.interruptUrgent !== false && (machine.state === 'user_speaking' || machine.state === 'listening' || machine.state === 'speaking')) {
         void aiInterrupt({
           action: 'ai_interrupt',
           reason: classified.kind,
@@ -323,6 +349,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       if (event.type === 'hello' || event.type === 'status' || event.type === 'bots') {
         const list = event.status?.bots ?? event.bots
         if (Array.isArray(list)) bots = list
+        if (event.status?.activeBot) activeBot = event.status.activeBot
       }
       if (event.type === 'text_delta' && typeof event.text === 'string' && machine.state === 'thinking') {
         emit({ type: 'slow_delta', text: event.text })
@@ -333,17 +360,48 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     })
   }
 
+  function switchModels(change = {}) {
+    if (change.layer === 'llm' || change.layer === 'fastBrain') {
+      llmRegistry.switchTo(change.profile)
+      fastBrain = llmRegistry.brain
+      if (config.keepAlive !== false) llmRegistry.startKeepAlive()
+    } else if (change.layer === 'asr') {
+      asrRegistry.switchTo(change.profile)
+      asr = asrRegistry.adapter
+    } else if (change.layer === 'tts') {
+      ttsRegistry.switchTo(change.profile, change.voiceId)
+      tts = ttsRegistry.adapter
+    }
+    if (change.botId) {
+      const bot = bots.find((item) => item.id === change.botId)
+      if (bot) activeBot = bot
+      const models = resolveBotModels({
+        bot: activeBot,
+        overrides: config.botOverrides,
+        defaults: { fastBrain: llmRegistry.active().id, asr: asrRegistry.active().id, tts: ttsRegistry.active().id, voiceId: activeBot.voiceId },
+        voiceMap: config.voiceMap,
+      })
+      ttsRegistry.withVoice(models.voiceId)
+      tts = ttsRegistry.adapter
+    }
+    emit({ type: 'models', llm: llmRegistry.active().id, asr: asrRegistry.active().id, tts: ttsRegistry.active().id, botId: activeBot.id })
+    return { llm: llmRegistry.active().id, asr: asrRegistry.active().id, tts: ttsRegistry.active().id }
+  }
+
   return {
     config,
     audio,
     machine,
     context,
-    asr,
-    tts,
+    get asr() { return asr },
+    get tts() { return tts },
     vad,
     aec,
     slowBrain,
-    fastBrain,
+    get fastBrain() { return fastBrain },
+    llmRegistry,
+    asrRegistry,
+    ttsRegistry,
     interrupts,
     events,
     onEvent(listener) {
@@ -373,6 +431,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       if (slowBrain !== undefined && overrides.connectSlow !== false) {
         await slowBrain.connect()
       }
+      if (config.keepAlive !== false) llmRegistry.startKeepAlive()
       started = true
       setVoiceState('listening', 'start')
       return this.snapshot()
@@ -382,6 +441,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       cancelSpeak()
       await audio.stop()
       slowBrain?.close?.()
+      llmRegistry.stopKeepAlive()
       machine.reset('stop')
     },
     ingestSlowEvent(event) {
@@ -396,6 +456,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       return classified
     },
     speak,
+    switchModels,
     userBargeIn,
     handleFinalUtterance,
     processFrame: onCapture,

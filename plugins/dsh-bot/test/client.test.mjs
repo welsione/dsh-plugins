@@ -50,6 +50,7 @@ test('client bundle registers the Bot switchboard guide entry and sidebar panel'
   const panelHtml = renderToStaticMarkup(React.createElement(Panel, { t }))
   const guideHtml = renderToStaticMarkup(React.createElement(Guide, { t, openPanel() {} }))
   assert.match(panelHtml, /dsh-bot-panel/)
+  assert.match(readFileSync(fileURLToPath(new URL('../lib/client.js', import.meta.url)), 'utf8'), /dsh-bot-settings/)
   assert.match(guideHtml, /dsh-bot-orb/)
   assert.match(guideHtml, /Bot 总机/)
 })
