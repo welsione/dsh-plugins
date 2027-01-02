@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "e-mobile Desk",
-    "description": "e-mobile chat client and follow-up desk: browse chats, send text/images/files, @mention, reply and search messages from the right sidebar; persistent watching and alerts (bell, desktop notifications, check now, ask agent to follow up); multi-select batch forwarding; click a group member to open a chat; flow to-do list/details/open in browser; colleague search to start a chat, group members, forwarding, emoji; AI actions (summarize / action items / draft reply, with a main/auxiliary session target); send selected messages to a DSH chat; followed chats with incremental catch-up, actionable tracked issues, style profile and reply cards."
+    "description": "e-mobile chat client and follow-up desk: browse chats, send text/images/files, @mention, reply and search messages from the right sidebar; issue time log (Hours tab and global Time log page, issue_hours_* tools); persistent watching and alerts (bell, desktop notifications, check now, ask agent to follow up); multi-select batch forwarding; click a group member to open a chat; flow to-do list/details/open in browser; colleague search to start a chat, group members, forwarding, emoji; AI actions (summarize / action items / draft reply, with a main/auxiliary session target); send selected messages to a DSH chat; followed chats with incremental catch-up, actionable tracked issues, style profile and reply cards."
   }
 }

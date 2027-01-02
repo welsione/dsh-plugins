@@ -4,6 +4,18 @@
 
 - **DSH 0.4.1-alpha.2 审计（无需代码变更）**：核对 `0.4.0-rc.2` → `0.4.1-alpha.2` 的升级指南与源码差异（Cordis 4.3.1 函数插件 effect 校验、`fiber.inject` getter、符号宿主与服务可见性、`api-session/removed` 语义、客户端槽位/会话服务更新），确认 Host `ctx.on('session/event')`、`ctx.systemPrompt.section`、`ctx.tools.register/guard`、`ctx.agents`、`ctx.sessions`、`ctx.inject(['webServer'])` 与 Client `sessions`/`sidebarRight`/`slots` 接口兼容。`npm test` 通过，`validate.mjs` 在 `0.4.0-rc.2` 与 `0.4.1-alpha.2` PASS。
 
+## 0.12.0
+
+- 合并「e-mobile 问题工时记录」独立插件：
+  - Host：新增 lib/hours.js（IssueHoursStore v1 账本、校验、原子写 0600、字节级迁移函数 migrateLegacyLedgerSync、createIssueHoursTools）；集成进 lib/index.js：独立系统提示区块（不依赖 injectStylePrompt 开关）、三个原样保留的 issue_hours_list / issue_hours_save / issue_hours_delete 工具、配置 hoursEnabled（默认 true）与 hoursFile（默认 profile 目录 issue-hours.json）。
+  - 数据迁移：首次启用且目标不存在时，把旧独立插件账本 ~/.dsh/plugin-data/view-f623e63d-f58c-4b6c-bfbb-04394971626d/issue-hours.json 原样复制到 profile/issue-hours.json，不动旧文件；实测 69 条、revision 96、14.1 工时、SHA-256 cbb27802… 完全一致，0600 权限保留。
+  - 新增本地 API：GET /hours、POST /hours/save、POST /hours/delete（Owner + 同源 + CSRF 校验；校验规则与旧插件一致：日期有效、requester ≤100、summary ≤1000、hours 0.1–9999.9 一位小数）。顺带修复 readJsonBody 未按 UTF-8 分块解码导致中文/Emoji 乱码的问题。
+  - Client：右侧栏新增「工时」页签（本月/今日合计、月份切换、按天分组的记录、记一笔、编辑、删除确认、6 秒刷新）；左侧栏保留「工时记录」全局页（main slot key issue-hours + sidebar.panellist id issue-hours，4 秒刷新；初始月份自动落到最近有记录的月份）；中英文字典。
+  - 部署：备份旧账本与 profile 配置到 ~/.dsh/plugin-backups/issue-hours-merge-20270102-202131；通过 plugin_manager 停用旧工时插件；启用合并版后验证 issue_hours_list 返回 69 条/14.1 工时；原 19:00 定时任务因工具名未变无需修改。旧插件依赖仍保留在 profile.package.json 供回滚观察。
+  - 测试：新增 tests/hours.test.mjs（迁移幂等/字节一致、保存更新删除与合计、工具原名与形状、损坏账本校验）；扩展 tests/client.test.mjs（工时页签、全局页与 sidebar 注册、中英文字典）。30 项单测通过。
+  - 文档：README/README.en/CHANGELOG/locale/根 README 更新；版本 0.12.0。
+
+
 ## 0.11.0
 
 - V3 第六批（AI 助手与多选消息可选择 DSH 会话目标）：

@@ -17,6 +17,9 @@ import {
 import { createEmobileBridge } from './emobile.js'
 import { createDeskTools, TOOL_NAMES } from './tools.js'
 import { runDraftSend } from './sender.js'
+import {
+  IssueHoursError, IssueHoursStore, createIssueHoursTools, migrateLegacyLedgerSync, sumHours as sumHoursEntries,
+} from './hours.js'
 
 export const name = 'dsh-emobile-desk'
 export const inject = ['tools', 'systemPrompt', 'sessions', 'agents']
@@ -32,6 +35,8 @@ export const Config = z.object({
   injectStylePrompt: z.boolean().default(true),
   watchEnabled: z.boolean().default(true),
   watchPollSec: z.number().default(20),
+  hoursEnabled: z.boolean().default(true),
+  hoursFile: z.string().default(''),
 })
 
 const ROUTE_BASE = '/api/emobile-desk'
@@ -51,6 +56,8 @@ export function resolveConfig(raw = {}) {
   config.injectStylePrompt = config.injectStylePrompt !== false
   config.watchEnabled = config.watchEnabled !== false
   config.watchPollSec = Math.max(10, Math.min(300, Math.floor(Number(config.watchPollSec) || 20)))
+  config.hoursEnabled = config.hoursEnabled !== false
+  config.hoursFile = String(config.hoursFile || '').trim()
   return config
 }
 
@@ -103,17 +110,21 @@ export function buildPromptText(state, config = {}) {
 
 function readJsonBody(req, limit = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
-    let body = ''
+    const chunks = []
+    let size = 0
     let settled = false
     const fail = (error) => { if (settled) return; settled = true; reject(error) }
     req.on('data', (chunk) => {
       if (settled) return
-      body += chunk
-      if (body.length > limit) { fail(new DeskError('VALIDATION_ERROR', '请求体过大')); try { req.destroy?.() } catch {} }
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += buf.length
+      if (size > limit) { fail(new DeskError('VALIDATION_ERROR', '请求体过大')); try { req.destroy?.() } catch {}; return }
+      chunks.push(buf)
     })
     req.on('end', () => {
       if (settled) return
       settled = true
+      const body = Buffer.concat(chunks).toString('utf8')
       if (body.trim() === '') { resolve({}); return }
       try { resolve(JSON.parse(body)) } catch { reject(new DeskError('VALIDATION_ERROR', '请求体不是有效 JSON')) }
     })
@@ -219,6 +230,16 @@ export function apply(ctx, rawConfig) {
   const stateFile = resolveStateFile(config, profileDir)
   const store = createDeskStore({ file: stateFile })
   const bridge = createEmobileBridge({ cliPath: config.emobileCliPath, logger: ctx.logger })
+  const hoursFile = config.hoursFile || join(profileDir || dirname(stateFile), 'issue-hours.json')
+  const hoursStore = config.hoursEnabled ? new IssueHoursStore(hoursFile) : null
+  if (hoursStore) {
+    try {
+      const migrated = migrateLegacyLedgerSync({ targetFile: hoursFile, logger: ctx.logger })
+      if (migrated.migrated) ctx.logger?.info?.('[dsh-emobile-desk] 工时记录迁移完成：' + migrated.entries + ' 条，合计 ' + migrated.totalHours + ' 工时')
+    } catch (error) {
+      ctx.logger?.warn?.('[dsh-emobile-desk] 工时记录迁移失败：' + String(error?.message || error))
+    }
+  }
   const currentTurns = new Map()
   const sendLocks = new Map()
   const csrfToken = randomUUID()
@@ -249,6 +270,22 @@ export function apply(ctx, rawConfig) {
     }), 'dsh-emobile-desk: workflow prompt')
   }
 
+  if (hoursStore) {
+    ctx.effect(() => ctx.systemPrompt.section({
+      name: 'emobile-desk:hours',
+      order: 321,
+      text: [
+        '## e-mobile 问题工时记录（issue_hours_*）',
+        '当你在 DSH 中处理、排查或回复用户在 e-mobile 里被问到的问题时，完成后自动调用 issue_hours_save 记录一次，不要先询问用户；先调用 issue_hours_list 查看相关日期已有记录，同一问题带原 id 更新，避免重复新增。',
+        'requester 只填实际找我的人名（群聊填 @你的那个人，私聊填对方姓名，不写公司或群名）；date 填对方第一次为这件事找我的上海本地日期 YYYY-MM-DD；summary 用一句不超过 100 字的中文摘要写清谁、哪个客户或系统、要解决什么问题；hours 按 1 工时 = 8 小时折算、保留一位小数（0.1 起，可超过 1），依据实际处理动作保守估算。',
+        '保留用户人工修改的工时与摘要；仅当用户明确要求不记录、只是浏览消息或泛泛讨论、或没有实际处理时，才不记录。issue_hours_delete 仅在确认重复或记错时使用。',
+      ].join('\n'),
+      interpolate: false,
+      replacement: 'e-mobile 工时记录规则已更新。',
+      retirement: 'e-mobile 工时记录规则不再适用。',
+    }), 'dsh-emobile-desk: hours prompt')
+  }
+
   // currentTurns misses turns that started before the plugin loaded (e.g. HMR mid-turn);
   // fall back to the newest durable turn/start in the session log.
   const readTurn = (sessionId) => {
@@ -266,6 +303,7 @@ export function apply(ctx, rawConfig) {
   }
 
   const tools = createDeskTools({ store, bridge, config, currentTurns, readTurn })
+  if (hoursStore) tools.push(...createIssueHoursTools(hoursStore))
   ctx.effect(() => {
     const disposers = tools.map((tool) => ctx.tools.register(tool))
     return () => {
@@ -724,6 +762,80 @@ export function apply(ctx, rawConfig) {
             let info
             try { info = await bridge.getFlowDetail(requestId) } catch (error) { throw new DeskError('IM_FAILED', '读取流程详情失败：' + String(error?.message || error)) }
             sendJson(res, 200, { ok: true, flow: info })
+          }),
+        }))
+        const mapHoursError = (error) => {
+          if (error instanceof IssueHoursError) {
+            if (error.code === 'issue-hours/not-found') return new DeskError('NOT_FOUND', '工时记录不存在（可能已在其他窗口删除）')
+            if (error.code === 'issue-hours/validation' || error.code === 'issue-hours/bad-request') {
+              const field = error.details && error.details.field ? String(error.details.field) + ' ' : ''
+              const reason = error.details && error.details.reason ? String(error.details.reason) : String(error.message || '')
+              return new DeskError('VALIDATION_ERROR', '工时记录参数无效：' + field + reason)
+            }
+            return new DeskError('HOURS_ERROR', String(error.message || '工时记录操作失败'))
+          }
+          return error
+        }
+        const hoursSnapshotJson = (snapshot) => ({
+          revision: snapshot.revision,
+          entries: snapshot.entries,
+          count: snapshot.entries.length,
+          totalHours: sumHoursEntries(snapshot.entries),
+        })
+        disposers.push(webCtx.webServer.register({
+          kind: 'exact',
+          path: ROUTE_BASE + '/hours',
+          auth: 'required',
+          handler: wrap(async (req, res) => {
+            if (req.method !== 'GET') { sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '只允许 GET' } }); return }
+            if (!hoursStore) throw new DeskError('VALIDATION_ERROR', '工时记录已在配置中关闭')
+            const url = new URL(req.url || '/', 'http://localhost')
+            const from = String(url.searchParams.get('from') || '').trim()
+            const to = String(url.searchParams.get('to') || '').trim()
+            let snapshot
+            try { snapshot = await hoursStore.snapshot() } catch (error) { throw mapHoursError(error) }
+            const entries = (from || to)
+              ? snapshot.entries.filter((entry) => (!from || entry.date >= from) && (!to || entry.date <= to))
+              : snapshot.entries
+            sendJson(res, 200, { ok: true, ...hoursSnapshotJson({ revision: snapshot.revision, entries }) })
+          }),
+        }))
+        disposers.push(webCtx.webServer.register({
+          kind: 'exact',
+          path: ROUTE_BASE + '/hours/save',
+          auth: 'required',
+          handler: wrap(async (req, res) => {
+            if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '只允许 POST' } }); return }
+            if (!requireWriteSecurity(req, res)) return
+            if (!hoursStore) throw new DeskError('VALIDATION_ERROR', '工时记录已在配置中关闭')
+            const body = await readJsonBody(req)
+            const payload = {}
+            for (const key of ['id', 'requester', 'date', 'summary', 'hours']) {
+              if (body && body[key] !== undefined) payload[key] = body[key]
+            }
+            let result
+            try { result = await hoursStore.saveWithResult(payload) } catch (error) { throw mapHoursError(error) }
+            sendJson(res, 200, {
+              ok: true,
+              entry: result.entry,
+              created: result.created,
+              changed: result.changed,
+              ...hoursSnapshotJson(result.snapshot),
+            })
+          }),
+        }))
+        disposers.push(webCtx.webServer.register({
+          kind: 'exact',
+          path: ROUTE_BASE + '/hours/delete',
+          auth: 'required',
+          handler: wrap(async (req, res) => {
+            if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '只允许 POST' } }); return }
+            if (!requireWriteSecurity(req, res)) return
+            if (!hoursStore) throw new DeskError('VALIDATION_ERROR', '工时记录已在配置中关闭')
+            const body = await readJsonBody(req)
+            let snapshot
+            try { snapshot = await hoursStore.remove({ id: body && body.id }) } catch (error) { throw mapHoursError(error) }
+            sendJson(res, 200, { ok: true, deletedId: String(body.id), ...hoursSnapshotJson(snapshot) })
           }),
         }))
         disposers.push(webCtx.webServer.register({

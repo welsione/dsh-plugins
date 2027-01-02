@@ -69,6 +69,15 @@ test('client bundle registers the reply card, turn tail, guide entry and sidebar
   const panel = log.slots.find((entry) => entry.opts.name === 'sidebar.right.pane.tab')
   assert.equal(panel.opts.key, 'dsh-emobile-desk-panel')
 
+  const hoursPage = log.slots.find((entry) => entry.opts.name === 'main')
+  assert.ok(hoursPage, 'hours global page registered')
+  assert.equal(hoursPage.opts.key, 'issue-hours')
+  assert.equal(typeof hoursPage.opts.inject().hoursT, 'function')
+  const hoursEntry = log.slots.find((entry) => entry.opts.name === 'sidebar.panellist')
+  assert.ok(hoursEntry, 'hours sidebar entry registered')
+  assert.equal(hoursEntry.opts.id, 'issue-hours')
+  assert.equal(hoursEntry.opts.label(), '工时记录')
+
   assert.equal(log.tabs.length, 1)
   assert.equal(log.tabs[0].id, 'dsh-emobile-desk-panel')
   assert.equal(log.tabs[0].kind, 'emobile-desk')
@@ -94,7 +103,12 @@ test('client bundle registers the reply card, turn tail, guide entry and sidebar
   const panelHtml = renderToStaticMarkup(React.createElement(panel.comp, { t }))
   assert.match(panelHtml, /e-mobile 跟进台/)
   assert.match(panelHtml, /role="tab"/)
+  assert.match(panelHtml, /工时/)
   assert.match(panelHtml, /正在读取跟进台|读取失败/)
+
+  const hoursHtml = renderToStaticMarkup(React.createElement(hoursPage.comp, { t, hoursT: t }))
+  assert.match(hoursHtml, /e-mobile 问题工时记录/)
+  assert.match(hoursHtml, /记一笔/)
 
   // A turn tail without a matching draft renders nothing.
   const tailHtml = renderToStaticMarkup(React.createElement(tail.comp, {
@@ -107,7 +121,7 @@ test('reply card copy is available in Chinese and English', () => {
   const log = applyClient(loadClient())
   const zh = log.locales.emobileDesk.zh
   const en = log.locales.emobileDesk.en
-  for (const key of ['card.title', 'card.send', 'card.uncertain', 'card.superseded', 'card.allSent', 'panel.title', 'tab.messages', 'tab.follow', 'im.searchPlaceholder', 'im.send', 'im.emptyChat', 'im.hint']) {
+  for (const key of ['card.title', 'card.send', 'card.uncertain', 'card.superseded', 'card.allSent', 'panel.title', 'tab.messages', 'tab.follow', 'im.searchPlaceholder', 'im.send', 'im.emptyChat', 'im.hint', 'hours.tab', 'hours.globalLabel', 'hours.add', 'hours.edit', 'hours.delete', 'hours.save']) {
     assert.equal(typeof zh[key], 'string')
     assert.equal(typeof en[key], 'string')
     assert.ok(zh[key].length > 0 && en[key].length > 0)

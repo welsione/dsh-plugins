@@ -27,7 +27,7 @@ The `emobile_*` MCP tools still perform individual reads and writes. This plugin
 
 ```sh
 npm run pack:emobile-desk
-dsh plugin --profile desktop add ./dsh-emobile-desk-0.10.0.tgz
+dsh plugin --profile desktop add ./dsh-emobile-desk-0.12.0.tgz
 # uninstall
 dsh plugin --profile desktop remove dsh-emobile-desk
 ```
@@ -48,6 +48,7 @@ Once published to npm, `dsh plugin --profile desktop add dsh-emobile-desk` works
 - **Local read state**: opening a chat and being at the bottom records a local read watermark in `emobile-desk-state.json` (`imRead`). Reading here does not mark items read in e-mobile; the official unread counts stay independent. List badges use the official `unread_count` only until a local read exists, then a local new-message dot.
 - **Freshness**: the open chat polls increments every 2.6s (from the latest timestamp, deduped by msgid); the chat list polls every 15s and on window focus. There is no WebSocket push; expect 2–3s latency.
 - **Flows tab**: browse flow to-do / done / mine / all (total count, title search, paging); open a flow for details (status, current node, creator, department, submitted time, template); "Open in browser" opens the flow page with your local OA session. Read-only: approve or reject in the e-mobile client.
+- **Issue time log (merged from the former standalone Time log plugin)**: a right-sidebar **Hours** tab (this-month / today totals, day groups, add a record, edit/delete) and the left-sidebar **Time log** global page (same monthly timeline for focused review), in Chinese and English; the initial month defaults to the latest month that has records. The ledger stays a separate v1 `issue-hours.json` file (0600, atomic writes, incrementing revision); on first enable it copies the legacy plugin's `plugin-data/.../issue-hours.json` byte-for-byte into the profile directory without touching the old file, so rollback stays possible. Agent tools keep their original names and shapes: `issue_hours_list`, `issue_hours_save`, `issue_hours_delete`; the existing AGENTS.md auto-logging rule and the daily 19:00 schedule keep working unchanged.
 - **Proactive alerts & persistent watching**: the host polls the session list and new messages read-only every `watchPollSec` (default 20s), reusing emobile-cli's read-only watch logic (never marks read, never writes to e-mobile). A bell button in the panel header shows the unread alert count; the alert panel lists recent alerts (with @me marks), toggles desktop notifications, offers Check now and Mark all read; clicking an alert opens the chat and marks it read; new alerts can raise a system desktop notification (toggleable; clicking it opens the chat). First run only records watermarks (no backlog); alerts and watermarks are kept in `emobile-desk-watch.json` in the profile directory (0600, latest 100).
 - **Supported**: colleague search (name / pinyin / department / title; index covers shared groups, existing chats and recent contacts) that can start a new private chat; group member list with search; 1:1 and group text/image/file viewing and sending (20MB attachment limit), history paging, chat search/filters, pinned/muted/unread fields, group @ member picker (inserts `@Name`, includes **All members**; explicit mentions are resolved via resolveMentions; plain `@Name` in the text is auto-upgraded), reply and quote modes with preview bar, recall of your own group messages (hover Recall + confirmation, own messages only), message search (server index, last 30 days; global search scans up to 24 readable recent chats and returns up to 50 hits; clicking opens the chat and highlights the message; per-chat search accepts a key), AI assistant menu (summarize / extract action items / draft a reply; choose the main (current) session or any auxiliary DSH session as the target; queues the request through that session's service; never sends e-mobile messages), message forward (hover Forward → pick a readable target chat); multi-select batch forwarding one by one (header select toggle → choose messages → Forward selected); selected messages can also be sent to a DSH chat ("Send to DSH chat" → pick the main or an auxiliary session; the selected messages with timestamps, senders and content are delivered as context, never sent to e-mobile); each alert has an "Ask agent to follow up" button (sends the chat context to the current main conversation; never sends e-mobile messages automatically); click a group member in the member panel to open a private chat; emoji picker in the composer (inserts at caret); follow-up panel actions to Open a chat, Unfollow, or Mark an issue resolved; own messages right-aligned.
 - **Flow/notification system sessions** (approvals, CCs, check-in, system assistants; no peer, `key=null`) cannot be paged as chat history: they are labelled "Notification", sorted after chattable sessions, and clicking shows a read-only pane with the last preview, unread count and an explanation; service accounts (e.g. eteams assistant) are labelled "Service" and read-only.
@@ -64,6 +65,9 @@ Once published to npm, `dsh plugin --profile desktop add dsh-emobile-desk` works
 | `emobile_desk_issues` | Issue list / add / update |
 | `emobile_desk_style` | Get / save the speaking-style profile |
 | `emobile_desk_reply_card` | Create the in-conversation reply card (1–10 messages); a new card supersedes unfinished cards for the same chat |
+| `issue_hours_list` | List time-log records (shared ledger), optionally filtered by `from`/`to` dates; returns count and total hours |
+| `issue_hours_save` | Create (no id) or update (with id) a time record; original `requester/date/summary/hours` arguments unchanged |
+| `issue_hours_delete` | Delete a record by id (only for confirmed duplicates or mistakes) |
 
 ## Configuration
 
@@ -76,6 +80,10 @@ Once published to npm, `dsh plugin --profile desktop add dsh-emobile-desk` works
 | `sendGapMs` | `600` | Delay between consecutive messages (0–5000 ms) |
 | `guardModelSend` | `true` | Deny model-initiated `emobile_send_message` / `forward_messages` / `recall_message` calls; sending is user-confirmed in Messages or the reply card |
 | `injectStylePrompt` | `true` | Inject workflow rules and the style profile into the system prompt |
+| `watchEnabled` | `true` | Persistent read-only watch: poll new messages on a timer and produce alerts |
+| `watchPollSec` | `20` | Poll interval in seconds (10–300) |
+| `hoursEnabled` | `true` | Enable the merged issue time log (ledger, three `issue_hours_*` tools, Hours tab and global page) |
+| `hoursFile` | `''` | Time-log ledger path; empty uses `issue-hours.json` in the profile directory |
 
 Override by row id in the profile's `cordis.patch.yml`:
 
@@ -87,9 +95,10 @@ Override by row id in the profile's `cordis.patch.yml`:
 
 ## Permissions & data
 
+- **Time-log ledger**: `issue-hours.json` in the profile directory (or `hoursFile`), mode 0600, directory 0700, atomic replace; stores each record's date, requester, summary, hours and timestamps. On first enable, if the target is absent and the legacy standalone ledger exists under `plugin-data/.../issue-hours.json`, it is validated and copied byte-for-byte first without deleting old data; the disabled legacy plugin can still be restored from backup for rollback.
 - **State** lives in `emobile-desk-state.json` under the profile directory (or `stateFile`): mode 0600, atomic replace. It stores follows, watermarks (time + msgids), issues, style text, and up to 80 recent drafts. Chat history and attachments are not cached.
 - **e-mobile access** goes through the local emobile-cli modules; credentials stay in EMobile10's local state and are never stored by this plugin.
-- **Local HTTP** under `/api/emobile-desk/*` (state, drafts, and chat endpoints `/im/sessions`, `/im/messages`, `/im/send`, `/im/read`, `/im/members`, `/im/media`, `/im/send-media`) requires the Owner session plus same-origin and a CSRF header. Headless compositions simply skip these routes. Messages render as plain text (React-escaped), never as HTML; attachments are proxied with authorization (media verifies session/msgid/fileid), uploads are capped at 20MB, and images are fetched as blobs in the browser without exposing local paths or credentials.
+- **Local HTTP** under `/api/emobile-desk/*` (state, drafts, chat/flow/notify endpoints, and hours endpoints `/hours`, `/hours/save`, `/hours/delete`) requires the Owner session plus same-origin and a CSRF header. Headless compositions simply skip these routes. Messages render as plain text (React-escaped), never as HTML; attachments are proxied with authorization (media verifies session/msgid/fileid), uploads are capped at 20MB, and images are fetched as blobs in the browser without exposing local paths or credentials.
 - **Local read state and drafts**: `imRead` stores per-chat read timestamps and same-second msgids in the same 0600 state file and is never reported to e-mobile; composer drafts live in browser localStorage keyed by chat.
 - **Send** happens only when you click the button in the card. Message texts are shown to the model as tool results, so keep confidential content out of followed chats if that matters to you.
 - **Network**: only emobile-cli talks to your e-mobile server.

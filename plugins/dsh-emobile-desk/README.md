@@ -12,7 +12,7 @@ MCP 的 `emobile_*` 工具负责单次读取与发送；本插件补上跨轮次
 - **说话风格档案**：保存后自动注入系统提示，拟回复时必须遵循。
 - **对话内回复卡片**：`emobile_desk_reply_card` 在当前回复末尾渲染一张卡片；你可以直接编辑每一条文案、删除空行再重发，点卡片上的「发送」才会真正发送。多条按顺序发送，任一条失败立即停止；回执不确定（可能已送达）时不会自动重试，先在卡片上确认「已送达 / 未送达」。
 - **消息客户端（「消息」页签）**：会话列表（搜索、全部/未读/关注筛选、置顶优先、最近消息预览、未读徽标）；点开会话后按气泡展示聊天记录（历史上滑加载、当前会话每 2.6 秒增量刷新、群聊显示发送人、日期分隔）；**图片消息内嵌显示、文件消息以文件卡片下载**；底部输入框支持文本与附件（Enter 发送、Shift+Enter 换行、输入法安全、草稿本地保留、发送失败保留原文）；群聊有 **@成员选择器**（搜索并插入 @姓名）；消息悬停可 **回复**（带回复预览条）；右上角「搜消息」可搜索聊天记录（最近 30 天），点击结果打开会话并定位高亮该消息；聊天头部 **AI 助手** 菜单可「总结这段会话 / 提取待办事项 / 帮我拟回复」，把请求发送到当前 DSH 主对话由 Agent 完成。窄面板单栏切换，展开/全屏自动双栏（左侧会话列表 + 右侧聊天）。
-- **右侧「e-mobile 跟进台」面板**：头部「消息 / 跟进」双页签。跟进页查看关注会话与同步时间、未解决事项、最近草稿、风格档案是否已保存。
+- **右侧「e-mobile 跟进台」面板**：头部「消息 / 跟进 / 流程 / 工时」四个页签。跟进页查看关注会话与同步时间、未解决事项、最近草稿、风格档案是否已保存；工时为轻量页，完整时间线在左侧栏「工时记录」全局页。
 - **发送守卫**：开启后模型直接调用 `emobile_send_message` 以及 `emobile_forward_messages` / `emobile_recall_message` 都会被拒绝；发送只能由你在消息页输入框或回复卡片上确认。
 
 ## Compatibility / 兼容性
@@ -29,7 +29,7 @@ MCP 的 `emobile_*` 工具负责单次读取与发送；本插件补上跨轮次
 
 ```sh
 npm run pack:emobile-desk
-dsh plugin --profile desktop add ./dsh-emobile-desk-0.10.0.tgz
+dsh plugin --profile desktop add ./dsh-emobile-desk-0.12.0.tgz
 # 卸载
 dsh plugin --profile desktop remove dsh-emobile-desk
 ```
@@ -49,6 +49,7 @@ dsh plugin --profile desktop remove dsh-emobile-desk
 
 - **本地已读**：在消息页打开会话并滚到底部时，插件记录该会话的本地已读水位（存 `emobile-desk-state.json` 的 `imRead`）。**读消息不会标记 e-mobile 官方已读**，官方客户端的未读数独立维护；列表中未读数仅在尚无本地已读记录时参考官方 `unread_count`，之后显示本地新消息圆点。
 - **实时性**：当前打开的会话每 2.6 秒拉增量（按最新时间戳起 + msgid 去重）；会话列表每 15 秒刷新，窗口重新聚焦时立即刷新。不是 WebSocket 推送，延迟约 2–3 秒。
+- **工时记录（已合并原「工时记录」插件）**：右侧栏「工时」页签（本月/今日合计、按日期分组、记一笔、编辑/删除）；左侧栏保留「工时记录」全局页（同样的月度时间线，适合集中查看）；中英文界面。默认月份自动落到最近有记录的月份。数据仍为独立账本 `issue-hours.json`（v1 格式、0600、原子写、revision 递增），首次启用时会从旧独立插件的 `plugin-data/.../issue-hours.json` 原样复制到当前 profile 目录，旧文件不改动，可随时回滚。Agent 工具沿用 `issue_hours_list` / `issue_hours_save` / `issue_hours_delete`（保留原参数与返回结构），现有 AGENTS.md 自动记工时规则和每天 19:00 的补记定时任务无需修改、继续可用。
 - **流程页签**：查看流程待办 / 已办 / 我发起 / 全部（总数、标题搜索、分页）；点击查看详情（状态、当前节点、创建人、部门、提交时间、模板）；「在浏览器打开」用本机 OA 登录态打开流程页。只读，审批（同意/驳回）请在 e-mobile 客户端做。
 - **主动提醒与常驻监听**：插件 Host 每 `watchPollSec`（默认 20 秒）只读轮询会话列表与新消息（复用 emobile-cli watch 的只读逻辑，不标已读、不写 e-mobile）；右上角铃铛显示未读提醒数，面板内可看最近提醒（含 @我 标记）、切换桌面通知、立即检查、全部已读；点击提醒打开对应会话并标已读；新提醒用系统桌面通知弹出（可关闭，点击通知跳转会话）。首次运行只记录水位、不补发历史；提醒与水位保存在 profile 目录的 `emobile-desk-watch.json`（0600，保留最近 100 条）。
 - **已支持**：同事搜索（姓名/拼音/部门/职位，索引覆盖共同群/单聊/最近联系人）并可直接发起新私聊；群聊查看群成员（含搜索）；单聊/群聊文本与图片/文件查看和发送（附件上限 20MB）；历史分页；会话搜索与筛选；置顶/免打扰/未读字段；群聊 @成员选择器（插入 @姓名，含「全体成员」，显式提及经 resolveMentions 转真 @；也支持正文里 @姓名 自动升级）；消息回复与引用（reply / quote 两种模式，带预览条）；群聊里自己的消息可撤回（悬停「撤回」二次确认，仅本人消息）；消息搜索（服务端索引，最近 30 天；全局搜索覆盖最近 24 个可读会话、最多 50 条结果；点击结果打开会话并定位高亮；单会话搜索可按 key 限定）；AI 助手菜单（总结/提取待办/帮我回复，可选择发送到主会话（当前）或任一辅助会话，通过该 DSH 会话的会话服务排队发送用户请求给 Agent，不直接发送消息）；消息转发（悬停「转发」→ 选择目标会话，只列可读会话）；多选消息批量逐条转发（头部多选开关 → 选择消息 → 转发选中）；多选消息还可「发到 DSH 会话」（选择主会话或辅助会话，把选中消息的时间/发送人/内容作为上下文发到该 DSH 会话，不自动发 e-mobile 消息）；提醒面板每条提醒可「让 Agent 跟进」（把会话上下文发到当前主对话，不自动发消息）；群成员面板点击成员直接开私聊；输入区表情面板（插入光标处）；跟进页可直接「打开」会话、「取消关注」、「标为已解决」；账号自己发的消息右对齐气泡。
@@ -66,6 +67,9 @@ dsh plugin --profile desktop remove dsh-emobile-desk
 | `emobile_desk_issues` | 事项 `list / add / update` |
 | `emobile_desk_style` | 风格档案 `get / save` |
 | `emobile_desk_reply_card` | 生成对话内回复卡片（1–10 条文案）；旧的未完成卡片会被新卡片替代 |
+| `issue_hours_list` | 查看工时记录（移动端账本），可按 `from`/`to` 日期过滤，返回条数与合计工时 |
+| `issue_hours_save` | 新增（不带 id）或更新（带 id）一条工时记录；原参数 `requester/date/summary/hours` 不变 |
+| `issue_hours_delete` | 删除明确重复或记错的工时记录（按 id） |
 
 ### 状态与安全规则
 
@@ -88,6 +92,8 @@ dsh plugin --profile desktop remove dsh-emobile-desk
 | `injectStylePrompt` | `true` | 把工作流与风格档案注入系统提示 |
 | `watchEnabled` | `true` | 常驻监听：Host 定时只读轮询新消息并产成提醒 |
 | `watchPollSec` | `20` | 常驻监听轮询间隔秒数，10–300 |
+| `hoursEnabled` | `true` | 启用合并后的工时记录（账本、三个 `issue_hours_*` 工具、工时页签与全局页） |
+| `hoursFile` | `''` | 工时账本路径；空则用 profile 目录下 `issue-hours.json` |
 
 在 profile 的 `cordis.patch.yml` 按行 id 覆盖：
 
@@ -100,6 +106,7 @@ dsh plugin --profile desktop remove dsh-emobile-desk
 
 ## Permissions & data / 权限与数据
 
+- **工时账本**：`issue-hours.json` 位于 profile 目录（或 `hoursFile`），权限 0600、目录 0700、临时文件原子替换；保留每条记录的日期、找人、摘要、工时与时间戳。首次启用若目标文件不存在且检测到旧插件账本，会先完整校验再按字节复制，不删除旧数据；旧独立插件停用后仍可从备份回滚。
 - **状态存储**：只写入 profile 目录（或 `stateFile`）下的 `emobile-desk-state.json`，权限 0600、原子替换；常驻监听的水位与最近 100 条提醒（含消息片段）单独写入同目录 `emobile-desk-watch.json`（0600、原子替换），不写回 e-mobile。保存关注项、每会话水位（时间 + 该秒的 msgid 列表）、事项、风格档案、最近最多 80 个草稿（含文案），不缓存聊天原文或附件。
 - **e-mobile 访问**：通过本机 emobile-cli 的模块读取消息与发送；登录态来自 EMobile10 客户端本地状态，本插件不保存任何凭据。
 - **本地 HTTP**：`/api/emobile-desk/*` 提供状态、草稿以及消息客户端（`/im/sessions` `/im/messages` `/im/send` `/im/read` `/im/members` `/im/media` `/im/send-media`），要求 Owner 会话（`auth: 'required'` + owner 校验）与同源 + CSRF 头；无 webServer 的环境（如纯 CLI）不挂载这些路由。消息以纯文本渲染（React 转义），不注入 HTML；附件通过鉴权代理读取（`/im/media` 校验会话/msgid/fileid），上传上限 20MB，图片在浏览器端以 fetch 取 blob 展示，不暴露本地路径或登录凭据。

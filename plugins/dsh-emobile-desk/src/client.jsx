@@ -188,6 +188,48 @@ const zh = {
   'im.sendToDs': '发到 DSH 会话',
   'im.sendToDsPrompt': '以下是我从 e-mobile 会话「{name}」选中的 {n} 条消息：\n\n{body}\n\n请阅读这些消息并结合上下文帮我处理；需要回复时先按我的风格给草稿，不要直接发送。',
   'im.sendToDsDone': '已发送到「{name}」',
+  'hours.tab': '工时',
+  'hours.globalLabel': '工时记录',
+  'hours.pageTitle': 'e-mobile 问题工时记录',
+  'hours.pageSubtitle': '记录在 e-mobile 中找我的问题：日期、找人、摘要和工时可由 AI 自动填写，也可在页面修改。记录保存在本机。',
+  'hours.panelHint': '左侧栏「工时记录」可查看完整页面',
+  'hours.thisMonth': '本月',
+  'hours.today': '今日',
+  'hours.unit': '工时',
+  'hours.add': '记一笔',
+  'hours.edit': '编辑',
+  'hours.delete': '删除',
+  'hours.cancel': '取消',
+  'hours.save': '保存',
+  'hours.saving': '保存中…',
+  'hours.prevMonth': '上个月',
+  'hours.nextMonth': '下个月',
+  'hours.backThisMonth': '回到本月',
+  'hours.count': '本月 {n} 条',
+  'hours.empty': '本月还没有工时记录',
+  'hours.loading': '正在读取工时记录…',
+  'hours.loadError': '读取工时记录失败：',
+  'hours.retry': '重试',
+  'hours.formNew': '记一笔工时',
+  'hours.formEdit': '编辑工时记录',
+  'hours.fieldDate': '找我的日期',
+  'hours.fieldRequester': '找我的人',
+  'hours.requesterPlaceholder': '例如：邓茜茜',
+  'hours.fieldSummary': '摘要',
+  'hours.summaryPlaceholder': '一句话描述问题、客户或系统',
+  'hours.fieldHours': '工时（1 工时 = 8 小时）',
+  'hours.hoursPlaceholder': '例如 0.3、1',
+  'hours.formHint': '按 0.1 一位小数填写；AI 估算值可在页面修正。',
+  'hours.savedNew': '已新增工时记录',
+  'hours.savedEdit': '已更新工时记录',
+  'hours.deleted': '工时记录已删除',
+  'hours.confirmDelete': '删除这条工时记录？',
+  'hours.confirmDeleteAction': '确认删除',
+  'hours.dayTotal': '当日 {n} 工时',
+  'hours.invalidDate': '请输入有效日期',
+  'hours.invalidRequester': '请填写找我的人（最多 100 字）',
+  'hours.invalidSummary': '请填写摘要（最多 1000 字）',
+  'hours.invalidHours': '工时需为 0.1–9999.9 的一位小数',
   'im.quoteAction': '引用',
   'im.quoteTo': '引用 ',
   'im.members.all': '全体成员',
@@ -407,6 +449,48 @@ const en = {
   'im.sendToDs': 'Send to DSH chat',
   'im.sendToDsPrompt': 'I selected {n} messages from e-mobile chat "{name}":\n\n{body}\n\nPlease read them and help me handle them; if a reply is needed, draft it in my style first and do not send it directly.',
   'im.sendToDsDone': 'Sent to "{name}"',
+  'hours.tab': 'Hours',
+  'hours.globalLabel': 'Time log',
+  'hours.pageTitle': 'E-mobile issue time log',
+  'hours.pageSubtitle': 'Log issues that reach you in e-mobile: date, requester, summary and hours can be filled by AI automatically or edited here. Saved on this computer.',
+  'hours.panelHint': 'Open Time log in the left sidebar for the full page',
+  'hours.thisMonth': 'This month',
+  'hours.today': 'Today',
+  'hours.unit': 'h',
+  'hours.add': 'Add',
+  'hours.edit': 'Edit',
+  'hours.delete': 'Delete',
+  'hours.cancel': 'Cancel',
+  'hours.save': 'Save',
+  'hours.saving': 'Saving…',
+  'hours.prevMonth': 'Previous month',
+  'hours.nextMonth': 'Next month',
+  'hours.backThisMonth': 'This month',
+  'hours.count': '{n} records',
+  'hours.empty': 'No time records this month',
+  'hours.loading': 'Loading time log…',
+  'hours.loadError': 'Could not load the time log: ',
+  'hours.retry': 'Retry',
+  'hours.formNew': 'Log time',
+  'hours.formEdit': 'Edit time record',
+  'hours.fieldDate': 'Date it reached me',
+  'hours.fieldRequester': 'Requester',
+  'hours.requesterPlaceholder': 'e.g. Jane Doe',
+  'hours.fieldSummary': 'Summary',
+  'hours.summaryPlaceholder': 'Briefly describe the issue, customer or system',
+  'hours.fieldHours': 'Hours (1 = 8h workday)',
+  'hours.hoursPlaceholder': 'e.g. 0.3 or 1',
+  'hours.formHint': 'One decimal place; AI estimates can be corrected here.',
+  'hours.savedNew': 'Time record added',
+  'hours.savedEdit': 'Time record updated',
+  'hours.deleted': 'Time record deleted',
+  'hours.confirmDelete': 'Delete this time record?',
+  'hours.confirmDeleteAction': 'Delete',
+  'hours.dayTotal': '{n} h that day',
+  'hours.invalidDate': 'Enter a valid date',
+  'hours.invalidRequester': 'Requester is required (max 100 chars)',
+  'hours.invalidSummary': 'Summary is required (max 1000 chars)',
+  'hours.invalidHours': 'Hours must be 0.1–9999.9 with one decimal place',
   'im.quoteAction': 'Quote',
   'im.quoteTo': 'Quote ',
   'im.members.all': 'All members',
@@ -548,6 +632,9 @@ async function apiGet(path) {
 }
 
 async function apiPost(path, body) {
+  if (!csrfToken) {
+    try { await refreshState() } catch (error) { /* proceed; request will report auth error */ }
+  }
   const res = await fetch(API + path, {
     method: 'POST',
     credentials: 'same-origin',
@@ -901,6 +988,15 @@ function DsSessionPicker({ t, aiApi, value, onChange }) {
         {others.length === 0 ? <p className="emdesk-dsp-empty">{t('ai.noSession')}</p> : null}
       </div>
     </div>
+  )
+}
+
+function ClockIcon({ size = 16, className }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12 7.2v5.1l3.2 1.9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
@@ -1444,6 +1540,43 @@ const CSS = `
 .emdesk-flow-hint { margin: 0; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
 .emdesk-flow-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .emdesk-flow-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+
+/* ---------------------------------- hours ---------------------------------- */
+
+.emdesk-hours { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.emdesk-hours.is-panel { flex: 1 1 auto; overflow-y: auto; padding-bottom: 8px; }
+.emdesk-hours.is-page { max-width: 760px; margin: 0 auto; gap: 12px; }
+.emdesk-hours-page { height: 100%; overflow-y: auto; padding: 22px 24px 48px; box-sizing: border-box; background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-primary); }
+.emdesk-hours-head h1 { margin: 0 0 4px; font-size: 18px; line-height: 26px; font-weight: 600; }
+.emdesk-hours-head p { margin: 0 0 6px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.emdesk-hours-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.emdesk-hours-stat { display: flex; align-items: baseline; gap: 4px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); }
+.emdesk-hours-stat-label { font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.emdesk-hours-stat-value { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.emdesk-hours-stat-unit { font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.emdesk-hours-summary .emdesk-btn { margin-left: auto; }
+.emdesk-hours-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.emdesk-hours-month { font-size: 12px; font-weight: 600; line-height: 18px; min-width: 58px; text-align: center; }
+.emdesk-hours-count { margin-left: auto; font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.emdesk-hours-form { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 0.5px solid var(--dsw-alias-border-l2, #0000001a); background: color-mix(in srgb, var(--dsw-alias-label-primary) 2%, transparent); }
+.emdesk-hours-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 18px; }
+.emdesk-hours-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.emdesk-hours-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 0.5px solid var(--dsw-alias-border-l2, #0000001a); background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 12px; line-height: 18px; outline: none; }
+.emdesk-hours-input:focus-visible { border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #4176e6)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-focus-ring-color, #4176e6) 16%, transparent); }
+textarea.emdesk-hours-input { resize: vertical; min-height: 54px; }
+.emdesk-hours-form-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.emdesk-hours-day { display: flex; flex-direction: column; gap: 4px; }
+.emdesk-hours-day-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px 0; }
+.emdesk-hours-day-date { font-size: 11px; font-weight: 600; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.emdesk-hours-day-total { margin-left: auto; font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.emdesk-hours-entry { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; border-radius: 10px; border: 0.5px solid var(--dsw-alias-border-l1, #0000000a); background: var(--dsw-alias-bg-base, #fff); }
+.emdesk-hours-entry-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.emdesk-hours-requester { font-size: 12px; font-weight: 600; line-height: 18px; color: var(--dsw-alias-label-primary); }
+.emdesk-hours-hours { margin-left: auto; font-size: 12px; font-weight: 600; line-height: 18px; color: var(--dsw-alias-label-primary); }
+.emdesk-hours-actions { display: inline-flex; gap: 3px; }
+.emdesk-hours-summary-text { margin: 0; font-size: 11px; line-height: 17px; color: var(--dsw-alias-label-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.emdesk-hours-notice { margin: 0; padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4176e6) 8%, transparent); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.emdesk-hours .emdesk-recallbar { flex-wrap: wrap; }
 
 /* ------------------------------ notice thread ----------------------------- */
 
@@ -3082,6 +3215,287 @@ function ImView({ t, refreshToken, aiApi, openChatRequest }) {
   )
 }
 
+/* ---------------------------------- hours ---------------------------------- */
+
+function todayLocalIso() {
+  const now = new Date()
+  const pad = (value) => String(value).padStart(2, '0')
+  return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+}
+
+function currentMonthKey() { return todayLocalIso().slice(0, 7) }
+
+function shiftMonthKey(key, delta) {
+  const parts = String(key || '').split('-')
+  const year = Number(parts[0])
+  const month = Number(parts[1])
+  const date = new Date(Number.isFinite(year) ? year : new Date().getFullYear(), (Number.isFinite(month) ? month : 1) - 1 + delta, 1)
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+}
+
+function formatHoursValue(hours) {
+  const tenths = Math.round((Number(hours) || 0) * 10)
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1)
+}
+
+function sumHoursTenths(entries) {
+  let tenths = 0
+  for (const entry of entries || []) {
+    if (entry && Number.isFinite(Number(entry.hours))) tenths += Math.round(Number(entry.hours) * 10)
+  }
+  return tenths
+}
+
+function validateHoursForm(form, t) {
+  const date = String(form.date || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00.000Z'))) return t('hours.invalidDate')
+  const requester = String(form.requester || '').replace(/\s+/g, ' ').trim()
+  if (!requester || requester.length > 100) return t('hours.invalidRequester')
+  const summary = String(form.summary || '').trim()
+  if (!summary || summary.length > 1000) return t('hours.invalidSummary')
+  const rawHours = String(form.hours || '').trim()
+  if (!/^\d+(\.\d+)?$/.test(rawHours)) return t('hours.invalidHours')
+  const hours = Number(rawHours)
+  if (!(hours > 0) || hours > 9999.9) return t('hours.invalidHours')
+  if (Math.abs(hours * 10 - Math.round(hours * 10)) > 1e-6) return t('hours.invalidHours')
+  return ''
+}
+
+function HoursView({ t, mode = 'panel', refreshToken = 0 }) {
+  const [snapshot, setSnapshot] = useState({ revision: 0, entries: [] })
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [month, setMonth] = useState(() => currentMonthKey())
+  const [form, setForm] = useState(null)
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [confirmId, setConfirmId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+  const aliveRef = useRef(true)
+  const initialMonthRef = useRef(false)
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiGet('/hours')
+      if (!aliveRef.current) return
+      setSnapshot({ revision: Number(data.revision) || 0, entries: Array.isArray(data.entries) ? data.entries : [] })
+      setLoaded(true)
+      setError('')
+    } catch (err) {
+      if (!aliveRef.current) return
+      setError(String(err && err.message ? err.message : err))
+      setLoaded(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    aliveRef.current = true
+    void load()
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void load()
+    }, mode === 'page' ? 4000 : 6000)
+    const onFocus = () => { void load() }
+    window.addEventListener('focus', onFocus)
+    return () => { aliveRef.current = false; clearInterval(timer); window.removeEventListener('focus', onFocus) }
+  }, [load, mode])
+
+  useEffect(() => {
+    if (refreshToken > 0) void load()
+  }, [refreshToken, load])
+
+  useEffect(() => {
+    if (initialMonthRef.current || !loaded) return
+    initialMonthRef.current = true
+    const hasCurrent = snapshot.entries.some((entry) => String(entry.date || '').startsWith(month + '-'))
+    if (!hasCurrent && snapshot.entries.length > 0) {
+      const latest = snapshot.entries.slice().sort((a, b) => (String(a.date) < String(b.date) ? 1 : -1))[0]
+      if (latest && latest.date) setMonth(String(latest.date).slice(0, 7))
+    }
+  }, [loaded, snapshot, month])
+
+  useEffect(() => {
+    if (!notice) return undefined
+    const timer = setTimeout(() => setNotice(''), 3500)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const today = todayLocalIso()
+  const monthEntries = snapshot.entries
+    .filter((entry) => String(entry.date || '').startsWith(month + '-'))
+    .slice()
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)))
+  const monthTenths = sumHoursTenths(monthEntries)
+  const todayTenths = sumHoursTenths(snapshot.entries.filter((entry) => entry.date === today))
+  const groups = []
+  for (const entry of monthEntries) {
+    const last = groups[groups.length - 1]
+    if (last && last.date === entry.date) last.entries.push(entry)
+    else groups.push({ date: entry.date, entries: [entry] })
+  }
+
+  const openNew = () => {
+    setForm({ id: '', date: todayLocalIso(), requester: '', summary: '', hours: '' })
+    setFormError('')
+    setConfirmId(null)
+  }
+  const openEdit = (entry) => {
+    setForm({ id: entry.id, date: entry.date, requester: entry.requester || '', summary: entry.summary || '', hours: formatHoursValue(entry.hours) })
+    setFormError('')
+    setConfirmId(null)
+  }
+  const saveForm = async () => {
+    if (!form || saving) return
+    const invalid = validateHoursForm(form, t)
+    if (invalid) { setFormError(invalid); return }
+    setSaving(true)
+    setFormError('')
+    try {
+      const payload = {
+        requester: String(form.requester || '').replace(/\s+/g, ' ').trim(),
+        date: String(form.date || '').trim(),
+        summary: String(form.summary || '').trim(),
+        hours: Number(String(form.hours || '').trim()),
+      }
+      if (form.id) payload.id = form.id
+      const data = await apiPost('/hours/save', payload)
+      setSnapshot({ revision: Number(data.revision) || 0, entries: Array.isArray(data.entries) ? data.entries : [] })
+      setNotice(form.id ? t('hours.savedEdit') : t('hours.savedNew'))
+      setForm(null)
+    } catch (err) {
+      setFormError(String(err && err.message ? err.message : err))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const deleteEntry = async (id) => {
+    if (deletingId) return
+    setDeletingId(id)
+    try {
+      const data = await apiPost('/hours/delete', { id })
+      setSnapshot({ revision: Number(data.revision) || 0, entries: Array.isArray(data.entries) ? data.entries : [] })
+      setConfirmId(null)
+      setNotice(t('hours.deleted'))
+    } catch (err) {
+      setError(String(err && err.message ? err.message : err))
+      setConfirmId(null)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  return (
+    <div className={'emdesk-hours ' + (mode === 'page' ? 'is-page' : 'is-panel')}>
+      {mode === 'page' ? (
+        <header className="emdesk-hours-head">
+          <h1>{t('hours.pageTitle')}</h1>
+          <p>{t('hours.pageSubtitle')}</p>
+        </header>
+      ) : null}
+      <div className="emdesk-hours-summary">
+        <div className="emdesk-hours-stat">
+          <span className="emdesk-hours-stat-label">{t('hours.thisMonth')}</span>
+          <span className="emdesk-hours-stat-value">{formatHoursValue(monthTenths)}</span>
+          <span className="emdesk-hours-stat-unit">{t('hours.unit')}</span>
+        </div>
+        <div className="emdesk-hours-stat">
+          <span className="emdesk-hours-stat-label">{t('hours.today')}</span>
+          <span className="emdesk-hours-stat-value">{formatHoursValue(todayTenths)}</span>
+          <span className="emdesk-hours-stat-unit">{t('hours.unit')}</span>
+        </div>
+        <button type="button" className="emdesk-btn emdesk-btn-primary emdesk-btn-small" onClick={openNew}>＋ {t('hours.add')}</button>
+      </div>
+      {mode === 'panel' ? <p className="emdesk-flow-hint">{t('hours.panelHint')}</p> : null}
+      <div className="emdesk-hours-toolbar">
+        <button type="button" className="emdesk-btn emdesk-btn-small" aria-label={t('hours.prevMonth')} title={t('hours.prevMonth')} onClick={() => setMonth((value) => shiftMonthKey(value, -1))}>‹</button>
+        <span className="emdesk-hours-month">{month}</span>
+        <button type="button" className="emdesk-btn emdesk-btn-small" aria-label={t('hours.nextMonth')} title={t('hours.nextMonth')} onClick={() => setMonth((value) => shiftMonthKey(value, 1))}>›</button>
+        {month !== currentMonthKey() ? <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => setMonth(currentMonthKey())}>{t('hours.backThisMonth')}</button> : null}
+        <span className="emdesk-hours-count">{t('hours.count').replace('{n}', String(monthEntries.length))}</span>
+      </div>
+      {notice ? <p className="emdesk-hours-notice" role="status">{notice}</p> : null}
+      {error ? (
+        <div className="emdesk-banner emdesk-banner-danger" role="alert">
+          <i className="emdesk-dot emdesk-dot-danger" aria-hidden="true" />
+          <span>{t('hours.loadError') + error}</span>
+          <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => { void load() }}>{t('hours.retry')}</button>
+        </div>
+      ) : null}
+      {form ? (
+        <form className="emdesk-hours-form" onSubmit={(event) => { event.preventDefault(); void saveForm() }}>
+          <div className="emdesk-hours-form-head">
+            <strong>{form.id ? t('hours.formEdit') : t('hours.formNew')}</strong>
+            <button type="button" className="emdesk-iconbtn emdesk-iconbtn-xs" aria-label={t('hours.cancel')} title={t('hours.cancel')} onClick={() => setForm(null)}>×</button>
+          </div>
+          <label className="emdesk-hours-field">
+            <span>{t('hours.fieldDate')}</span>
+            <input className="emdesk-hours-input" type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required />
+          </label>
+          <label className="emdesk-hours-field">
+            <span>{t('hours.fieldRequester')}</span>
+            <input className="emdesk-hours-input" type="text" maxLength={100} value={form.requester} placeholder={t('hours.requesterPlaceholder')} onChange={(event) => setForm({ ...form, requester: event.target.value })} />
+          </label>
+          <label className="emdesk-hours-field">
+            <span>{t('hours.fieldSummary')}</span>
+            <textarea className="emdesk-hours-input" rows={3} maxLength={1000} value={form.summary} placeholder={t('hours.summaryPlaceholder')} onChange={(event) => setForm({ ...form, summary: event.target.value })} />
+          </label>
+          <label className="emdesk-hours-field">
+            <span>{t('hours.fieldHours')}</span>
+            <input className="emdesk-hours-input" type="number" inputMode="decimal" step="0.1" min="0.1" max="9999.9" value={form.hours} placeholder={t('hours.hoursPlaceholder')} onChange={(event) => setForm({ ...form, hours: event.target.value })} />
+          </label>
+          <p className="emdesk-flow-hint">{t('hours.formHint')}</p>
+          {formError ? <div className="emdesk-item-error" role="alert">{formError}</div> : null}
+          <div className="emdesk-hours-form-actions">
+            <button type="button" className="emdesk-btn emdesk-btn-small" disabled={saving} onClick={() => setForm(null)}>{t('hours.cancel')}</button>
+            <button type="submit" className="emdesk-btn emdesk-btn-primary emdesk-btn-small" disabled={saving}>{saving ? t('hours.saving') : t('hours.save')}</button>
+          </div>
+        </form>
+      ) : null}
+      {!loaded && !error ? <p className="emdesk-search-state" role="status"><span className="emdesk-spinner" aria-hidden="true" />{t('hours.loading')}</p> : null}
+      {loaded && !error && monthEntries.length === 0 ? <p className="emdesk-empty">{t('hours.empty')}</p> : null}
+      {groups.map((group) => (
+        <section className="emdesk-hours-day" key={group.date}>
+          <div className="emdesk-hours-day-head">
+            <span className="emdesk-hours-day-date">{group.date}</span>
+            <span className="emdesk-hours-day-total">{t('hours.dayTotal').replace('{n}', formatHoursValue(sumHoursTenths(group.entries) / 10))}</span>
+          </div>
+          {group.entries.map((entry) => (
+            <article className="emdesk-hours-entry" key={entry.id}>
+              <div className="emdesk-hours-entry-top">
+                <span className="emdesk-hours-requester">{entry.requester || '—'}</span>
+                <span className="emdesk-hours-hours">{formatHoursValue(entry.hours)} {t('hours.unit')}</span>
+                <span className="emdesk-hours-actions">
+                  <button type="button" className="emdesk-btn emdesk-btn-small" disabled={saving || deletingId === entry.id} onClick={() => openEdit(entry)}>{t('hours.edit')}</button>
+                  <button type="button" className="emdesk-btn emdesk-btn-small" disabled={saving || deletingId === entry.id} onClick={() => setConfirmId(entry.id)}>{t('hours.delete')}</button>
+                </span>
+              </div>
+              <p className="emdesk-hours-summary-text">{entry.summary}</p>
+              {confirmId === entry.id ? (
+                <div className="emdesk-recallbar" role="alert">
+                  <span>{t('hours.confirmDelete')}</span>
+                  <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => setConfirmId(null)}>{t('hours.cancel')}</button>
+                  <button type="button" className="emdesk-btn emdesk-btn-small emdesk-btn-primary" disabled={deletingId === entry.id} onClick={() => { void deleteEntry(entry.id) }}>{t('hours.confirmDeleteAction')}</button>
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function HoursPage(props) {
+  const t = typeof props.t === 'function' ? props.t : props.hoursT
+  if (typeof t !== 'function') return null
+  return <div className="emdesk-hours-page"><HoursView t={t} mode="page" /></div>
+}
+
+function HoursSidebarIcon({ size }) {
+  return <ClockIcon size={typeof size === 'number' ? size : 16} />
+}
+
 /* ------------------------------ sidebar panel ----------------------------- */
 
 function FlowsView({ t, refreshToken }) {
@@ -3417,13 +3831,16 @@ function DeskPanel(props) {
         <button type="button" role="tab" aria-selected={view === 'messages'} className={'emdesk-tab' + (view === 'messages' ? ' is-active' : '')} onClick={() => setView('messages')}>{t('tab.messages')}</button>
         <button type="button" role="tab" aria-selected={view === 'follow'} className={'emdesk-tab' + (view === 'follow' ? ' is-active' : '')} onClick={() => setView('follow')}>{t('tab.follow')}</button>
         <button type="button" role="tab" aria-selected={view === 'flows'} className={'emdesk-tab' + (view === 'flows' ? ' is-active' : '')} onClick={() => setView('flows')}>{t('tab.flows')}</button>
+        <button type="button" role="tab" aria-selected={view === 'hours'} className={'emdesk-tab' + (view === 'hours' ? ' is-active' : '')} onClick={() => setView('hours')}>{t('hours.tab')}</button>
       </div>
       <div className="emdesk-body">
         {view === 'messages'
           ? <ImView t={t} refreshToken={refreshToken} aiApi={aiApi} openChatRequest={openChatRequest} />
           : view === 'follow'
             ? <FollowView t={t} snap={snap} error={error} refresh={refresh} onOpenChat={openChat} />
-            : <FlowsView t={t} refreshToken={refreshToken} />}
+            : view === 'flows'
+              ? <FlowsView t={t} refreshToken={refreshToken} />
+              : <HoursView t={t} mode="panel" refreshToken={refreshToken} />}
       </div>
     </div>
   )
@@ -3534,6 +3951,21 @@ export default {
       locale: NS,
       inject: () => ({ aiApi }),
     }, DeskPanel)), 'dsh-emobile-desk: panel body')
+
+    ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+      name: 'main',
+      key: 'issue-hours',
+      locale: NS,
+      inject: () => ({ hoursT: t }),
+    }, HoursPage)), 'dsh-emobile-desk: hours page')
+
+    ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+      name: 'sidebar.panellist',
+      id: 'issue-hours',
+      order: 20,
+      locale: NS,
+      label: () => t('hours.globalLabel'),
+    }, HoursSidebarIcon)), 'dsh-emobile-desk: hours sidebar entry')
 
     ctx.effect(() => () => {
       listeners.clear()

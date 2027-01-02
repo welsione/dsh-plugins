@@ -1,8 +1,8 @@
 {
   "name": "dsh-emobile-desk",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "displayName": "e-mobile 跟进台",
-  "description": "e-mobile chat client + follow-up desk for DeepSeek Harness: right-sidebar messages with direct text send, followed chats with incremental catch-up, tracked issues, speaking-style profile, and an in-conversation editable reply card with a guarded Send button.",
+  "description": "e-mobile workbench for DeepSeek Harness: right-sidebar chat client (text/images/files, @mentions, reply/quote, recall, search, forwarding, emoji, contacts, group members, AI actions), followed chats with incremental catch-up, tracked issues, speaking-style profile and guarded reply cards, flow to-do list, persistent watch alerts, and the merged issue time log (issue_hours_* tools plus panel and global pages).",
   "keywords": [
     "deepseek-harness",
     "dsh",
