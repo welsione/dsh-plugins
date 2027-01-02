@@ -35,6 +35,7 @@ export function createAsrRegistry(config) {
     }
     if (id === 'whisper') return createWhisperAsr({ binary: cfg.whisperBin, model: cfg.whisperModel, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     if (id === 'openai-compatible') return createOpenaiAsr({ endpoint: cfg.asrEndpoint, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+    if (id === 'funasr') return createOpenaiAsr({ endpoint: cfg.funasrEndpoint, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     throw new VoiceError('MODEL_NOT_FOUND', 'unknown ASR provider: ' + id)
   }
 

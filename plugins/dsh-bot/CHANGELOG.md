@@ -12,6 +12,13 @@
 
 ### Fixed
 
+- Fast brain now reads served model ids from `/v1/models`, streams SSE tokens, and fails closed instead of echoing user text.
+- `voice-mac run` loads `voice-config.json` and resolves `DSH_HOME` the same way as `dsh-bot`.
+- macOS audio requires the native AVAudioEngine helper and fails loudly when it is missing.
+- ASR receives PCM frames; production ASR/TTS adapters no longer report mock wrappers as available.
+
+### Fixed
+
 - Direct chat and delegated tasks now wait for the DSH agent turn (`followup` + `whenIdle`) and return the Session assistant text. The plugin no longer echoes user input as a fake model reply.
 - Standalone CLI/server reports that no DSH model runtime is available instead of fabricating a response.
 

@@ -90,6 +90,7 @@ test('model discovery probes local endpoints and scans model directories', async
     assert.equal(discovered.llm[0].available, true)
     assert.equal(discovered.asr.some((item) => item.provider === 'sherpa-onnx-paraformer'), true)
     assert.equal(discovered.tts.some((item) => item.provider === 'kokoro'), true)
+    assert.equal(discovered.tts.find((item) => item.provider === 'kokoro').available, false)
     assert.equal(discovered.config.fastBrainProfile, 'splash-fast')
   } finally {
     await new Promise((resolve) => server.close(resolve))

@@ -49,6 +49,7 @@ export function createFastBrainRegistry(options = {}) {
       replyFor: options.replyFor,
       profileId: profile.id,
       provider: profile.provider,
+      failClosed: profile.provider !== 'mock' && profile.id !== 'mock',
     })
   }
 

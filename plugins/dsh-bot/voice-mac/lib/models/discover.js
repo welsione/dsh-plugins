@@ -1,11 +1,14 @@
 /**
  * Probe well-known local model endpoints and scan model directories.
+ * Availability is honest: a directory alone is never enough.
  *
  * @module dsh-bot/voice-mac/models/discover
  */
 
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pickServedModelId } from '../brains/fast.js'
 import { DEFAULT_LLM_PROFILES } from './profiles.js'
 
 export const WELL_KNOWN_ENDPOINTS = Object.freeze([
@@ -13,8 +16,8 @@ export const WELL_KNOWN_ENDPOINTS = Object.freeze([
   { id: 'splash-vision', url: 'http://127.0.0.1:8320/v1/models', layer: 'llm' },
   { id: 'ollama', url: 'http://127.0.0.1:11434/v1/models', layer: 'llm' },
   { id: 'mlx-local', url: 'http://127.0.0.1:8080/v1/models', layer: 'llm' },
-  { id: 'openai-asr', url: 'http://127.0.0.1:8080/v1/audio/transcriptions', layer: 'asr' },
-  { id: 'openai-tts', url: 'http://127.0.0.1:8080/v1/audio/speech', layer: 'tts' },
+  { id: 'openai-asr', url: 'http://127.0.0.1:8080/v1/models', layer: 'asr' },
+  { id: 'openai-tts', url: 'http://127.0.0.1:8080/v1/models', layer: 'tts' },
 ])
 
 const DIR_HINTS = [
@@ -33,42 +36,103 @@ const DIR_HINTS = [
  *   endpoints?: typeof WELL_KNOWN_ENDPOINTS,
  *   modelDirs?: string[],
  *   timeoutMs?: number,
+ *   runtime?: ReturnType<typeof probeRuntimes>,
  * }} [options]
  */
 export async function discoverModels(options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
   const endpoints = options.endpoints ?? WELL_KNOWN_ENDPOINTS
-  const modelDirs = options.modelDirs ?? defaultModelDirs()
+  const modelDirs = dedupeDirs(options.modelDirs ?? defaultModelDirs())
+  const runtime = options.runtime ?? probeRuntimes()
   const llm = []
   const asr = []
   const tts = []
 
   for (const endpoint of endpoints) {
     const probe = await probeEndpoint(endpoint.url, fetchImpl, options.timeoutMs ?? 400)
-    const row = { id: endpoint.id, url: endpoint.url, layer: endpoint.layer, available: probe.ok, detail: probe.detail }
+    const row = {
+      id: endpoint.id,
+      url: endpoint.url,
+      layer: endpoint.layer,
+      available: probe.ok,
+      detail: probe.detail,
+      modelId: probe.modelId,
+    }
     if (endpoint.layer === 'llm') llm.push(row)
-    else if (endpoint.layer === 'asr') asr.push(row)
-    else tts.push(row)
+    else if (endpoint.layer === 'asr') asr.push({ ...row, provider: 'openai-compatible' })
+    else tts.push({ ...row, provider: 'openai-compatible' })
   }
 
   for (const dir of modelDirs) {
     if (!existsSync(dir)) continue
-    for (const found of scanDir(dir)) {
+    for (const found of scanDir(dir, runtime)) {
       if (found.layer === 'asr') asr.push(found)
       else if (found.layer === 'tts') tts.push(found)
       else llm.push(found)
     }
   }
 
+  tts.unshift({
+    id: 'macos-say',
+    provider: 'macos-say',
+    layer: 'tts',
+    available: runtime.say,
+    detail: runtime.say ? 'macOS say is ready' : 'macOS say is unavailable on this platform',
+  })
+
   const config = suggestConfig({ llm, asr, tts })
-  return { llm, asr, tts, modelDirs, config, profiles: DEFAULT_LLM_PROFILES }
+  return { llm, asr, tts, modelDirs, config, profiles: DEFAULT_LLM_PROFILES, runtime }
 }
 
 export function defaultModelDirs(env = process.env) {
   const dirs = []
   if (env.VOICE_MODELS_DIR) dirs.push(env.VOICE_MODELS_DIR)
   dirs.push('/Volumes/Data/models')
-  return dirs
+  return dedupeDirs(dirs)
+}
+
+export function dedupeDirs(dirs) {
+  const seen = new Set()
+  const out = []
+  for (const dir of dirs) {
+    if (typeof dir !== 'string' || dir.trim() === '') continue
+    const resolved = resolve(dir)
+    let key = resolved
+    try { key = realpathSync(resolved) } catch { /* keep resolved path */ }
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(resolved)
+  }
+  return out
+}
+
+export function probeRuntimes() {
+  return {
+    say: process.platform === 'darwin' && commandOk('say', ['-v', '?']),
+    python3: commandOk('python3', ['--version']),
+    sherpaOnnx: pythonImport('sherpa_onnx'),
+    kokoro: pythonImport('kokoro') || pythonImport('kokoro_onnx'),
+    breeze: pythonImport('mlx') && (pythonImport('breeze_tts') || existsSync(process.env.BREEZE_TTS_ENDPOINT || '')),
+    whisper: commandOk(process.env.WHISPER_BIN || 'mlx_whisper', ['--help'])
+      || commandOk('whisper-cli', ['--help'])
+      || commandOk('whisper', ['--help']),
+    macosAudio: existsSync(nativeAudioPath()),
+  }
+}
+
+function nativeAudioPath() {
+  return new URL('../../native/macos-audio/.build/release/macos-audio', import.meta.url).pathname
+}
+
+function commandOk(command, args) {
+  if (!command) return false
+  const result = spawnSync(command, args, { encoding: 'utf8' })
+  return result.error === undefined && (result.status === 0 || result.status === 1)
+}
+
+function pythonImport(name) {
+  const result = spawnSync('python3', ['-c', 'import ' + name], { encoding: 'utf8' })
+  return result.error === undefined && result.status === 0
 }
 
 async function probeEndpoint(url, fetchImpl, timeoutMs) {
@@ -77,7 +141,11 @@ async function probeEndpoint(url, fetchImpl, timeoutMs) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetchImpl(url, { method: 'GET', signal: controller.signal })
-    return { ok: response.ok || response.status === 405 || response.status === 400, detail: 'status ' + response.status }
+    let modelId
+    if (response.ok) {
+      try { modelId = pickServedModelId(await response.json()) } catch { /* body may be empty */ }
+    }
+    return { ok: response.ok, detail: 'status ' + response.status, modelId }
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : String(error) }
   } finally {
@@ -85,7 +153,7 @@ async function probeEndpoint(url, fetchImpl, timeoutMs) {
   }
 }
 
-function scanDir(root) {
+function scanDir(root, runtime) {
   const found = []
   let entries = []
   try { entries = readdirSync(root) } catch { return found }
@@ -96,21 +164,58 @@ function scanDir(root) {
     if (!stat.isDirectory() && !stat.isFile()) continue
     for (const hint of DIR_HINTS) {
       if (hint.match.test(name) || hint.match.test(path)) {
-        found.push({ id: name, path, layer: hint.layer, provider: hint.provider, available: true })
+        const ready = runtimeReady(hint.provider, runtime)
+        found.push({
+          id: name,
+          path,
+          layer: hint.layer,
+          provider: hint.provider,
+          available: ready.available,
+          detail: ready.detail,
+        })
       }
     }
   }
   return found
 }
 
+function runtimeReady(provider, runtime) {
+  if (provider === 'sherpa-onnx-paraformer' || provider === 'sherpa-onnx-sensevoice' || provider === 'sherpa-onnx-tts') {
+    return runtime.sherpaOnnx
+      ? { available: true, detail: 'sherpa_onnx runtime and model directory found' }
+      : { available: false, detail: 'model directory found but Python package sherpa_onnx is not installed' }
+  }
+  if (provider === 'whisper') {
+    return runtime.whisper
+      ? { available: true, detail: 'whisper runtime and model found' }
+      : { available: false, detail: 'model found but mlx_whisper / whisper-cli / whisper is not installed' }
+  }
+  if (provider === 'kokoro') {
+    return runtime.kokoro
+      ? { available: true, detail: 'kokoro runtime and model found' }
+      : { available: false, detail: 'model directory found but Python package kokoro/kokoro_onnx is not installed' }
+  }
+  if (provider === 'breeze-tts') {
+    return runtime.breeze
+      ? { available: true, detail: 'breeze-tts runtime found' }
+      : { available: false, detail: 'model directory found but breeze-tts runtime is not installed; start a local Breeze server or install the Python package' }
+  }
+  if (provider === 'cosyvoice') {
+    return { available: false, detail: 'cosyvoice needs a running local HTTP server' }
+  }
+  return { available: false, detail: 'runtime not detected' }
+}
+
 function suggestConfig(discovered) {
-  const llm = discovered.llm.find((item) => item.available)?.id ?? 'mock'
-  const asr = discovered.asr.find((item) => item.available)?.provider ?? 'mock'
-  const tts = discovered.tts.find((item) => item.available)?.provider ?? 'mock'
+  const llmRow = discovered.llm.find((item) => item.available)
+  const asrRow = discovered.asr.find((item) => item.available)
+  const ttsRow = discovered.tts.find((item) => item.available && item.provider === 'macos-say')
+    ?? discovered.tts.find((item) => item.available)
   return {
-    fastBrainProfile: llm === 'openai-asr' || llm === 'openai-tts' ? 'mlx-local' : llm,
-    asrAdapter: asr,
-    ttsAdapter: tts,
+    fastBrainProfile: llmRow?.id ?? 'mock',
+    fastBrainModel: llmRow?.modelId ?? 'local',
+    asrAdapter: asrRow?.provider ?? 'mock',
+    ttsAdapter: ttsRow?.provider ?? (process.platform === 'darwin' ? 'macos-say' : 'mock'),
     llmProfiles: DEFAULT_LLM_PROFILES,
   }
 }

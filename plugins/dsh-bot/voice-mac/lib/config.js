@@ -4,6 +4,7 @@
  * @module dsh-bot/voice-mac/config
  */
 
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { resolveLlmProfiles } from './models/profiles.js'
@@ -15,6 +16,59 @@ export const DEFAULT_DSH_BOT_HOST = '127.0.0.1'
 export const DEFAULT_DSH_BOT_PORT = 17890
 
 /**
+ * Match dsh-bot data dir resolution:
+ * explicit → DSH_BOT_DATA_DIR → newest $DSH_HOME/profiles/<profile>/dsh-bot → $DSH_HOME/dsh-bot → ~/.dsh/dsh-bot
+ * @param {{ dataDir?: string, env?: NodeJS.ProcessEnv }} [options]
+ */
+export function resolveVoiceDataDir(options = {}) {
+  const env = options.env ?? process.env
+  const explicit = String(options.dataDir || '').trim()
+  if (explicit !== '') return explicit
+  if (typeof env.DSH_BOT_DATA_DIR === 'string' && env.DSH_BOT_DATA_DIR.trim() !== '') {
+    return env.DSH_BOT_DATA_DIR.trim()
+  }
+  const dshHome = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
+    ? env.DSH_HOME.trim()
+    : join(homedir(), '.dsh')
+  const profile = typeof env.DSH_PROFILE === 'string' && env.DSH_PROFILE.trim() !== ''
+    ? env.DSH_PROFILE.trim()
+    : newestProfileName(dshHome)
+  if (profile) {
+    const profileDir = join(dshHome, 'profiles', profile, 'dsh-bot')
+    if (existsSync(profileDir) || env.DSH_PROFILE) return profileDir
+  }
+  const shared = join(dshHome, 'dsh-bot')
+  if (existsSync(shared)) return shared
+  return join(homedir(), '.dsh', 'dsh-bot')
+}
+
+function newestProfileName(dshHome) {
+  const profiles = join(dshHome, 'profiles')
+  if (!existsSync(profiles)) return undefined
+  const preferred = ['desktop', 'web', 'bot']
+  let best
+  for (const name of readdirSync(profiles)) {
+    const dir = join(profiles, name, 'dsh-bot')
+    if (!existsSync(dir)) continue
+    const stamp = statSync(dir).mtimeMs
+    const rank = preferred.includes(name) ? preferred.indexOf(name) : preferred.length
+    if (best === undefined || stamp > best.stamp || (stamp === best.stamp && rank < best.rank)) {
+      best = { name, stamp, rank }
+    }
+  }
+  return best?.name
+}
+
+/**
+ * @param {string} dataDir
+ */
+export function loadSavedVoiceConfig(dataDir) {
+  const file = join(dataDir, 'voice-config.json')
+  if (!existsSync(file)) return undefined
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+
+/**
  * @param {unknown} raw
  */
 export function resolveVoiceConfig(raw = {}) {
@@ -22,7 +76,7 @@ export function resolveVoiceConfig(raw = {}) {
   if (typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('voice config must be an object')
   }
-  const dataDir = String(input.dataDir || '').trim() || join(homedir(), '.dsh', 'dsh-bot')
+  const dataDir = resolveVoiceDataDir({ dataDir: input.dataDir, env: input.env })
   const audioBackend = String(input.audioBackend || 'auto')
   if (!['auto', 'mock', 'macos', 'webrtc'].includes(audioBackend)) {
     throw new Error('audioBackend must be auto, mock, macos, or webrtc')

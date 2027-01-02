@@ -82,8 +82,12 @@ export function createMockAsr(options = {}) {
       consumedMs = 0
       lastPartialAt = 0
     },
+    writePcm(frame) {
+      this.lastPcmBytes = (this.lastPcmBytes ?? 0) + (frame?.byteLength ?? frame?.length ?? 0)
+      this.pcmFrames = (this.pcmFrames ?? 0) + 1
+    },
     snapshot() {
-      return { current, cursor, active, queued: script.length }
+      return { current, cursor, active, queued: script.length, pcmFrames: this.pcmFrames ?? 0 }
     },
   }
 }

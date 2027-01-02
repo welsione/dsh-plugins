@@ -21,6 +21,7 @@ import { createInterruptController } from './interrupt/controller.js'
 import { createAsrRegistry, createTtsRegistry } from './models/registry.js'
 import { resolveBotModels } from './models/voices.js'
 import { createVoiceStateMachine } from './state-machine.js'
+import { createStreamChunker } from './tts/chunker.js'
 import { createTts } from './tts/select.js'
 import { createSileroVad } from './vad/silero.js'
 import { FRAME_MS, frameLevel } from './validate.js'
@@ -232,8 +233,25 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     })
     if (models.fastBrain !== llmRegistry.active().id) llmRegistry.switchTo(models.fastBrain)
     fastBrain = llmRegistry.brain
-    const result = await fastBrain.decide({ text, bots, partial: lastPartial })
+    const chunker = createStreamChunker()
+    let streamed = ''
+    const result = await fastBrain.decide({
+      text,
+      bots,
+      partial: lastPartial,
+      onDelta(delta, assembled) {
+        streamed = assembled
+        emit({ type: 'llm_delta', delta, text: assembled })
+        for (const chunk of chunker.push(delta)) {
+          void speak(chunk, { reason: 'llm_stream' })
+        }
+      },
+    })
     emit({ type: 'fast_brain', result })
+    if (streamed !== '') {
+      for (const chunk of chunker.flush()) await speak(chunk, { reason: 'llm_stream' })
+      return
+    }
 
     if (result.intent?.kind === 'switch' && result.intent.bot) {
       slowBrain?.connected?.() && slowBrain.switchBot(result.intent.bot.id)
@@ -302,6 +320,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     }
 
     if (vadResult.speaking || machine.state === 'user_speaking') {
+      asr.writePcm?.(vadFrame)
       const asrResult = asr.accept(vadResult)
       if (asrResult.partial) {
         lastPartial = asrResult.partial

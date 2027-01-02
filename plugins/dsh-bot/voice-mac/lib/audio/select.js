@@ -20,13 +20,7 @@ export function createAudioIo(config, overrides = {}) {
   if (backend === 'webrtc') return createWebrtcAudioIo({ livekitUrl: config.livekitUrl, sampleRate: config.sampleRate })
   if (backend === 'macos') return createMacosAudioIo({ sampleRate: config.sampleRate })
   if (backend === 'auto') {
-    if (process.platform === 'darwin') {
-      try {
-        return createMacosAudioIo({ sampleRate: config.sampleRate })
-      } catch {
-        return createMockAudioIo({ sampleRate: config.sampleRate, frameMs: config.frameMs })
-      }
-    }
+    if (process.platform === 'darwin') return createMacosAudioIo({ sampleRate: config.sampleRate })
     return createMockAudioIo({ sampleRate: config.sampleRate, frameMs: config.frameMs })
   }
   throw new VoiceError('INVALID_CONFIG', 'unknown audio backend: ' + backend)

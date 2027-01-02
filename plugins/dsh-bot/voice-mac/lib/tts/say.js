@@ -1,12 +1,18 @@
 /**
- * macOS `say` fallback for zero-setup smoke testing. Local only.
+ * Real cancellable macOS `say` synthesis. Renders 16 kHz PCM so the duplex
+ * engine can play and barge-in through the audio pipeline.
  *
  * @module dsh-bot/voice-mac/tts/say
  */
 
 import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { VoiceError } from '../errors.js'
+import { wavToPcm } from '../pcm.js'
 import { createMockTts } from './mock.js'
+import { chunkUtterance } from './chunker.js'
 
 /**
  * @param {{ voice?: string, msPerChar?: number }} [options]
@@ -14,26 +20,84 @@ import { createMockTts } from './mock.js'
 export function createSayTts(options = {}) {
   if (process.platform !== 'darwin') {
     const fallback = createMockTts(options)
-    return { ...fallback, kind: 'say-unavailable' }
+    return { ...fallback, kind: 'say-unavailable', available: false, detail: 'macOS say is unavailable on this platform' }
   }
-  const inner = createMockTts(options)
   let current
-  return {
-    ...inner,
-    kind: 'say',
-    async *stream(text) {
-      inner.reset()
-      current = spawn('say', options.voice ? ['-v', options.voice, String(text)] : [String(text)], {
-        stdio: ['ignore', 'ignore', 'pipe'],
+  let cancelled = false
+  let spokenChars = 0
+  let fullText = ''
+
+  function render(text) {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-say-'))
+    const wav = join(dir, 'out.wav')
+    const args = ['-o', wav, '--file-format=WAVE', '--data-format=LEI16@16000']
+    if (options.voice && options.voice !== 'default') args.push('-v', options.voice)
+    args.push(String(text))
+    return new Promise((resolve, reject) => {
+      current = spawn('say', args, { stdio: ['ignore', 'ignore', 'pipe'] })
+      current.on('error', (error) => {
+        rmSync(dir, { recursive: true, force: true })
+        reject(new VoiceError('TTS_SAY_FAILED', error.message))
       })
-      for await (const chunk of inner.stream(text)) {
-        yield chunk
+      current.on('close', (code) => {
+        current = undefined
+        if (cancelled) {
+          rmSync(dir, { recursive: true, force: true })
+          resolve(new Int16Array())
+          return
+        }
+        if (code !== 0) {
+          rmSync(dir, { recursive: true, force: true })
+          reject(new VoiceError('TTS_SAY_FAILED', 'say exited ' + code))
+          return
+        }
+        try {
+          const pcm = wavToPcm(readFileSync(wav))
+          rmSync(dir, { recursive: true, force: true })
+          resolve(pcm)
+        } catch (error) {
+          rmSync(dir, { recursive: true, force: true })
+          reject(error)
+        }
+      })
+    })
+  }
+
+  return {
+    kind: 'macos-say',
+    available: true,
+    provider: 'macos-say',
+    async *stream(text) {
+      cancelled = false
+      spokenChars = 0
+      fullText = String(text ?? '')
+      for (const chunk of chunkUtterance(fullText)) {
+        if (cancelled) return
+        const pcm = await render(chunk)
+        if (cancelled) return
+        yield {
+          text: chunk,
+          pcm,
+          durationMs: Math.max(1, Math.round((pcm.length / 16000) * 1000)),
+          chars: chunk.length,
+        }
       }
     },
+    markSpoken(chars) {
+      spokenChars = Math.max(0, Math.min(fullText.length, chars))
+    },
     cancel() {
-      inner.cancel()
+      cancelled = true
       current?.kill('SIGTERM')
       current = undefined
+    },
+    spokenOffset() { return spokenChars },
+    spokenText() { return fullText.slice(0, spokenChars) },
+    snapshot() { return { cancelled, spokenChars, fullText } },
+    reset() {
+      cancelled = false
+      spokenChars = 0
+      fullText = ''
     },
   }
 }

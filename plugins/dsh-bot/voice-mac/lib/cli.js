@@ -8,10 +8,10 @@
  */
 
 import { spawnSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeFileSync } from 'node:fs'
-import { resolveVoiceConfig } from './config.js'
+import { loadSavedVoiceConfig, resolveVoiceConfig, resolveVoiceDataDir } from './config.js'
 import { createVoiceEngine } from './engine.js'
 import { discoverModels } from './models/discover.js'
 
@@ -30,9 +30,45 @@ function parseArgs(argv) {
     else if (item === '--tts') args.ttsAdapter = argv[++i]
     else if (item === '--write-config') args.writeConfig = argv[++i] ?? 'voice-config.json'
     else if (item === '--strict-mac') args.strictMac = true
+    else if (item === '--allow-mock') args.allowMock = true
     else args._.push(item)
   }
   return args
+}
+
+export async function resolveRunConfig(args = {}, env = process.env) {
+  const dataDir = resolveVoiceDataDir({ dataDir: args.dataDir, env })
+  const saved = loadSavedVoiceConfig(dataDir) ?? {}
+  let discovered
+  if (Object.keys(saved).length === 0) {
+    discovered = await discoverModels({ modelDirs: env.VOICE_MODELS_DIR ? [env.VOICE_MODELS_DIR, '/Volumes/Data/models'] : undefined })
+  }
+  const suggested = discovered?.config ?? {}
+  const production = args.allowMock !== true
+  const audioBackend = args.audioBackend
+    ?? saved.audioBackend
+    ?? (process.platform === 'darwin' ? 'macos' : (production ? 'macos' : 'mock'))
+  const config = resolveVoiceConfig({
+    ...saved,
+    ...suggested,
+    dataDir,
+    dshBotDataDir: dataDir,
+    dshBotPort: args.dshBotPort ?? saved.dshBotPort,
+    audioBackend,
+    fastBrainEndpoint: args.fastBrainEndpoint ?? saved.fastBrainEndpoint,
+    fastBrainProfile: args.fastBrainProfile ?? saved.fastBrainProfile ?? suggested.fastBrainProfile,
+    fastBrainModel: saved.fastBrainModel ?? suggested.fastBrainModel,
+    asrAdapter: args.asrAdapter ?? saved.asrAdapter ?? suggested.asrAdapter,
+    ttsAdapter: args.ttsAdapter ?? saved.ttsAdapter ?? suggested.ttsAdapter,
+    env,
+  })
+  if (production && config.fastBrainProfile === 'mock' && !args.fastBrainProfile && !saved.fastBrainProfile) {
+    throw new Error('voice-mac run refused mock fast brain; save a real profile in voice-config.json or pass --profile')
+  }
+  if (production && config.audioBackend === 'mock' && process.platform === 'darwin') {
+    throw new Error('voice-mac run refused mock audio on macOS; build native/macos-audio or pass --audio mock --allow-mock')
+  }
+  return { config, dataDir, saved, discovered }
 }
 
 async function main() {
@@ -46,7 +82,9 @@ async function main() {
         llm: discovered.llm,
         asr: discovered.asr,
         tts: discovered.tts,
+        modelDirs: discovered.modelDirs,
         suggested: discovered.config,
+        runtime: discovered.runtime,
       }, null, 2) + '\n')
       if (args.writeConfig) writeFileSync(args.writeConfig, JSON.stringify(discovered.config, null, 2) + '\n')
       if (command === 'models') return
@@ -65,19 +103,11 @@ async function main() {
   }
 
   if (command === 'run') {
-    const config = resolveVoiceConfig({
-      dataDir: args.dataDir,
-      dshBotPort: args.dshBotPort,
-      audioBackend: args.audioBackend ?? 'auto',
-      fastBrainEndpoint: args.fastBrainEndpoint,
-      fastBrainProfile: args.fastBrainProfile,
-      asrAdapter: args.asrAdapter,
-      ttsAdapter: args.ttsAdapter,
-    })
+    const { config } = await resolveRunConfig(args)
     const engine = createVoiceEngine(config)
     await engine.start()
     process.stdout.write('dsh-bot voice engine listening (full duplex). Ctrl+C to stop.\n')
-    process.stdout.write('audio=' + engine.audio.kind + ' state=' + engine.machine.state + '\n')
+    process.stdout.write('audio=' + engine.audio.kind + ' profile=' + config.fastBrainProfile + ' asr=' + config.asrAdapter + ' tts=' + config.ttsAdapter + '\n')
     const shutdown = async () => {
       await engine.stop()
       process.exit(0)
@@ -87,11 +117,20 @@ async function main() {
     return
   }
 
-  process.stderr.write('usage: dsh-bot-voice <check|doctor|models|setup|run>\n')
+  if (command === 'print-config') {
+    const resolved = await resolveRunConfig({ ...args, allowMock: true })
+    process.stdout.write(JSON.stringify(resolved.config, null, 2) + '\n')
+    return
+  }
+
+  process.stderr.write('usage: dsh-bot-voice <check|doctor|models|setup|run|print-config>\n')
   process.exitCode = 1
 }
 
-main().catch((error) => {
-  process.stderr.write(String(error instanceof Error ? error.stack ?? error.message : error) + '\n')
-  process.exit(1)
-})
+const invoked = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]
+if (invoked) {
+  main().catch((error) => {
+    process.stderr.write(String(error instanceof Error ? error.stack ?? error.message : error) + '\n')
+    process.exit(1)
+  })
+}
