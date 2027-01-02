@@ -10,7 +10,10 @@
 
 import { FRAME_SAMPLES, frameLevel, requirePcmFrame } from '../validate.js'
 
-const MAX_DELAY_FRAMES = 8
+// 50 frames of 20 ms = a one-second search window. Bluetooth speakers can add
+// several hundred milliseconds of latency, and the reference ring must still
+// hold the frame that the microphone is now hearing.
+const MAX_DELAY_FRAMES = 50
 
 /**
  * @param {{ enabled?: boolean, maxDelayFrames?: number }} [options]

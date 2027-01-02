@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolveConfig } from '../lib/config.js'
 import { createBotHost } from '../lib/host.js'
@@ -74,8 +74,14 @@ test('npm pack dry-run excludes orb build artifacts', () => {
   const root = new URL('../', import.meta.url)
   const orbBuild = new URL('../orb-mac/.build/release/DSHOrb-pack-bait', import.meta.url)
   const audioBuild = new URL('../voice-mac/native/macos-audio/.build/release/macos-audio-pack-bait', import.meta.url)
-  mkdirSync(new URL('../orb-mac/.build/release/', import.meta.url), { recursive: true })
-  mkdirSync(new URL('../voice-mac/native/macos-audio/.build/release/', import.meta.url), { recursive: true })
+  const orbRelease = new URL('../orb-mac/.build/release/', import.meta.url)
+  const audioRelease = new URL('../voice-mac/native/macos-audio/.build/release/', import.meta.url)
+  const orbBuildRoot = new URL('../orb-mac/.build/', import.meta.url)
+  const audioBuildRoot = new URL('../voice-mac/native/macos-audio/.build/', import.meta.url)
+  const orbReleaseExisted = existsSync(orbRelease)
+  const audioReleaseExisted = existsSync(audioRelease)
+  mkdirSync(orbRelease, { recursive: true })
+  mkdirSync(audioRelease, { recursive: true })
   writeFileSync(orbBuild, 'bait')
   writeFileSync(audioBuild, 'bait')
   try {
@@ -97,7 +103,17 @@ test('npm pack dry-run excludes orb build artifacts', () => {
     assert.match(listing, /voice-mac\/native\/macos-audio\/Package\.swift/)
     void root
   } finally {
-    rmSync(new URL('../orb-mac/.build/', import.meta.url), { recursive: true, force: true })
-    rmSync(new URL('../voice-mac/native/macos-audio/.build/', import.meta.url), { recursive: true, force: true })
+    // Remove only the bait files (and empty directories this test created).
+    // Deleting the whole .build tree used to wipe real local helper/orb builds.
+    rmSync(orbBuild, { force: true })
+    rmSync(audioBuild, { force: true })
+    if (!orbReleaseExisted) {
+      try { rmdirSync(orbRelease) } catch { /* may hold other build output */ }
+      try { rmdirSync(orbBuildRoot) } catch { /* may hold other build output */ }
+    }
+    if (!audioReleaseExisted) {
+      try { rmdirSync(audioRelease) } catch { /* may hold other build output */ }
+      try { rmdirSync(audioBuildRoot) } catch { /* may hold other build output */ }
+    }
   }
 })

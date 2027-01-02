@@ -24,6 +24,8 @@ export function createSayTts(options = {}) {
   }
   let current
   let cancelled = false
+  let epoch = 0
+  const children = new Set()
   let spokenChars = 0
   let fullText = ''
   let warmed = false
@@ -45,18 +47,23 @@ export function createSayTts(options = {}) {
     child.on('error', () => rmSync(dir, { recursive: true, force: true }))
   }
 
-  function render(text) {
+  function render(text, token) {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-say-'))
     const wav = join(dir, 'out.wav')
     return new Promise((resolve, reject) => {
-      current = spawn('say', sayArgs(wav, text), { stdio: ['ignore', 'ignore', 'pipe'] })
-      current.on('error', (error) => {
+      const child = spawn('say', sayArgs(wav, text), { stdio: ['ignore', 'ignore', 'pipe'] })
+      current = child
+      children.add(child)
+      child.on('error', (error) => {
+        children.delete(child)
+        if (current === child) current = undefined
         rmSync(dir, { recursive: true, force: true })
         reject(new VoiceError('TTS_SAY_FAILED', error.message))
       })
-      current.on('close', (code) => {
-        current = undefined
-        if (cancelled) {
+      child.on('close', (code) => {
+        children.delete(child)
+        if (current === child) current = undefined
+        if (token !== epoch || cancelled) {
           rmSync(dir, { recursive: true, force: true })
           resolve(new Int16Array())
           return
@@ -83,14 +90,15 @@ export function createSayTts(options = {}) {
     available: true,
     provider: 'macos-say',
     async *stream(text) {
+      const token = ++epoch
       cancelled = false
       spokenChars = 0
       fullText = String(text ?? '')
       prewarm()
       for (const chunk of chunkUtteranceForSay(fullText, 8)) {
-        if (cancelled) return
-        const pcm = await render(chunk)
-        if (cancelled) return
+        if (token !== epoch || cancelled) return
+        const pcm = await render(chunk, token)
+        if (token !== epoch || cancelled) return
         yield {
           text: chunk,
           pcm,
@@ -104,7 +112,11 @@ export function createSayTts(options = {}) {
     },
     cancel() {
       cancelled = true
-      current?.kill('SIGTERM')
+      epoch += 1
+      for (const child of children) {
+        try { child.kill('SIGTERM') } catch { /* already gone */ }
+      }
+      children.clear()
       current = undefined
     },
     spokenOffset() { return spokenChars },
@@ -112,6 +124,7 @@ export function createSayTts(options = {}) {
     snapshot() { return { cancelled, spokenChars, fullText, warmed } },
     reset() {
       cancelled = false
+      epoch += 1
       spokenChars = 0
       fullText = ''
     },

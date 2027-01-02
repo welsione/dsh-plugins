@@ -35,5 +35,8 @@ export function createSileroVad(options = {}) {
     reset() {
       fallback.reset()
     },
+    setThreshold(value) {
+      return fallback.setThreshold?.(value)
+    },
   }
 }

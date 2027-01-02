@@ -495,6 +495,18 @@ export function createBotRuntime(options) {
     bargeIn,
     applyVoiceTelemetry,
     ensureBotSession,
+    notifyVoiceSettings(settings) {
+      emit(outbound('event', { name: 'voice_settings', settings }))
+    },
+    notifyVoiceSwitch(payload = {}) {
+      const layer = payload.layer === 'fastBrain' ? 'llm' : payload.layer
+      emit(outbound('event', {
+        name: 'voice_switch_model',
+        layer,
+        profile: payload.profile,
+        botId: payload.botId ?? null,
+      }))
+    },
     async handleInbound(command) {
       try {
         if (command.type === 'ping') return outbound('pong', { status: status() })

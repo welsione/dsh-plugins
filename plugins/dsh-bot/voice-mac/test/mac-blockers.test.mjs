@@ -333,6 +333,30 @@ test('generated speech wav transcribes when a real ASR runtime exists, otherwise
   if (!sherpa.available) assert.match(sherpa.detail, /sherpa_onnx|sherpa-onnx|venv/)
 })
 
+test('macos-audio adapter surfaces an unexpected helper exit', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'exit-helper-'))
+  const helper = join(dir, 'macos-audio')
+  writeFileSync(helper, `#!/usr/bin/env node
+process.stdout.write(Buffer.alloc(640), () => setTimeout(() => process.exit(5), 40))
+`)
+  execFileSync('chmod', ['+x', helper])
+  const io = createMacosAudioIo({ helperPath: helper, allowNonDarwin: true, startTimeoutMs: 500 })
+  const errors = []
+  io.onError((error) => errors.push(error))
+  await io.start()
+  try {
+    const deadline = Date.now() + 1500
+    while (errors.length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    assert.equal(errors.length, 1)
+    assert.match(errors[0].message, /exited unexpectedly/)
+    assert.match(String(io.captureError()), /exited unexpectedly/)
+  } finally {
+    await io.stop()
+  }
+})
+
 test('macos-audio adapter fails loudly when the helper reports silent conversion', async () => {
   const helper = join(mkdtempSync(join(tmpdir(), 'silent-helper-')), 'macos-audio')
   writeFileSync(helper, `#!/usr/bin/env node

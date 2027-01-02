@@ -14,6 +14,18 @@ import { finiteNumber, requireNonEmptyString } from './validate.js'
 export const DEFAULT_FAST_BRAIN_ENDPOINT = 'http://127.0.0.1:8080/v1'
 export const DEFAULT_DSH_BOT_HOST = '127.0.0.1'
 export const DEFAULT_DSH_BOT_PORT = 17890
+export const DEFAULT_WAKE_WORDS = Object.freeze(['圆球', '小D'])
+
+function resolveWakeWords(raw) {
+  if (Array.isArray(raw)) {
+    const list = raw.map((item) => String(item ?? '').trim()).filter(Boolean)
+    if (list.length > 0) return [...new Set(list)]
+  } else if (typeof raw === 'string') {
+    const list = raw.split(/[,，、;；]+/u).map((item) => item.trim()).filter(Boolean)
+    if (list.length > 0) return [...new Set(list)]
+  }
+  return [...DEFAULT_WAKE_WORDS]
+}
 
 /**
  * Match dsh-bot data dir resolution:
@@ -93,8 +105,11 @@ export function resolveVoiceConfig(raw = {}) {
     bargeInBudgetMs: finiteNumber(input.bargeInBudgetMs, 'bargeInBudgetMs', 150),
     vadSpeechStartMs: finiteNumber(input.vadSpeechStartMs, 'vadSpeechStartMs', 180),
     asrPrerollMs: finiteNumber(input.asrPrerollMs, 'asrPrerollMs', 360),
-    vadSpeechEndMs: finiteNumber(input.vadSpeechEndMs, 'vadSpeechEndMs', 420),
-    vadThreshold: finiteNumber(input.vadThreshold, 'vadThreshold', 0.08),
+    vadSpeechEndMs: finiteNumber(input.vadSpeechEndMs, 'vadSpeechEndMs', 700),
+    playbackTailMs: finiteNumber(input.playbackTailMs, 'playbackTailMs', 600),
+    vadThreshold: finiteNumber(input.vadThreshold, 'vadThreshold', 0.12),
+    wakeWords: resolveWakeWords(input.wakeWords ?? input.wakeWord),
+    requireWakeWord: input.requireWakeWord !== false,
     interruptSensitivity: finiteNumber(input.interruptSensitivity, 'interruptSensitivity', 0.62),
     interruptUrgent: input.interruptUrgent !== false,
     interruptSafety: input.interruptSafety !== false,

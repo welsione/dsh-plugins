@@ -39,6 +39,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     startMs: config.vadSpeechStartMs,
     endMs: config.vadSpeechEndMs,
     frameMs: config.frameMs ?? FRAME_MS,
+    threshold: config.vadThreshold,
     now: clock.now,
   })
   const asrRegistry = overrides.asrRegistry ?? createAsrRegistry(config)
@@ -85,6 +86,10 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   let playingClause
   let lastBargeInMs = 0
   let uplinkActive = true
+  let inputMuteUntil = 0
+  let bargeVoicedMs = 0
+  let utteranceAddressed = false
+  let noiseFloor = 0
   let captureChain = Promise.resolve()
   let speakChain = Promise.resolve()
   let turnOpen = false
@@ -94,6 +99,85 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   const preroll = []
   const prerollFrames = Math.max(1, Math.ceil((config.asrPrerollMs ?? 360) / (config.frameMs ?? FRAME_MS)))
   const events = []
+
+  const WAKE_ALIASES = Object.freeze({
+    '小d': ['小弟', '小迪', '小地', '小滴', '小德'],
+    '圆球': ['园球', '原球', '圆求', '圆秋', '元球'],
+  })
+
+  function normalizeWakeText(text) {
+    return String(text ?? '').replace(/^[\s，,。.!！?？:：、~～'"“”]+/u, '').trim()
+  }
+
+  function buildWakeAliases(words) {
+    const set = new Set()
+    const list = Array.isArray(words) ? words : [words]
+    for (const word of list) {
+      const clean = normalizeWakeText(word)
+      if (clean === '') continue
+      set.add(clean)
+      for (const alias of WAKE_ALIASES[clean.toLowerCase()] ?? []) set.add(alias)
+    }
+    return [...set].sort((a, b) => b.length - a.length)
+  }
+
+  let wakeAliases = buildWakeAliases(config.wakeWords)
+
+  function matchWakeWord(text) {
+    const original = String(text ?? '').trim()
+    if (config.requireWakeWord === false) {
+      return { matched: true, rest: normalizeWakeText(original), alias: null }
+    }
+    if (wakeAliases.length === 0) return { matched: false, rest: original, alias: null }
+    const tryMatch = (value) => {
+      const lower = value.toLowerCase()
+      for (const alias of wakeAliases) {
+        const index = lower.indexOf(alias.toLowerCase())
+        if (index < 0) continue
+        const before = value.slice(0, index).replace(/[\s，,。.!！?？:：、~～]+$/u, '').trim()
+        const after = value.slice(index + alias.length).replace(/^[\s，,。.!！?？:：、~～]+/u, '').trim()
+        const rest = [before, after].filter(Boolean).join(' ').trim()
+        return { matched: true, rest, alias }
+      }
+      return undefined
+    }
+    let normalized = normalizeWakeText(original)
+    let found = tryMatch(normalized)
+    if (found) return found
+    const stripped = normalized.replace(/^(?:嗯+|啊+|哎+|喂|你好|嗨|嘿|那个|就是|请|麻烦)+[\s，,。.!！?？:：、~～]*/u, '')
+    if (stripped !== normalized) {
+      normalized = stripped
+      found = tryMatch(normalized)
+      if (found) return found
+    }
+    return { matched: false, rest: original, alias: null }
+  }
+
+  function applyLiveSettings(settings) {
+    if (!settings || typeof settings !== 'object') return
+    if (typeof settings.vadThreshold === 'number' && Number.isFinite(settings.vadThreshold)) {
+      config.vadThreshold = Math.max(0.02, Math.min(0.4, settings.vadThreshold))
+    }
+    if (typeof settings.bargeInMinSpeechMs === 'number' && Number.isFinite(settings.bargeInMinSpeechMs)) {
+      config.bargeInMinSpeechMs = Math.max(80, Math.min(800, Math.round(settings.bargeInMinSpeechMs)))
+    }
+    if (Array.isArray(settings.wakeWords)) {
+      const words = settings.wakeWords.map((item) => String(item ?? '').trim()).filter(Boolean)
+      config.wakeWords = words.length > 0 ? [...new Set(words)] : config.wakeWords
+      wakeAliases = buildWakeAliases(config.wakeWords)
+    }
+    if (typeof settings.requireWakeWord === 'boolean') config.requireWakeWord = settings.requireWakeWord
+    if (typeof settings.playbackTailMs === 'number' && Number.isFinite(settings.playbackTailMs)) {
+      config.playbackTailMs = Math.max(0, Math.min(2000, settings.playbackTailMs))
+    }
+    emit({
+      type: 'settings_applied',
+      vadThreshold: config.vadThreshold,
+      bargeInMinSpeechMs: config.bargeInMinSpeechMs,
+      wakeWords: config.wakeWords,
+      requireWakeWord: config.requireWakeWord,
+    })
+  }
 
   function emit(event) {
     events.push(event)
@@ -147,59 +231,111 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     playingClause = undefined
     turnOpen = true
     context.beginAssistant('')
-    if (machine.state === 'listening' || machine.state === 'idle' || machine.state === 'endpointing') {
-      if (machine.canTransition('thinking')) setVoiceState('thinking', meta.reason ?? 'prepare_tts')
-    }
-    if (machine.state !== 'speaking' && machine.state !== 'ai_interrupting') {
-      if (machine.canTransition('speaking')) setVoiceState('speaking', meta.reason ?? 'tts')
-    } else if (machine.state === 'ai_interrupting') {
+    inputMuteUntil = 0
+    bargeVoicedMs = 0
+    if (machine.state === 'ai_interrupting') {
       setVoiceState('speaking', 'ai_interjection')
+    } else if (machine.state !== 'speaking' && machine.state !== 'thinking') {
+      if (machine.canTransition('thinking')) {
+        setVoiceState('thinking', meta.reason ?? 'prepare_tts')
+      } else if (machine.canTransition('listening')) {
+        setVoiceState('listening', 'prepare_tts')
+        if (machine.canTransition('thinking')) setVoiceState('thinking', meta.reason ?? 'prepare_tts')
+      }
     }
     return true
   }
 
-  async function playSynthesized(chunks) {
-    for (const chunk of chunks) {
-      if (speakAbort?.cancelled) break
-      aec.rememberPlayback(chunk.pcm)
-      audio.play(chunk)
-      const chunkMs = chunk.durationMs ?? config.ttsMsPerChar * (chunk.chars ?? chunk.text.length)
-      const chars = chunk.chars ?? chunk.text.length
-      playingClause = {
-        text: chunk.text,
-        chars,
-        durationMs: chunkMs,
-        startedAt: clock.now(),
-      }
-      outputLevel = frameLevel(chunk.pcm)
-      emit({ type: 'tts_chunk', text: chunk.text, spokenChars: heardOffset(), durationMs: chunkMs })
-      publishTelemetry('none')
-      const slice = Math.max(config.frameMs ?? FRAME_MS, 20)
-      let waited = 0
-      while (waited < chunkMs && speakAbort?.cancelled !== true) {
-        const step = Math.min(slice, chunkMs - waited)
-        await clock.sleep(step)
-        waited += step
-        if (typeof audio.advance === 'function') audio.advance(step)
-        spokenChars = heardOffset()
-        context.setSpokenOffset(spokenChars)
-      }
-      if (speakAbort?.cancelled) break
-      completedChars = Math.min(currentSpeakText.length, completedChars + chars)
-      playingClause = undefined
-      spokenChars = completedChars
-      tts.markSpoken?.(spokenChars)
-      context.setSpokenOffset(spokenChars)
+  function ensureSpeakingState(reason = 'tts') {
+    if (machine.state === 'speaking') return
+    if (machine.state === 'ai_interrupting') {
+      setVoiceState('speaking', reason)
+      return
+    }
+    if (machine.state !== 'thinking' && machine.canTransition('thinking')) {
+      setVoiceState('thinking', reason)
+    }
+    if (machine.state === 'thinking' && machine.canTransition('speaking')) {
+      setVoiceState('speaking', reason)
     }
   }
 
-  async function synthesizeClause(text) {
-    const chunks = []
-    for await (const chunk of tts.stream(text)) {
-      if (speakAbort?.cancelled) break
-      chunks.push(chunk)
+  async function playSynthesizedChunk(chunk, reason, turnAbort) {
+    if (turnAbort?.cancelled) return
+    const pcm = chunk.pcm
+    if (!pcm || pcm.length === 0) return
+    const chunkMs = chunk.durationMs ?? config.ttsMsPerChar * (chunk.chars ?? chunk.text.length)
+    const chars = chunk.chars ?? chunk.text.length
+    audio.play(chunk)
+    playingClause = {
+      text: chunk.text,
+      chars,
+      durationMs: chunkMs,
+      startedAt: clock.now(),
     }
-    return chunks
+    outputLevel = frameLevel(pcm)
+    ensureSpeakingState(reason ?? 'tts')
+    emit({ type: 'tts_chunk', text: chunk.text, spokenChars: heardOffset(), durationMs: chunkMs })
+    publishTelemetry('none')
+    const slice = Math.max(config.frameMs ?? FRAME_MS, 20)
+    const totalSamples = pcm.length
+    let waited = 0
+    let refOffset = 0
+    while (waited < chunkMs && turnAbort?.cancelled !== true) {
+      const step = Math.min(slice, chunkMs - waited)
+      const sliceSamples = waited + step >= chunkMs
+        ? totalSamples - refOffset
+        : Math.round((totalSamples * step) / chunkMs)
+      const count = Math.max(0, Math.min(totalSamples - refOffset, sliceSamples))
+      if (count > 0) {
+        aec.rememberPlayback(pcm.subarray(refOffset, refOffset + count))
+        refOffset += count
+      }
+      await clock.sleep(step)
+      waited += step
+      if (typeof audio.advance === 'function') audio.advance(step)
+      if (turnAbort?.cancelled) break
+      spokenChars = heardOffset()
+      context.setSpokenOffset(spokenChars)
+    }
+    if (turnAbort?.cancelled) return
+    completedChars = Math.min(currentSpeakText.length, completedChars + chars)
+    playingClause = undefined
+    spokenChars = completedChars
+    tts.markSpoken?.(spokenChars)
+    context.setSpokenOffset(spokenChars)
+  }
+
+  function createClauseStream(utterance, turnAbort) {
+    const queue = []
+    let wake
+    let finished = false
+    let failure
+    const iterator = tts.stream(utterance)
+    void (async () => {
+      try {
+        for await (const chunk of iterator) {
+          if (turnAbort?.cancelled) break
+          queue.push(chunk)
+          if (wake) { const resolve = wake; wake = undefined; resolve() }
+        }
+      } catch (error) {
+        if (!turnAbort?.cancelled) failure = error
+      } finally {
+        finished = true
+        if (wake) { const resolve = wake; wake = undefined; resolve() }
+      }
+    })()
+    return {
+      async *[Symbol.asyncIterator]() {
+        while (true) {
+          if (queue.length > 0) { yield queue.shift(); continue }
+          if (failure) throw failure
+          if (finished) return
+          await new Promise((resolve) => { wake = resolve })
+        }
+      },
+    }
   }
 
   function enqueueSpeak(text, meta = {}) {
@@ -209,13 +345,14 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     if (beginSpeakTurn(meta) !== true) return speakChain
     currentSpeakText += utterance
     context.appendAssistant(utterance)
-    const pending = synthesizeClause(utterance)
+    const turnAbort = speakAbort
+    const stream = createClauseStream(utterance, turnAbort)
     const run = speakChain.then(async () => {
-      if (speakAbort?.cancelled) return
-      outputLevel = 0.4
-      const chunks = await pending
-      if (speakAbort?.cancelled) return
-      await playSynthesized(chunks)
+      if (turnAbort.cancelled) return
+      for await (const chunk of stream) {
+        if (turnAbort.cancelled) break
+        await playSynthesizedChunk(chunk, meta.reason, turnAbort)
+      }
     })
     speakChain = run.catch((error) => emit({ type: 'error', message: messageOf(error) }))
     return run
@@ -230,7 +367,13 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     outputLevel = 0
     if (!cancelled && turnOpen) {
       context.finishAssistant()
-      if (machine.state === 'speaking') setVoiceState('listening', 'tts_done')
+      if (machine.state === 'speaking') {
+        setVoiceState('listening', 'tts_done')
+        inputMuteUntil = clock.now() + (config.playbackTailMs ?? 600)
+        bargeVoicedMs = 0
+      } else if (machine.state === 'thinking') {
+        setVoiceState('listening', 'tts_done')
+      }
     }
     turnOpen = false
     playingClause = undefined
@@ -276,12 +419,14 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     return Math.max(0, Math.min(currentSpeakText.length, offset))
   }
 
-  async function userBargeIn(reason = 'sustained_user_speech') {
+  async function userBargeIn(reason = 'sustained_user_speech', options = {}) {
     const startedAt = clock.now()
     const offset = heardOffset()
     context.setSpokenOffset(offset)
     const truncated = context.bargeIn()
     cancelSpeak()
+    inputMuteUntil = 0
+    bargeVoicedMs = 0
     lastBargeInMs = clock.now() - startedAt
     if (machine.state === 'speaking' || machine.state === 'thinking' || machine.state === 'ai_interrupting') {
       setVoiceState('interrupted', reason)
@@ -297,7 +442,8 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       spokenOffset: truncated.spokenOffset,
       fullText: truncated.fullText,
     })
-    if (machine.canTransition('listening')) setVoiceState('listening', 'barge_in_listen')
+    const nextState = options.userSpeaking === true ? 'user_speaking' : 'listening'
+    if (machine.canTransition(nextState)) setVoiceState(nextState, 'barge_in_listen')
     return truncated
   }
 
@@ -403,25 +549,63 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     await speak(result.reply || ('I heard you. ' + text))
   }
 
+  async function respondToWakeOnly() {
+    try {
+      if (machine.canTransition('thinking')) setVoiceState('thinking', 'wake_word')
+      await speak('我在。', { reason: 'wake_word' })
+    } catch (error) {
+      emit({ type: 'error', message: messageOf(error) })
+    }
+  }
+
   async function onCapture(frame) {
     if (typeof audio.captureError === 'function' && audio.captureError()) {
       throw new VoiceError('AUDIO_CAPTURE_SILENT', audio.captureError())
     }
     if (!started || !uplinkActive) return
+    if (machine.state === 'listening' && clock.now() < inputMuteUntil) {
+      inputLevel = 0
+      publishTelemetry('none')
+      return
+    }
     const cancelled = aec.process(frame)
-    const vadFrame = cancelled.echoLikely && cancelled.residualLevel < 0.08 ? cancelled.frame : cancelled.frame
+    const vadFrame = cancelled.frame
     inputLevel = cancelled.echoLikely ? cancelled.residualLevel : cancelled.captureLevel
+    const adaptiveVadThreshold = Math.min(0.32, Math.max(config.vadThreshold, noiseFloor * 2.2 + 0.02))
+    vad.setThreshold?.(adaptiveVadThreshold)
     const vadResult = vad.accept(vadFrame)
-    const userSustainedSpeech = vadResult.speaking === true && cancelled.echoLikely !== true
+    if (vadResult.speaking !== true
+      && cancelled.echoLikely !== true
+      && machine.state !== 'speaking'
+      && inputLevel <= adaptiveVadThreshold) {
+      noiseFloor = noiseFloor === 0 ? inputLevel : noiseFloor * 0.995 + inputLevel * 0.005
+    }
+    const frameMs = config.frameMs ?? FRAME_MS
+    const bargeFloor = Math.max(adaptiveVadThreshold, outputLevel * 0.45 + 0.04)
+    if (machine.state === 'speaking') {
+      if (vadResult.speaking === true && cancelled.echoLikely !== true && vadResult.level >= bargeFloor) {
+        bargeVoicedMs += frameMs
+      } else {
+        bargeVoicedMs = 0
+      }
+    } else {
+      bargeVoicedMs = 0
+    }
+    const userSustainedSpeech = machine.state === 'speaking'
+      && vadResult.speaking === true
+      && cancelled.echoLikely !== true
+      && bargeVoicedMs >= config.bargeInMinSpeechMs
+      && utteranceAddressed === true
     preroll.push(vadFrame)
     if (preroll.length > prerollFrames) preroll.shift()
     let flushedPreroll = false
+    let barged = false
 
     if (vadResult.events.some((event) => event.type === 'speech_start')) {
+      utteranceAddressed = false
       asr.startUtterance?.()
       for (const frame of preroll) asr.writePcm?.(frame)
       flushedPreroll = true
-      preroll.length = 0
       if (machine.state === 'listening' || machine.state === 'idle' || machine.state === 'interrupted') {
         if (machine.state === 'idle') setVoiceState('listening', 'wake')
         if (machine.canTransition('user_speaking')) setVoiceState('user_speaking', 'vad_start')
@@ -437,22 +621,31 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
         partial: lastPartial,
       })
       if (barge.action === 'user_barge_in') {
-        await userBargeIn(barge.reason)
+        await userBargeIn(barge.reason, { userSpeaking: vadResult.speaking === true })
+        lastPartial = ''
+        utteranceAddressed = true
+        asr.startUtterance?.()
+        for (const frame of preroll) asr.writePcm?.(frame)
+        barged = true
       }
     }
 
-    if ((vadResult.speaking || machine.state === 'user_speaking') && !flushedPreroll) {
+    if ((vadResult.speaking || machine.state === 'user_speaking') && !flushedPreroll && !barged) {
       asr.writePcm?.(vadFrame)
       const asrResult = asr.accept(vadResult)
       if (asrResult.partial) {
         lastPartial = asrResult.partial
+        if (!utteranceAddressed && matchWakeWord(lastPartial).matched) utteranceAddressed = true
         emit({ type: 'asr_partial', text: lastPartial, at: clock.now() })
         const mid = interrupts.evaluate({
           state: machine.state,
           partial: lastPartial,
           vadSpeaking: vadResult.speaking,
         })
-        if (mid.action === 'ai_interrupt' && config.interruptSafety !== false) await aiInterrupt(mid)
+        if (mid.action === 'ai_interrupt' && config.interruptSafety !== false
+          && (config.requireWakeWord === false || utteranceAddressed)) {
+          await aiInterrupt(mid)
+        }
       }
     }
 
@@ -461,11 +654,32 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       if (machine.state === 'user_speaking' && machine.canTransition('endpointing')) {
         setVoiceState('endpointing', 'vad_end')
       }
-      const finished = asr.finish()
-      lastPartial = ''
-      if (finished.final) {
-        void handleFinalUtterance(finished.final).catch((error) => emit({ type: 'error', message: messageOf(error) }))
-      } else if (machine.state === 'endpointing') setVoiceState('listening', 'empty_final')
+      if (machine.state === 'endpointing' || machine.state === 'listening') {
+        const finished = asr.finish()
+        lastPartial = ''
+        if (finished.final) {
+          const wake = matchWakeWord(finished.final)
+          const addressed = utteranceAddressed || wake.matched
+          utteranceAddressed = false
+          if (!addressed) {
+            emit({ type: 'ignored_utterance', reason: 'no_wake_word' })
+            if (machine.state === 'endpointing') setVoiceState('listening', 'not_addressed')
+          } else {
+            const text = wake.matched ? wake.rest : String(finished.final).trim()
+            if (text === '') {
+              void respondToWakeOnly()
+            } else {
+              void handleFinalUtterance(text).catch((error) => emit({ type: 'error', message: messageOf(error) }))
+            }
+          }
+        } else {
+          utteranceAddressed = false
+          if (machine.state === 'endpointing') setVoiceState('listening', 'empty_final')
+        }
+      } else {
+        lastPartial = ''
+        utteranceAddressed = false
+      }
     }
 
     publishTelemetry('none')
@@ -477,6 +691,9 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       const classified = interrupts.ingestSlowEvent(event)
       if (event.type === 'event' && event.name === 'voice_switch_model') {
         switchModels({ layer: event.layer, profile: event.profile, botId: event.botId })
+      }
+      if (event.type === 'event' && event.name === 'voice_settings' && event.settings) {
+        applyLiveSettings(event.settings)
       }
       if (event.type === 'hello' || event.type === 'status') {
         if (event.status?.activeBot) activeBot = event.status.activeBot
@@ -566,6 +783,11 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       }
     },
     async start() {
+      if (typeof audio.onError === 'function') {
+        audio.onError((error) => {
+          emit({ type: 'error', code: error?.code ?? 'AUDIO_ERROR', message: messageOf(error) })
+        })
+      }
       await audio.start()
       audio.onCapture((frame) => {
         captureChain = captureChain.then(() => onCapture(frame)).catch((error) => emit({ type: 'error', message: messageOf(error) }))

@@ -453,8 +453,9 @@ function SettingsPage({ status, settings, catalog, onSave, onSwitch, onPreview, 
       <div className="dsh-bot-section-label">TTS</div>
       {models(catalog.tts, live.ttsAdapter, 'tts')}
       <div className="dsh-bot-section-label">Duplex</div>
-      <label className="dsh-bot-field">VAD<input type="range" min="0.02" max="0.4" step="0.01" value={live.vadThreshold ?? 0.08} onChange={(event) => onSave({ vadThreshold: Number(event.target.value) })} /></label>
+      <label className="dsh-bot-field">VAD<input type="range" min="0.02" max="0.4" step="0.01" value={live.vadThreshold ?? 0.12} onChange={(event) => onSave({ vadThreshold: Number(event.target.value) })} /></label>
       <label className="dsh-bot-field">Barge-in<input type="range" min="80" max="400" step="10" value={live.bargeInMinSpeechMs ?? 180} onChange={(event) => onSave({ bargeInMinSpeechMs: Number(event.target.value) })} /></label>
+      <label className="dsh-bot-field">Wake words<input type="text" defaultValue={(live.wakeWords || ['圆球', '小D']).join(', ')} onBlur={(event) => onSave({ wakeWords: String(event.target.value).split(/[,，、;；]+/u).map((item) => item.trim()).filter(Boolean) })} /></label>
       <div style={{ display: 'flex', gap: 12 }}>
         <button type="button" className={'dsh-bot-toggle' + (live.interruptUrgent !== false ? ' is-on' : '')} onClick={() => onSave({ interruptUrgent: live.interruptUrgent === false })} />
         <button type="button" className={'dsh-bot-toggle' + (live.interruptSafety !== false ? ' is-on' : '')} onClick={() => onSave({ interruptSafety: live.interruptSafety === false })} />

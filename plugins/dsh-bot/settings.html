@@ -88,6 +88,7 @@
       <div class="label">Duplex</div>
       <div class="row"><span>VAD</span><input id="vad" type="range" min="0.02" max="0.4" step="0.01" /></div>
       <div class="row"><span>Barge-in</span><input id="barge" type="range" min="80" max="400" step="10" /></div>
+      <div class="row"><span>Wake words</span><input id="wakeWords" type="text" /></div>
       <div class="row"><span>Urgent</span><button class="toggle" id="urgent"></button></div>
       <div class="row"><span>Safety</span><button class="toggle" id="safetyInterrupt"></button></div>
       <div class="row"><span>Backchannel</span><button class="toggle" id="backchannel"></button></div>
@@ -152,6 +153,7 @@
       document.getElementById('tts').innerHTML = catalog.tts.map((item) => card(item, settings.ttsAdapter === item.id, 'tts')).join('');
       document.getElementById('vad').value = settings.vadThreshold;
       document.getElementById('barge').value = settings.bargeInMinSpeechMs;
+      document.getElementById('wakeWords').value = (settings.wakeWords || []).join(', ');
       setToggle('keepAlive', settings.keepAlive);
       setToggle('urgent', settings.interruptUrgent);
       setToggle('safetyInterrupt', settings.interruptSafety);
@@ -176,6 +178,7 @@
       document.getElementById('backchannel').onclick = () => save({ interruptBackchannel: !settings.interruptBackchannel });
       document.getElementById('vad').onchange = (event) => save({ vadThreshold: Number(event.target.value) });
       document.getElementById('barge').onchange = (event) => save({ bargeInMinSpeechMs: Number(event.target.value) });
+      document.getElementById('wakeWords').onchange = (event) => save({ wakeWords: String(event.target.value).split(/[,，、;；]+/u).map((item) => item.trim()).filter(Boolean) });
     }
     async function load() {
       const payload = await api('/settings');

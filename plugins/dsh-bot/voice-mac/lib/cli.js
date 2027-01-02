@@ -8,7 +8,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { createWriteStream, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadSavedVoiceConfig, resolveVoiceConfig, resolveVoiceDataDir } from './config.js'
@@ -113,8 +113,40 @@ async function main() {
   }
 
   if (command === 'run') {
-    const { config } = await resolveRunConfig(args)
+    const { config, dataDir, saved } = await resolveRunConfig(args)
+    if (Object.keys(saved ?? {}).length === 0) {
+      // First run: persist the discovered local stack so the settings page
+      // shows the real engine selection instead of host defaults.
+      writeFileSync(join(dataDir, 'voice-config.json'), JSON.stringify({
+        fastBrainProfile: config.fastBrainProfile,
+        asrAdapter: config.asrAdapter,
+        ttsAdapter: config.ttsAdapter,
+        keepAlive: config.keepAlive,
+        vadThreshold: config.vadThreshold,
+        bargeInMinSpeechMs: config.bargeInMinSpeechMs,
+        wakeWords: config.wakeWords,
+        requireWakeWord: config.requireWakeWord,
+        interruptSensitivity: config.interruptSensitivity,
+        interruptUrgent: config.interruptUrgent,
+        interruptSafety: config.interruptSafety,
+        interruptBackchannel: config.interruptBackchannel,
+        safetyLevel: 'standard',
+        botOverrides: config.botOverrides,
+        voiceMap: config.voiceMap,
+      }, null, 2) + '\n')
+    }
     const engine = createVoiceEngine(config)
+    const eventLog = process.env.DSH_VOICE_EVENT_LOG
+      ? createWriteStream(process.env.DSH_VOICE_EVENT_LOG, { flags: 'a' })
+      : undefined
+    engine.onEvent((event) => {
+      if (event.type === 'error') {
+        process.stderr.write('[voice error] ' + String(event.message ?? 'unknown') + '\n')
+      }
+      if (eventLog !== undefined && event.type !== 'slow_event') {
+        try { eventLog.write(JSON.stringify({ at: Date.now(), ...event }) + '\n') } catch { /* log is best effort */ }
+      }
+    })
     await engine.start()
     process.stdout.write('dsh-bot voice engine listening (full duplex). Ctrl+C to stop.\n')
     process.stdout.write('audio=' + engine.audio.kind + ' profile=' + config.fastBrainProfile + ' asr=' + config.asrAdapter + ' tts=' + config.ttsAdapter + '\n')
