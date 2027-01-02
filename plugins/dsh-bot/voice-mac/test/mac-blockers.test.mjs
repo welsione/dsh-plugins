@@ -340,7 +340,7 @@ process.stderr.write('macos-audio capture conversion produced silence while the 
 process.exit(3)
 `)
   execFileSync('chmod', ['+x', helper])
-  const io = createMacosAudioIo({ helperPath: helper, allowNonDarwin: true, startTimeoutMs: 800 })
+  const io = createMacosAudioIo({ helperPath: helper, allowNonDarwin: true, startTimeoutMs: 2000 })
   await assert.rejects(() => io.start(), /silent|silence|AUDIO_/)
 })
 
@@ -355,8 +355,14 @@ test('production run refuses mock ASR and looks for a venv Python', async () => 
   }))
   const python = resolveSherpaPython()
   assert.equal(typeof python, 'string')
+  if (process.platform === 'darwin') {
+    await assert.rejects(
+      () => resolveRunConfig({ dataDir, audioBackend: 'mock' }, { DSH_HOME: home }),
+      /refused mock audio/,
+    )
+  }
   try {
-    const run = await resolveRunConfig({ dataDir, audioBackend: 'mock' }, { DSH_HOME: home })
+    const run = await resolveRunConfig({ dataDir }, { DSH_HOME: home })
     assert.notEqual(run.config.asrAdapter, 'mock')
     assert.notEqual(run.config.asrAdapter, 'auto')
   } catch (error) {

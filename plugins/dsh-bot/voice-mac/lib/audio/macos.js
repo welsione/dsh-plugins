@@ -89,7 +89,6 @@ export function createMacosAudioIo(options = {}) {
           if (settled) return
           settled = true
           clearTimeout(timer)
-          clearTimeout(readyTimer)
           if (error) reject(error)
           else resolve()
         }
@@ -114,27 +113,12 @@ export function createMacosAudioIo(options = {}) {
           started = true
           finish()
         }, timeoutMs)
-        const readyTimer = setTimeout(() => {
-          if (settled) return
-          if (child.exitCode != null) {
-            failFromHelper(child.exitCode)
-            return
-          }
-          if (captureError !== '') {
-            finish(new VoiceError('AUDIO_CAPTURE_SILENT', captureError))
-            return
-          }
-          if (frames > 0) {
-            started = true
-            finish()
-          }
-        }, Math.min(250, timeoutMs))
         child.once('error', (error) => {
           finish(new VoiceError('AUDIO_START_FAILED', 'macos-audio failed to start: ' + error.message))
         })
         child.once('exit', (code) => {
-          if (!started) {
-            failFromHelper(code)
+          if (!settled) {
+            failFromHelper(code ?? 0)
             return
           }
           if (code === 3 || /silent|silence/i.test(stderr)) {
@@ -148,6 +132,7 @@ export function createMacosAudioIo(options = {}) {
           finish()
         })
       })
+      await new Promise((resolve) => setTimeout(resolve, 20))
       if (child.exitCode != null) {
         const detail = stderr.trim()
         if (child.exitCode === 3 || /silent|silence/i.test(detail)) {

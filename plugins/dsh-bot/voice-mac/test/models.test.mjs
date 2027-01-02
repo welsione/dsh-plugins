@@ -70,6 +70,38 @@ test('Splash keep-alive heartbeat hits /v1/models so idle-release does not unloa
   }
 })
 
+test('Splash inference keep-alive periodically touches chat completions', async () => {
+  let probes = 0
+  let warms = 0
+  const server = createServer((req, res) => {
+    if (req.url === '/v1/models') probes += 1
+    if (req.url === '/v1/chat/completions') warms += 1
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ data: [{ id: 'local' }], choices: [{ message: { content: 'ok' } }] }))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = server.address().port
+  const keepAlive = createKeepAlive({
+    baseUrl: 'http://127.0.0.1:' + port + '/v1',
+    path: '/models',
+    intervalMs: 30,
+    warmup: true,
+    warmupIntervalMs: 40,
+    model: 'local',
+  })
+  try {
+    keepAlive.start()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    keepAlive.stop()
+    assert.ok(probes >= 2, 'expected repeated /models probes, got ' + probes)
+    assert.ok(warms >= 2, 'expected periodic inference warmups, got ' + warms)
+    assert.equal(keepAlive.snapshot().warmed, true)
+  } finally {
+    keepAlive.stop()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
 test('model discovery probes local endpoints and scans model directories', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'voice-models-'))
   mkdirSync(join(dir, 'sherpa-paraformer-zh'))

@@ -10,6 +10,7 @@
     html, body { margin:0; min-height:100%; background:radial-gradient(1200px 600px at 50% -10%, #1a2450 0%, var(--bg) 55%); color:var(--text); font:13px/1.45 ui-sans-serif, system-ui, sans-serif; }
     main { max-width: 920px; margin: 0 auto; padding: 22px 18px 40px; display:flex; flex-direction:column; gap:16px; }
     h1 { margin:0; font-size:15px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+    .hint { margin:10px 0 0; color:var(--muted); font-size:12px; }
     .hero { display:flex; gap:18px; align-items:center; padding:16px; border-radius:24px; background:linear-gradient(180deg,#18213a,#10182b); border:1px solid var(--line); }
     .orb { position:relative; width:92px; height:92px; border-radius:50%; flex:none; }
     .orb i, .orb b, .orb em { position:absolute; border-radius:50%; display:block; }
@@ -80,6 +81,7 @@
     <section>
       <div class="label">TTS</div>
       <div class="grid" id="tts"></div>
+      <p class="hint">macOS say cancel is ~1 ms, but first audio is typically ~600 ms because say must spawn and render. Kokoro or Breeze is used when that local runtime is actually installed.</p>
     </section>
 
     <section>

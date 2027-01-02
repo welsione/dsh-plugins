@@ -92,6 +92,7 @@ export function resolveVoiceConfig(raw = {}) {
     bargeInMinSpeechMs: finiteNumber(input.bargeInMinSpeechMs, 'bargeInMinSpeechMs', 180),
     bargeInBudgetMs: finiteNumber(input.bargeInBudgetMs, 'bargeInBudgetMs', 150),
     vadSpeechStartMs: finiteNumber(input.vadSpeechStartMs, 'vadSpeechStartMs', 180),
+    asrPrerollMs: finiteNumber(input.asrPrerollMs, 'asrPrerollMs', 360),
     vadSpeechEndMs: finiteNumber(input.vadSpeechEndMs, 'vadSpeechEndMs', 420),
     vadThreshold: finiteNumber(input.vadThreshold, 'vadThreshold', 0.08),
     interruptSensitivity: finiteNumber(input.interruptSensitivity, 'interruptSensitivity', 0.62),

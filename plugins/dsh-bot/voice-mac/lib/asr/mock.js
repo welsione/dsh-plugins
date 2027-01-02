@@ -83,11 +83,16 @@ export function createMockAsr(options = {}) {
       lastPartialAt = 0
     },
     writePcm(frame) {
+      const copy = frame instanceof Int16Array
+        ? Int16Array.from(frame)
+        : Int16Array.from(new Int16Array(frame.buffer, frame.byteOffset, Math.floor((frame.byteLength ?? frame.length ?? 0) / 2)))
+      this.pcmLog = this.pcmLog ?? []
+      this.pcmLog.push(copy)
       this.lastPcmBytes = (this.lastPcmBytes ?? 0) + (frame?.byteLength ?? frame?.length ?? 0)
       this.pcmFrames = (this.pcmFrames ?? 0) + 1
     },
     snapshot() {
-      return { current, cursor, active, queued: script.length, pcmFrames: this.pcmFrames ?? 0 }
+      return { current, cursor, active, queued: script.length, pcmFrames: this.pcmFrames ?? 0, pcmLog: this.pcmLog ?? [] }
     },
   }
 }

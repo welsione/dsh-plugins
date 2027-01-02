@@ -34,6 +34,7 @@ export function createFastBrainRegistry(options = {}) {
         path: profile.keepAlive.path,
         intervalMs: profile.keepAlive.intervalMs,
         warmup: profile.keepAlive.warmup === true,
+        warmupIntervalMs: profile.keepAlive.warmupIntervalMs,
         model: useOverride && initialModel !== '' ? initialModel : profile.model,
         headers: {
           ...profile.headers,

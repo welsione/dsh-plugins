@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTestEngine, silenceFrames, speakFrames, waitFor } from './helpers.mjs'
+import { createMockTts } from '../lib/tts/mock.js'
+import { toneFrame } from '../lib/validate.js'
 
 test('streaming ASR emits partials and a final transcript after VAD endpoint', async () => {
   const { engine, audio, asr } = createTestEngine({
@@ -115,6 +117,77 @@ test('TTS sentence cancellation stops remaining chunks', async () => {
     assert.equal(chunks.some((text) => text.includes('First sentence')), true)
     assert.equal(chunks.some((text) => text.includes('Second sentence must not play after cancel.')), false)
     assert.equal(tts.snapshot().cancelled, true)
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('ASR receives pre-roll frames from before VAD speech_start in capture order', async () => {
+  const { engine, audio, asr } = createTestEngine()
+  asr.enqueue('leading syllables')
+  await engine.start()
+  try {
+    const markers = []
+    for (let i = 0; i < 6; i += 1) {
+      const frame = toneFrame(320, 0.5, 190, 16000)
+      frame[0] = 1200 + i
+      markers.push(frame[0])
+      audio.inject(frame)
+      await engine.drain()
+    }
+    const log = asr.snapshot().pcmLog ?? []
+    assert.ok(log.length >= 4, 'expected pre-roll plus confirmed speech frames')
+    const received = log.map((frame) => frame[0])
+    const start = received.indexOf(markers[0])
+    assert.ok(start >= 0, 'first leading frame must reach ASR')
+    assert.deepEqual(received.slice(start, start + markers.length), markers)
+    assert.equal(engine.events.some((event) => event.type === 'vad' && event.event === 'speech_start'), true)
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('streamed clauses play in FIFO order even when later synthesis finishes first', async () => {
+  const played = []
+  const inner = createMockTts({ msPerChar: 4 })
+  const tts = {
+    ...inner,
+    async *stream(text) {
+      const delay = String(text).includes('Second') ? 15 : 70
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      yield* inner.stream(text)
+    },
+    cancel() { inner.cancel() },
+  }
+  const replyFor = async (_text, ctx) => {
+    ctx.onDelta?.('First clause stays complete. ', 'First clause stays complete. ')
+    ctx.onDelta?.('Second clause also stays complete.', 'First clause stays complete. Second clause also stays complete.')
+    return 'First clause stays complete. Second clause also stays complete.'
+  }
+  const { engine, audio, asr } = createTestEngine({ tts, replyFor, msPerChar: 4 })
+  asr.enqueue('tell me a story')
+  const original = engine.fastBrain.decide.bind(engine.fastBrain)
+  engine.fastBrain.decide = async (input) => {
+    input.onDelta?.('First clause stays complete. ', 'First clause stays complete. ')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    input.onDelta?.('Second clause also stays complete.', 'First clause stays complete. Second clause also stays complete.')
+    return { reply: 'First clause stays complete. Second clause also stays complete.', intent: { kind: 'chat' }, safety: { unsafe: false }, source: 'script' }
+  }
+  void original
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 10)
+    await silenceFrames(engine, audio, 10)
+    await waitFor(() => engine.context.snapshot().turns.some((turn) => turn.role === 'assistant'), 4000)
+    const chunks = engine.events.filter((event) => event.type === 'tts_chunk').map((event) => event.text)
+    played.push(...chunks)
+    assert.ok(chunks.length >= 2)
+    assert.match(chunks[0], /First clause stays complete/)
+    assert.match(chunks[chunks.length - 1], /Second clause also stays complete/)
+    assert.equal(chunks.join(''), 'First clause stays complete. Second clause also stays complete.')
+    const assistant = engine.context.snapshot().turns.find((turn) => turn.role === 'assistant')
+    assert.equal(assistant.text, 'First clause stays complete. Second clause also stays complete.')
+    assert.equal(assistant.heard, assistant.text)
   } finally {
     await engine.stop()
   }

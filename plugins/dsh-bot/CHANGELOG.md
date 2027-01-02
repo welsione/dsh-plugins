@@ -23,6 +23,9 @@
 - Speech ASR tests use `say` or a bundled wav instead of ffmpeg flite.
 - Production voice runs look for a project-local Sherpa venv and refuse mock ASR.
 - Offline Sherpa models emit chunked partials; Splash keep-alive warms the model and probes every 4 s.
+- Voice capture keeps a pre-roll ring buffer so ASR receives the opening syllables.
+- Streamed TTS clauses play through one ordered turn queue and record the full assistant reply.
+- Splash keep-alive periodically sends a 1-token inference request; `/v1/models` stays a cheap health probe.
 
 ### Fixed
 

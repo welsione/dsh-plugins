@@ -83,7 +83,7 @@ Phase 1 tests stay in `plugins/dsh-bot/test`. Phase 2 tests live in `voice-mac/t
 
 `macos-say` still synthesizes a real WAV before playback. The adapter prewarms `say` and uses an 8-character lead-in. Mac Studio first-chunk latency was still about 580–690 ms, above the 150 ms target. Cancellation stays immediate. A faster local TTS is used only when Kokoro or another real runtime is actually available.
 
-Splash keep-alive now probes every 4 s and sends a one-token warmup completion so `--idle-release` is less likely to unload weights. A cold first request of ~5 s still needs Mac verification after the engine has been idle.
+Splash keep-alive probes `/v1/models` every 4 s and sends a `max_tokens: 1` inference warmup every 4.5 minutes (`keepAlive.warmupIntervalMs`). `/v1/models` alone does not reset Splash `--idle-release`.
 
 ## Hardware still to verify on Mac Studio
 
@@ -91,6 +91,8 @@ Splash keep-alive now probes every 4 s and sends a one-token warmup completion s
 - `npm test --workspace dsh-bot` on Mac, including the speech fixture without ffmpeg flite
 - Project venv `sherpa_onnx` is discovered and production run selects SenseVoice or Paraformer
 - Chunked offline partials are non-empty during a live utterance
-- Splash stays warm across idle gaps with the 4 s keep-alive and warmup
+- Splash stays warm across idle gaps with periodic inference warmup
+- Opening Chinese syllables are preserved by the ASR pre-roll buffer
+- Multi-clause streamed replies play in order and record the full assistant turn
 - `macos-say` first-chunk latency after prewarm
 - Real microphone/speaker AEC, orb amplitude, and Open Settings from the Mac menu

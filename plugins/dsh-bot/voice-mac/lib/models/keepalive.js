@@ -2,6 +2,10 @@
  * Optional keep-alive heartbeat so local servers such as Splash do not
  * unload weights via `--idle-release`.
  *
+ * `/v1/models` is a cheap frontend health probe. Splash can answer it without
+ * touching the native inference engine, so a periodic `max_tokens: 1`
+ * completion is required to keep `--idle-release` from unloading weights.
+ *
  * @module dsh-bot/voice-mac/models/keepalive
  */
 
@@ -10,6 +14,7 @@
  *   baseUrl: string,
  *   path?: string,
  *   intervalMs?: number,
+ *   warmupIntervalMs?: number,
  *   headers?: Record<string, string>,
  *   fetchImpl?: typeof fetch,
  *   setIntervalImpl?: typeof setInterval,
@@ -23,9 +28,12 @@ export function createKeepAlive(options) {
   const setIntervalImpl = options.setIntervalImpl ?? setInterval
   const clearIntervalImpl = options.clearIntervalImpl ?? clearInterval
   const intervalMs = options.intervalMs ?? 20000
+  const warmupIntervalMs = options.warmupIntervalMs ?? 270000
   const path = options.path ?? '/models'
   let timer
+  let warmupTimer
   let beats = 0
+  let warmups = 0
   let lastOk = false
   let lastError = ''
   let warmed = false
@@ -61,6 +69,7 @@ export function createKeepAlive(options) {
         }),
       })
       warmed = response.ok
+      if (response.ok) warmups += 1
       if (!response.ok) lastError = 'warmup status ' + response.status
       return response.ok
     } catch (error) {
@@ -78,6 +87,10 @@ export function createKeepAlive(options) {
       if (options.warmup === true) void warmup()
       timer = setIntervalImpl(() => { void beat() }, intervalMs)
       if (typeof timer?.unref === 'function') timer.unref()
+      if (options.warmup === true) {
+        warmupTimer = setIntervalImpl(() => { void warmup() }, warmupIntervalMs)
+        if (typeof warmupTimer?.unref === 'function') warmupTimer.unref()
+      }
     },
     async startAndWait() {
       this.start()
@@ -86,10 +99,22 @@ export function createKeepAlive(options) {
     },
     stop() {
       if (timer !== undefined) clearIntervalImpl(timer)
+      if (warmupTimer !== undefined) clearIntervalImpl(warmupTimer)
       timer = undefined
+      warmupTimer = undefined
     },
     snapshot() {
-      return { running: timer !== undefined, beats, lastOk, lastError, intervalMs, path, warmed }
+      return {
+        running: timer !== undefined,
+        beats,
+        warmups,
+        lastOk,
+        lastError,
+        intervalMs,
+        warmupIntervalMs,
+        path,
+        warmed,
+      }
     },
   }
 }
