@@ -36,7 +36,7 @@ test('real WebSocket client-server round trip covers ping, text chat, switch, ba
     startWs: true,
   })
   host.registry.create({ id: 'coder', name: 'Coder', workspace: join(dir, 'coder'), aliases: ['code'] })
-  const url = 'ws://127.0.0.1:' + host.config.wsPort
+  const url = 'ws://127.0.0.1:' + host.config.wsPort + '/?token=' + encodeURIComponent(host.authToken)
   const client = await openClient(url)
   try {
     await waitFor(() => client.messages.some((item) => item.type === 'hello'))

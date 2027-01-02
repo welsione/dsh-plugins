@@ -57,11 +57,21 @@
     const API = (location.protocol === 'file:' ? 'http://127.0.0.1:17890' : '') + '/api/dsh-bot';
     const app = document.getElementById('app');
     let status = null;
+    let token = '';
+    async function ensureToken() {
+      if (token) return token;
+      const res = await fetch(API + '/session');
+      const payload = await res.json();
+      if (!payload.ok || !payload.token) throw new Error(payload.error?.message || 'local token unavailable');
+      token = payload.token;
+      return token;
+    }
     function orb(bot, state, active, size) {
       return `<span class="dsh-bot-orb${active ? ' is-active' : ''}" data-state="${state || 'idle'}" style="--bot-color:${bot?.themeColor || '#4D6BFE'};--orb-size:${size || 44}px"><span class="dsh-bot-orb-aura"></span><span class="dsh-bot-orb-ring"></span><span class="dsh-bot-orb-core"></span></span>`;
     }
     async function call(path, body) {
-      const res = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+      const auth = await ensureToken();
+      const res = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + auth }, body: JSON.stringify(body) } : { headers: { authorization: 'Bearer ' + auth } });
       const payload = await res.json();
       status = payload.status;
       render();

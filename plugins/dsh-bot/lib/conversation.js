@@ -11,21 +11,13 @@
 
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { BotError, messageOf } from './errors.js'
+import { serviceOf } from './cordis-services.js'
 
 export const MODEL_UNAVAILABLE_MESSAGE = [
   'No DSH model runtime is available.',
   'Install and enable dsh-bot inside DeepSeek Harness so the plugin can create a workspace-grouped Bot session and wait for the agent turn.',
   'The standalone CLI/server can manage bots, switch focus, and preview the UI, but it cannot invent a model reply.',
 ].join(' ')
-
-function serviceOf(ctx, name) {
-  if (ctx === undefined || ctx === null) return undefined
-  if (ctx[name] !== undefined) return ctx[name]
-  if (typeof ctx.get === 'function') {
-    try { return ctx.get(name) } catch { return undefined }
-  }
-  return undefined
-}
 
 /**
  * @param {any} ctx

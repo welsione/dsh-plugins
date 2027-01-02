@@ -108,6 +108,15 @@ export function createWebSocketServer(options) {
   })
 
   server.on('upgrade', (req, socket) => {
+    if (typeof options.authorizeUpgrade === 'function') {
+      const decision = options.authorizeUpgrade(req)
+      if (!decision?.ok) {
+        const status = decision?.status ?? 401
+        socket.write('HTTP/1.1 ' + status + ' Unauthorized\r\nConnection: close\r\n\r\n')
+        socket.destroy()
+        return
+      }
+    }
     const key = req.headers['sec-websocket-key']
     if (typeof key !== 'string' || key === '') {
       socket.destroy()

@@ -13,7 +13,9 @@ import { createBotRuntime } from './runtime.js'
 import { parseInbound, validateInbound, outbound } from './protocol.js'
 import { createWebSocketServer } from './websocket.js'
 import { errorPayload } from './errors.js'
-import { createApiHandler, isApiPath } from './api.js'
+import { createApiHandler, isApiPath, API_PREFIX } from './api.js'
+import { serviceOf } from './cordis-services.js'
+import { authorizeRequest, corsHeaders, loadOrCreateToken } from './auth.js'
 
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -23,12 +25,13 @@ function serveFile(res, file, type) {
 }
 
 function profileDirOf(ctx) {
-  try {
-    const profile = typeof ctx?.get === 'function' ? ctx.get('profileContext') : ctx?.profileContext
-    return typeof profile?.dir === 'string' && profile.dir.trim() !== '' ? profile.dir : undefined
-  } catch {
-    return undefined
-  }
+  const profile = serviceOf(ctx, 'profileContext')
+  return typeof profile?.dir === 'string' && profile.dir.trim() !== '' ? profile.dir : undefined
+}
+
+function reject(res, decision) {
+  res.writeHead(decision.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+  res.end(JSON.stringify({ ok: false, error: { code: decision.code, message: decision.message } }))
 }
 
 /**
@@ -40,6 +43,7 @@ function profileDirOf(ctx) {
 export async function createBotHost(options = {}) {
   const ctx = options.ctx
   const config = resolveConfig(options.config ?? {}, { profileDir: profileDirOf(ctx) })
+  const token = loadOrCreateToken(config.dataDir)
   const registry = createBotRegistry({ dataDir: config.dataDir, rootWorkspace: config.rootWorkspace })
   if (config.createRootOnStart) registry.ensureRoot()
   const runtime = createBotRuntime({ registry, config, ctx, now: options.now, turnTimeoutMs: options.turnTimeoutMs })
@@ -50,17 +54,44 @@ export async function createBotHost(options = {}) {
     ws = createWebSocketServer({
       host: config.wsHost,
       port: config.wsPort,
+      authorizeUpgrade(req) {
+        return authorizeRequest(req, token, { requireToken: true })
+      },
       async onHttp(req, res, clientCount) {
+        for (const [key, value] of Object.entries(corsHeaders(req))) res.setHeader(key, value)
+        if (req.method === 'OPTIONS') {
+          const preflight = authorizeRequest(req, token, { requireToken: false })
+          if (!preflight.ok) {
+            reject(res, preflight)
+            return
+          }
+          res.writeHead(204)
+          res.end()
+          return
+        }
         const path = String(req.url ?? '').split('?')[0]
+        if (path === API_PREFIX + '/session') {
+          const gate = authorizeRequest(req, token, { requireToken: false })
+          if (!gate.ok) {
+            reject(res, gate)
+            return
+          }
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end(JSON.stringify({ ok: true, token }))
+          return
+        }
         if (isApiPath(req.url)) {
-          res.setHeader('access-control-allow-origin', '*')
-          res.setHeader('access-control-allow-headers', 'content-type')
-          if (req.method === 'OPTIONS') {
-            res.writeHead(204)
-            res.end()
+          const gate = authorizeRequest(req, token, { requireToken: true })
+          if (!gate.ok) {
+            reject(res, gate)
             return
           }
           await api(req, res)
+          return
+        }
+        const pageGate = authorizeRequest(req, token, { requireToken: false })
+        if (!pageGate.ok) {
+          reject(res, pageGate)
           return
         }
         if (path === '/ui' || path === '/ui-preview.html') {
@@ -104,6 +135,7 @@ export async function createBotHost(options = {}) {
     registry,
     runtime,
     ws,
+    authToken: token,
     async close() {
       await runtime.dispose()
       if (ws !== undefined) await ws.close()

@@ -14,6 +14,9 @@ import { createBotHost } from './host.js'
 import { createBotTools, TOOL_NAMES } from './tools.js'
 import { HELP_TEXT } from './commands.js'
 import { API_PREFIX, createApiHandler } from './api.js'
+import { serviceOf } from './cordis-services.js'
+import { createBotCommand } from './commands-contract.js'
+import { corsHeaders } from './auth.js'
 
 export const name = 'dsh-bot'
 export const inject = ['tools', 'systemPrompt']
@@ -32,7 +35,7 @@ export {
 
 function profileDirOf(ctx) {
   try {
-    const profile = typeof ctx.get === 'function' ? ctx.get('profileContext') : ctx.profileContext
+    const profile = serviceOf(ctx, 'profileContext')
     return typeof profile?.dir === 'string' && profile.dir.trim() !== '' ? profile.dir : undefined
   } catch {
     return undefined
@@ -65,9 +68,10 @@ export async function apply(ctx, rawConfig) {
   const host = await createBotHost({ ctx, config, startWs: config.autoStartWs })
   const runtime = host.runtime
 
-  if (ctx.tools !== undefined && typeof ctx.tools.register === 'function') {
+  const tools = ctx.tools
+  if (tools !== undefined && typeof tools.register === 'function') {
     ctx.effect(() => {
-      const disposers = createBotTools(runtime).map((tool) => ctx.tools.register(tool))
+      const disposers = createBotTools(runtime).map((tool) => tools.register(tool))
       return () => {
         for (const dispose of [...disposers].reverse()) {
           try { if (typeof dispose === 'function') dispose() } catch { /* ignore */ }
@@ -76,20 +80,9 @@ export async function apply(ctx, rawConfig) {
     }, 'dsh-bot: tools')
   }
 
-  if (ctx.commands !== undefined && typeof ctx.commands.register === 'function') {
-    ctx.effect(() => ctx.commands.register({
-      name: 'bot',
-      description: 'Text switchboard for dsh-bot: chat, switch, dispatch, confirm',
-      async execute(input) {
-        const text = typeof input === 'string' ? input : String(input?.text ?? input?.args ?? '')
-        const payload = text.trim() === '' ? '/bot help' : (text.trim().startsWith('/bot') ? text : '/bot ' + text)
-        return runtime.handleUserText(payload, { source: 'command' })
-      },
-    }), 'dsh-bot: command')
-  }
-
-  if (ctx.systemPrompt !== undefined && typeof ctx.systemPrompt.section === 'function') {
-    ctx.effect(() => ctx.systemPrompt.section({
+  const systemPrompt = ctx.systemPrompt
+  if (systemPrompt !== undefined && typeof systemPrompt.section === 'function') {
+    ctx.effect(() => systemPrompt.section({
       name: 'dsh-bot:switchboard',
       order: 340,
       text: () => promptText(runtime),
@@ -97,13 +90,46 @@ export async function apply(ctx, rawConfig) {
     }), 'dsh-bot: prompt')
   }
 
+  const registerCommand = (scope) => {
+    const commands = scope.commands ?? serviceOf(scope, 'commands')
+    if (commands === undefined || typeof commands.register !== 'function') return
+    scope.effect(() => commands.register(createBotCommand(runtime)), 'dsh-bot: command')
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['commands'], (scope) => { registerCommand(scope) })
+  } else {
+    registerCommand(ctx)
+  }
+
   if (typeof ctx.inject === 'function') {
     ctx.inject(['webServer'], (scope) => {
       const api = createApiHandler(runtime)
-      scope.effect(() => scope.webServer.register({
+      const webServer = scope.webServer ?? serviceOf(scope, 'webServer')
+      scope.effect(() => webServer.register({
         kind: 'prefix',
         path: API_PREFIX,
-        handler: (req, res) => { void api(req, res) },
+        handler: (req, res) => {
+          const origin = typeof req.headers?.origin === 'string' ? req.headers.origin : undefined
+          if (origin !== undefined && origin !== '') {
+            let allowed = false
+            try {
+              const parsed = new URL(origin)
+              allowed = parsed.host === req.headers.host
+            } catch { allowed = false }
+            if (!allowed) {
+              res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
+              res.end(JSON.stringify({ ok: false, error: { code: 'ORIGIN_FORBIDDEN', message: 'cross-origin dsh-bot requests are rejected' } }))
+              return
+            }
+          }
+          for (const [key, value] of Object.entries(corsHeaders(req))) res.setHeader(key, value)
+          if (req.method === 'OPTIONS') {
+            res.writeHead(204)
+            res.end()
+            return
+          }
+          void api(req, res)
+        },
       }), 'dsh-bot: UI API')
     })
   }
@@ -113,7 +139,11 @@ export async function apply(ctx, rawConfig) {
   }, 'dsh-bot: host')
 
   ctx.logger?.info?.('dsh-bot ready on ws://' + host.config.wsHost + ':' + host.config.wsPort)
-  return host
+  // Cordis treats a plugin return value as an effect. A plain host object is
+  // rejected as `Invalid effect`, so expose the host on the disposer instead.
+  const dispose = () => host.close()
+  dispose.host = host
+  return dispose
 }
 
 export { resolveConfig, z }

@@ -33,13 +33,39 @@ final class OrbClient: ObservableObject {
 
     func connect() {
         disconnect()
-        let session = URLSession(configuration: .default)
-        let task = session.webSocketTask(with: url)
-        self.task = task
-        task.resume()
-        connected = true
-        listen()
-        send(["type": "status"])
+        Task { await connectAuthorized() }
+    }
+
+    private func connectAuthorized() async {
+        do {
+            var bootstrap = URLComponents()
+            bootstrap.scheme = "http"
+            bootstrap.host = url.host ?? "127.0.0.1"
+            bootstrap.port = url.port ?? 17890
+            bootstrap.path = "/api/dsh-bot/session"
+            let (data, response) = try await URLSession.shared.data(from: bootstrap.url!)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let token = payload["token"] as? String, !token.isEmpty else {
+                connected = false
+                return
+            }
+            var socket = URLComponents()
+            socket.scheme = "ws"
+            socket.host = url.host ?? "127.0.0.1"
+            socket.port = url.port ?? 17890
+            socket.path = "/"
+            socket.queryItems = [URLQueryItem(name: "token", value: token)]
+            let session = URLSession(configuration: .default)
+            let task = session.webSocketTask(with: socket.url!)
+            self.task = task
+            task.resume()
+            connected = true
+            listen()
+            send(["type": "status"])
+        } catch {
+            connected = false
+        }
     }
 
     func disconnect() {

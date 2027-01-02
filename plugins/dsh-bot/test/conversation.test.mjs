@@ -71,12 +71,13 @@ test('plugin apply streams and returns the DSH model reply for chat and delegate
       return mock.ctx.get(service)
     },
   }
-  const host = await apply(ctx, {
+  const started = await apply(ctx, {
     dataDir: join(dir, 'data'),
     rootWorkspace: join(dir, 'root-ws'),
     autoStartWs: false,
     idleFallbackMs: 0,
   })
+  const host = started.host
   try {
     host.registry.create({ id: 'worker', name: 'Worker', workspace: join(dir, 'worker') })
     const chat = tools.find((tool) => tool.name === 'bot_chat')

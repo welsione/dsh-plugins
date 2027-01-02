@@ -54,6 +54,7 @@ export function createMockDsh(options = {}) {
   const sessions = new Map()
   const agentsById = new Map()
   const created = []
+  const resumed = []
   const listeners = new Map()
 
   function emit(event, ...args) {
@@ -235,7 +236,12 @@ export function createMockDsh(options = {}) {
     get(sessionId) {
       return agentsById.get(sessionId)
     },
-    async resume({ sessionId }) {
+    async resume(options) {
+      const sessionId = options?.resumeSessionId
+      if (typeof sessionId !== 'string' || sessionId === '') {
+        throw new Error('agents.resume requires resumeSessionId')
+      }
+      resumed.push(sessionId)
       const session = sessions.get(sessionId)
       if (session === undefined) throw new Error('missing session')
       const agent = agentsById.get(sessionId) ?? createAgent(sessionId)
@@ -277,7 +283,7 @@ export function createMockDsh(options = {}) {
     },
   }
 
-  return { ctx, workspaces, sessions, created, workspaceRegistry }
+  return { ctx, workspaces, sessions, created, resumed, workspaceRegistry }
 }
 
 export async function waitFor(predicate, timeoutMs = 2000) {

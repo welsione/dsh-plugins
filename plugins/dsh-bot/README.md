@@ -87,7 +87,7 @@ npx dsh-bot send "hello"
 
 ## Permissions & data
 
-The plugin writes bot metadata, per-bot memory, and a safety audit log under `dataDir`. The WebSocket server binds to loopback only. Sensitive actions pause in `confirming` until approved or rejected. Use workspace Bots only in trusted directories.
+The plugin writes bot metadata, per-bot memory, a safety audit log, and a local auth token (`local-auth.token`) under `dataDir`. The WebSocket server binds to loopback only, rejects cross-origin browser requests, and requires that token for HTTP API and WebSocket control. Same-origin `/ui` and `/orb` pages bootstrap the token automatically. Sensitive actions pause in `confirming` until approved or rejected. Use workspace Bots only in trusted directories.
 
 ## Troubleshooting
 

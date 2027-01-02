@@ -15,6 +15,7 @@ import { createSafetyGate } from './safety.js'
 import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
 import { describeConversationRuntime, hasDshConversationRuntime, runDshConversationTurn } from './conversation.js'
+import { serviceOf } from './cordis-services.js'
 
 /**
  * @param {object} options
@@ -155,7 +156,7 @@ export function createBotRuntime(options) {
     const activated = await activateBoundSession({ ctx, bot, sessionId: bot.sessionId ?? undefined, kind: 'bot' })
     registry.setSessionId(bot.id, activated.sessionId)
     registry.setWorkspaceId(bot.id, activated.workspaceId)
-    const registryWs = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry
+    const registryWs = serviceOf(ctx, 'workspaceRegistry')
     const grouping = describeSessionGrouping(registryWs, activated.sessionId)
     if (grouping.ungrouped) {
       throw new BotError('SESSION_UNGROUPED', 'Bot session is ungrouped after activation: ' + activated.sessionId)
@@ -174,7 +175,7 @@ export function createBotRuntime(options) {
       kind: 'task',
       parentSessionId,
     })
-    const registryWs = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry
+    const registryWs = serviceOf(ctx, 'workspaceRegistry')
     const grouping = describeSessionGrouping(registryWs, activated.sessionId)
     if (grouping.ungrouped) {
       throw new BotError('SESSION_UNGROUPED', 'delegated task session is ungrouped: ' + activated.sessionId)

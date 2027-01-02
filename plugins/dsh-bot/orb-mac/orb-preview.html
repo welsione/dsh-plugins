@@ -133,9 +133,11 @@
       state.color = bot.themeColor || state.color;
       state.tier = bot.tier || state.tier;
     }
-    function connect() {
+    async function connect() {
       if (ws) ws.close();
-      ws = new WebSocket('ws://127.0.0.1:17890');
+      const session = await fetch('/api/dsh-bot/session').then((res) => res.json());
+      if (!session.ok || !session.token) { log(session.error?.message || 'local token unavailable'); return; }
+      ws = new WebSocket('ws://' + location.host + '/?token=' + encodeURIComponent(session.token));
       ws.onopen = () => { log('connected'); send({ type: 'status' }); };
       ws.onclose = () => log('disconnected');
       ws.onmessage = (event) => {

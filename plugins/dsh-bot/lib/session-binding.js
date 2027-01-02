@@ -19,6 +19,7 @@
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { BotError, messageOf } from './errors.js'
+import { serviceOf } from './cordis-services.js'
 
 /** Sidebar group key used by DSH for Sessions outside every Workspace. */
 export const UNGROUPED_KEY = ''
@@ -164,10 +165,10 @@ export async function activateBoundSession(options) {
   const ctx = options.ctx
   const bot = options.bot
   const kind = options.kind ?? 'bot'
-  const registry = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry
-  const agents = ctx.agents ?? (typeof ctx.get === 'function' ? ctx.get('agents') : undefined)
-  const sessions = ctx.sessions ?? (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined)
-  const persistence = ctx.sessionPersistence ?? (typeof ctx.get === 'function' ? ctx.get('sessionPersistence') : undefined)
+  const registry = serviceOf(ctx, 'workspaceRegistry')
+  const agents = serviceOf(ctx, 'agents')
+  const sessions = serviceOf(ctx, 'sessions')
+  const persistence = serviceOf(ctx, 'sessionPersistence')
 
   if (registry === undefined || registry === null) {
     throw new BotError('WORKSPACE_REGISTRY_MISSING', 'refusing to create a Bot session without workspaceRegistry; ungrouped sessions are forbidden')
@@ -255,7 +256,7 @@ async function restoreExistingSession(options) {
 
   let handle
   if (typeof agents.resume === 'function') {
-    handle = await agents.resume({ sessionId })
+    handle = await agents.resume({ resumeSessionId: sessionId })
   } else if (typeof agents.get === 'function' && agents.get(sessionId)) {
     handle = { agent: agents.get(sessionId) }
   } else if (typeof agents.create === 'function') {

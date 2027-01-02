@@ -20,10 +20,11 @@ test('HTTP API supports standalone text chat, switching, create, and confirmatio
     startWs: true,
   })
   const base = 'http://127.0.0.1:' + host.config.wsPort + '/api/dsh-bot'
+  const auth = { 'content-type': 'application/json', authorization: 'Bearer ' + host.authToken }
   try {
     const created = await fetch(base + '/create', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: auth,
       body: JSON.stringify({ id: 'notes', name: 'Notes', workspace: join(dir, 'notes'), persona: { themeColor: '#22C55E' } }),
     }).then((res) => res.json())
     assert.equal(created.ok, true)
@@ -31,14 +32,14 @@ test('HTTP API supports standalone text chat, switching, create, and confirmatio
 
     const switched = await fetch(base + '/switch', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: auth,
       body: JSON.stringify({ target: 'notes' }),
     }).then((res) => res.json())
     assert.equal(switched.status.activeBot.id, 'notes')
 
     const chat = await fetch(base + '/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: auth,
       body: JSON.stringify({ text: 'draft a title' }),
     }).then((res) => res.json())
     assert.equal(chat.result.text, 'DSH model reply: draft a title')
@@ -46,13 +47,13 @@ test('HTTP API supports standalone text chat, switching, create, and confirmatio
 
     const pending = await fetch(base + '/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: auth,
       body: JSON.stringify({ text: 'rm -rf /tmp/api-demo' }),
     }).then((res) => res.json())
     assert.equal(pending.result.pendingConfirmation.status, 'confirming')
     const rejected = await fetch(base + '/confirm', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: auth,
       body: JSON.stringify({ id: pending.result.pendingConfirmation.id, decision: 'reject' }),
     }).then((res) => res.json())
     assert.equal(rejected.result.confirmation.decision, 'reject')

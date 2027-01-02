@@ -158,8 +158,8 @@ function injectStyle() {
 
 async function api(path, body) {
   const response = await fetch(API + path, body === undefined
-    ? { method: 'GET' }
-    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    ? { method: 'GET', credentials: 'same-origin' }
+    : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const payload = await response.json()
   if (!payload.ok) throw new Error(payload.error?.message || 'request failed')
   return payload
