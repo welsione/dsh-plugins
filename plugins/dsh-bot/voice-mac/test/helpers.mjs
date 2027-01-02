@@ -8,7 +8,9 @@ export function createTestEngine(extra = {}) {
   const audio = extra.audio ?? createMockAudioIo({ realtime: false })
   const asr = extra.asr ?? createMockAsr({ partialMs: 40, frameMs: 20 })
   const tts = extra.tts ?? createMockTts({ msPerChar: extra.msPerChar ?? 8 })
-  const vad = extra.vad ?? createEnergyVad({ startMs: 80, endMs: 80, threshold: 0.08, frameMs: 20 })
+  const vad = extra.useDefaultVad === true
+    ? undefined
+    : (extra.vad ?? createEnergyVad({ startMs: 80, endMs: 80, threshold: 0.08, frameMs: 20 }))
   const engine = createVoiceEngine({
     audioBackend: 'mock',
     asrAdapter: 'mock',
@@ -16,6 +18,7 @@ export function createTestEngine(extra = {}) {
     bargeInMinSpeechMs: 80,
     vadSpeechStartMs: 80,
     vadSpeechEndMs: 80,
+    vadThreshold: extra.configVadThreshold ?? 0.12,
     ttsMsPerChar: extra.msPerChar ?? 8,
     dshBotPort: extra.dshBotPort ?? 17890,
     dshBotToken: extra.dshBotToken ?? '',
@@ -35,8 +38,8 @@ export function createTestEngine(extra = {}) {
   return { engine, audio, asr, tts, vad }
 }
 
-export async function speakFrames(engine, audio, frames = 8) {
-  audio.injectTone({ frames, amplitude: 0.5, hz: 190 })
+export async function speakFrames(engine, audio, frames = 8, amplitude = 0.5) {
+  audio.injectTone({ frames, amplitude, hz: 190 })
   await engine.drain()
 }
 

@@ -178,7 +178,18 @@ final class DuplexEngine: @unchecked Sendable {
         self.targetFormat = format
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        try engine.inputNode.setVoiceProcessingEnabled(true)
+        if ProcessInfo.processInfo.environment["DSH_AUDIO_VOICE_PROCESSING"] == "1" {
+            try engine.inputNode.setVoiceProcessingEnabled(true)
+            if ProcessInfo.processInfo.environment["DSH_AUDIO_AGC"] == "0" {
+                engine.inputNode.isVoiceProcessingAGCEnabled = false
+            }
+            FileHandle.standardError.write(Data("macos-audio voice processing enabled=\(engine.inputNode.isVoiceProcessingEnabled) agc=\(engine.inputNode.isVoiceProcessingAGCEnabled)\n".utf8))
+        } else {
+            // On split input/output setups (USB mic + Bluetooth speaker) the
+            // system voice unit adds AGC gain and its echo filter only
+            // converges slowly, making TTS echo louder than the raw mic.
+            FileHandle.standardError.write(Data("macos-audio voice processing off (raw mic)\n".utf8))
+        }
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         FileHandle.standardError.write(Data("macos-audio input format channels=\(inputFormat.channelCount) rate=\(inputFormat.sampleRate) interleaved=\(inputFormat.isInterleaved)\n".utf8))
@@ -260,9 +271,12 @@ final class DuplexEngine: @unchecked Sendable {
             return mono
         }
         guard error == nil, converted.frameLength > 0, let channel = converted.int16ChannelData?[0] else { return }
-        var outputPeak: Int16 = 0
+        // Widen before abs(): abs(Int16.min) traps with arithmetic overflow
+        // in Swift and used to crash the whole duplex helper on a clipped
+        // microphone sample (SIGTRAP / EXC_BREAKPOINT).
+        var outputPeak = 0
         for i in 0..<Int(converted.frameLength) {
-            outputPeak = max(outputPeak, abs(channel[i]))
+            outputPeak = max(outputPeak, abs(Int(channel[i])))
         }
         if outputPeak > 32 { sawOutputSignal = true }
         if sawInputSignal && !sawOutputSignal && rawPeak >= 0.01 && outputPeak == 0 {
@@ -299,6 +313,17 @@ if command == "downmix-self-test" {
         failCapture("macos-audio 3-channel downmix produced silence (peak \(monoPeak))")
     }
     FileHandle.standardError.write(Data("macos-audio 3-channel downmix ok peak=\(monoPeak)\n".utf8))
+    exit(0)
+}
+
+if command == "peak-self-test" {
+    let samples: [Int16] = [-32768, 32767, -5, 0]
+    var peak = 0
+    for sample in samples { peak = max(peak, abs(Int(sample))) }
+    if peak != 32768 {
+        fail("macos-audio Int16 peak self-test failed peak=\(peak)")
+    }
+    FileHandle.standardError.write(Data("macos-audio Int16 peak self-test ok peak=\(peak)\n".utf8))
     exit(0)
 }
 

@@ -18,8 +18,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   asrAdapter: 'mock',
   ttsAdapter: 'mock',
   keepAlive: true,
-  vadThreshold: 0.08,
+  vadThreshold: 0.12,
   bargeInMinSpeechMs: 180,
+  wakeWords: ['圆球', '小D'],
+  requireWakeWord: true,
   interruptSensitivity: 0.62,
   interruptUrgent: true,
   interruptSafety: true,
@@ -49,6 +51,17 @@ function clampMs(value, fallback, min, max) {
   return Math.max(min, Math.min(max, Math.round(number)))
 }
 
+function normalizeWakeWords(raw, fallback) {
+  if (Array.isArray(raw)) {
+    const list = raw.map((item) => String(item ?? '').trim()).filter(Boolean)
+    if (list.length > 0) return [...new Set(list)]
+  } else if (typeof raw === 'string') {
+    const list = raw.split(/[,，、;；]+/u).map((item) => item.trim()).filter(Boolean)
+    if (list.length > 0) return [...new Set(list)]
+  }
+  return [...fallback]
+}
+
 /**
  * @param {unknown} raw
  */
@@ -65,6 +78,8 @@ export function normalizeSettings(raw = {}) {
     keepAlive: input.keepAlive !== false,
     vadThreshold: clamp01(input.vadThreshold, DEFAULT_SETTINGS.vadThreshold),
     bargeInMinSpeechMs: clampMs(input.bargeInMinSpeechMs, DEFAULT_SETTINGS.bargeInMinSpeechMs, 80, 800),
+    wakeWords: normalizeWakeWords(input.wakeWords, DEFAULT_SETTINGS.wakeWords),
+    requireWakeWord: input.requireWakeWord !== false,
     interruptSensitivity: clamp01(input.interruptSensitivity, DEFAULT_SETTINGS.interruptSensitivity),
     interruptUrgent: input.interruptUrgent !== false,
     interruptSafety: input.interruptSafety !== false,

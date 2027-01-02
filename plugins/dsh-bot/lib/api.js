@@ -99,6 +99,7 @@ export function createApiHandler(runtime) {
       else if (action === 'barge-in') result = { status: runtime.bargeIn() }
       else if (action === 'settings' || action === 'voice/config') {
         const saved = runtime.settings.save(body.settings ?? body)
+        runtime.notifyVoiceSettings?.(saved)
         runtime.emitState('settings_saved')
         result = { settings: saved }
       } else if (action === 'voice/preview') {
@@ -109,6 +110,8 @@ export function createApiHandler(runtime) {
           ...(body.layer === 'asr' ? { asrAdapter: body.profile } : {}),
           ...(body.layer === 'tts' ? { ttsAdapter: body.profile } : {}),
         })
+        runtime.notifyVoiceSettings?.(saved)
+        runtime.notifyVoiceSwitch?.({ layer: body.layer, profile: body.profile, botId: body.botId })
         result = { settings: saved }
       } else {
         send(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'unknown action' } })

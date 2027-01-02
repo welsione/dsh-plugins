@@ -23,7 +23,7 @@ export function createEnergyVad(options = {}) {
   const frameMs = options.frameMs ?? FRAME_MS
   const startMs = options.startMs ?? 180
   const endMs = options.endMs ?? 420
-  const threshold = options.threshold ?? 0.08
+  let threshold = options.threshold ?? 0.12
   const now = options.now ?? (() => Date.now())
   let speaking = false
   let voicedMs = 0
@@ -75,6 +75,11 @@ export function createEnergyVad(options = {}) {
       voicedMs = 0
       silentMs = 0
       speechStartedAt = 0
+    },
+    setThreshold(value) {
+      const next = Number(value)
+      if (Number.isFinite(next) && next >= 0) threshold = next
+      return threshold
     },
   }
 }

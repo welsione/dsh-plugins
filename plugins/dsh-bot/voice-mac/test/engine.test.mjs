@@ -8,7 +8,7 @@ test('streaming ASR emits partials and a final transcript after VAD endpoint', a
   const { engine, audio, asr } = createTestEngine({
     replyFor: async (text) => 'Ack ' + text,
   })
-  asr.enqueue('hello orb')
+  asr.enqueue('圆球 hello orb')
   await engine.start()
   try {
     await speakFrames(engine, audio, 10)
@@ -24,10 +24,11 @@ test('streaming ASR emits partials and a final transcript after VAD endpoint', a
 
 test('user barge-in flushes playback under 150ms and truncates spoken context exactly', async () => {
   const reply = 'This spoken reply is long enough to interrupt in the middle of the sentence.'
-  const { engine, audio } = createTestEngine({
+  const { engine, audio, asr } = createTestEngine({
     msPerChar: 30,
     replyFor: async () => reply,
   })
+  asr.enqueue('圆球 停一下')
   await engine.start()
   try {
     const speaking = engine.speak(reply)
@@ -92,7 +93,7 @@ test('AI interrupts the user on a dsh-bot task_complete event and keeps uplink a
 
 test('AI interrupts mid-sentence when ASR partials match a safety trigger', async () => {
   const { engine, audio, asr } = createTestEngine()
-  asr.enqueue('please rm -rf /tmp/voice-demo now')
+  asr.enqueue('圆球 please rm -rf /tmp/voice-demo now')
   await engine.start()
   try {
     await speakFrames(engine, audio, 12)
@@ -165,7 +166,7 @@ test('streamed clauses play in FIFO order even when later synthesis finishes fir
     return 'First clause stays complete. Second clause also stays complete.'
   }
   const { engine, audio, asr } = createTestEngine({ tts, replyFor, msPerChar: 4 })
-  asr.enqueue('tell me a story')
+  asr.enqueue('圆球 tell me a story')
   const original = engine.fastBrain.decide.bind(engine.fastBrain)
   engine.fastBrain.decide = async (input) => {
     input.onDelta?.('First clause stays complete. ', 'First clause stays complete. ')
@@ -206,7 +207,8 @@ test('barge-in during clause 1 after slow synthesis does not count unplayed late
     cancel() { inner.cancel() },
   }
   const { engine, audio, asr } = createTestEngine({ tts, msPerChar: 40 })
-  asr.enqueue('interrupt me')
+  asr.enqueue('圆球 interrupt me')
+  asr.enqueue('圆球 停')
   engine.fastBrain.decide = async (input) => {
     input.onDelta?.(clause1, clause1)
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -232,7 +234,8 @@ test('barge-in during clause 1 after slow synthesis does not count unplayed late
 
 test('late LLM deltas after barge-in cannot reopen playback or mutate context', async () => {
   const { engine, audio, asr } = createTestEngine({ msPerChar: 20 })
-  asr.enqueue('hold the stream')
+  asr.enqueue('圆球 hold the stream')
+  asr.enqueue('圆球 停')
   let release
   const held = new Promise((resolve) => { release = resolve })
   engine.fastBrain.decide = async (input) => {
@@ -264,6 +267,147 @@ test('late LLM deltas after barge-in cannot reopen playback or mutate context', 
     assert.equal(engine.context.snapshot().turns.at(-1).text, barge.heardText)
   } finally {
     release?.()
+    await engine.stop()
+  }
+})
+
+test('engine stays thinking while TTS synthesizes and switches to speaking only when audio starts', async () => {
+  const inner = createMockTts({ msPerChar: 8 })
+  const tts = {
+    ...inner,
+    async *stream(text) {
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      yield* inner.stream(text)
+    },
+    cancel() { inner.cancel() },
+  }
+  const { engine } = createTestEngine({ tts, replyFor: async () => 'hello there' })
+  await engine.start()
+  try {
+    const speaking = engine.speak('hello there')
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    assert.equal(engine.machine.state, 'thinking')
+    assert.equal(engine.events.some((event) => event.type === 'tts_chunk'), false)
+    await waitFor(() => engine.events.some((event) => event.type === 'tts_chunk'))
+    assert.equal(engine.machine.state, 'speaking')
+    await speaking
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('low-level playback echo does not barge in but sustained loud user speech does', async () => {
+  const reply = 'This reply is long enough to stay in the speaking state while echo and speech are injected.'
+  const { engine, audio, asr } = createTestEngine({ msPerChar: 30, replyFor: async () => reply })
+  asr.enqueue('圆球 停一下')
+  await engine.start()
+  try {
+    const speaking = engine.speak(reply)
+    await waitFor(() => engine.machine.state === 'speaking' && engine.events.some((event) => event.type === 'tts_chunk'))
+    await speakFrames(engine, audio, 8, 0.15)
+    assert.equal(engine.events.some((event) => event.type === 'barge_in'), false)
+    assert.equal(engine.machine.state, 'speaking')
+    await speakFrames(engine, audio, 8, 0.5)
+    const barge = await waitFor(() => engine.events.find((event) => event.type === 'barge_in'))
+    assert.equal(barge.reason, 'sustained_user_speech')
+    assert.equal(engine.machine.state, 'user_speaking')
+    await speaking
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('post-playback tail guard ignores echo before opening a new turn', async () => {
+  const { engine, audio } = createTestEngine({ msPerChar: 10, replyFor: async () => 'ok' })
+  await engine.start()
+  try {
+    await engine.speak('hello')
+    assert.equal(engine.machine.state, 'listening')
+    const before = engine.events.length
+    await speakFrames(engine, audio, 12, 0.5)
+    const added = engine.events.slice(before)
+    assert.equal(added.some((event) => event.type === 'vad' && event.event === 'speech_start'), false)
+    assert.equal(engine.machine.state, 'listening')
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('engine applies the configured VAD threshold', async () => {
+  const { engine, audio } = createTestEngine({
+    useDefaultVad: true,
+    configVadThreshold: 0.5,
+    replyFor: async () => 'ok',
+  })
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 10, 0.15)
+    assert.equal(engine.events.some((event) => event.type === 'vad' && event.event === 'speech_start'), false)
+    assert.equal(engine.machine.state, 'listening')
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('speech without a wake word is ignored before the brain', async () => {
+  const seen = []
+  const { engine, audio, asr } = createTestEngine({ replyFor: async (text) => { seen.push(text); return 'should not happen' } })
+  asr.enqueue('其他人随便聊几句')
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 12)
+    await silenceFrames(engine, audio, 12)
+    await waitFor(() => engine.machine.state === 'listening')
+    assert.equal(seen.length, 0)
+    assert.equal(engine.events.some((event) => event.type === 'tts_chunk'), false)
+    assert.equal(engine.events.some((event) => event.type === 'ignored_utterance'), true)
+    assert.equal(engine.context.snapshot().turns.length, 0)
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('wake word prefix is stripped before the request reaches the brain', async () => {
+  let seen = ''
+  const { engine, audio, asr } = createTestEngine({
+    replyFor: async (text) => { seen = text; return 'Ack' },
+  })
+  asr.enqueue('圆球，你好')
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 12)
+    await silenceFrames(engine, audio, 12)
+    await waitFor(() => engine.events.some((event) => event.type === 'fast_brain'))
+    assert.equal(seen, '你好')
+    assert.equal(engine.snapshot().lastFinal, '你好')
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('wake-word-only utterance gets a short acknowledgement', async () => {
+  const { engine, audio, asr } = createTestEngine({ replyFor: async () => 'unused' })
+  asr.enqueue('圆球')
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 10)
+    await silenceFrames(engine, audio, 10)
+    await waitFor(() => engine.events.some((event) => event.type === 'tts_chunk'))
+    const chunk = engine.events.find((event) => event.type === 'tts_chunk')
+    assert.equal(chunk.text, '我在。')
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('steady low-level noise raises the adaptive VAD floor', async () => {
+  const { engine, audio } = createTestEngine({ replyFor: async () => 'ok' })
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 2, 0.04)
+    await speakFrames(engine, audio, 10, 0.08)
+    assert.equal(engine.events.some((event) => event.type === 'vad' && event.event === 'speech_start'), false)
+  } finally {
     await engine.stop()
   }
 })

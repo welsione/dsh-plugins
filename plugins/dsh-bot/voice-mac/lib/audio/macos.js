@@ -53,12 +53,19 @@ export function createMacosAudioIo(options = {}) {
   let queuedMs = 0
   let stderr = ''
   let captureError = ''
+  let runtimeError = ''
+  let stopping = false
+  const errorListeners = new Set()
 
   const io = {
     kind: 'macos',
     sampleRate,
     helper,
     async start() {
+      stopping = false
+      runtimeError = ''
+      captureError = ''
+      started = false
       child = spawnImpl(helper, ['duplex', String(sampleRate)], { stdio: ['pipe', 'pipe', 'pipe'] })
       if (child == null || child.stdout == null) {
         throw new VoiceError('AUDIO_START_FAILED', 'macos-audio helper failed to spawn')
@@ -116,14 +123,24 @@ export function createMacosAudioIo(options = {}) {
         child.once('error', (error) => {
           finish(new VoiceError('AUDIO_START_FAILED', 'macos-audio failed to start: ' + error.message))
         })
-        child.once('exit', (code) => {
+        child.once('exit', (code, signal) => {
           if (!settled) {
             failFromHelper(code ?? 0)
             return
           }
+          if (stopping) return
           if (code === 3 || /silent|silence/i.test(stderr)) {
             captureError = stderr.trim() || 'macos-audio capture is silent'
             started = false
+            return
+          }
+          const detail = 'macos-audio helper exited unexpectedly (code='
+            + String(code ?? 'null') + ' signal=' + String(signal ?? 'null') + ')'
+            + (stderr.trim() === '' ? '' : ': ' + stderr.trim())
+          runtimeError = detail
+          started = false
+          for (const listener of errorListeners) {
+            try { listener(new VoiceError('AUDIO_HELPER_EXITED', detail)) } catch { /* ignore */ }
           }
         })
         child.stdout.on('data', () => {
@@ -146,6 +163,7 @@ export function createMacosAudioIo(options = {}) {
       started = true
     },
     async stop() {
+      stopping = true
       started = false
       try { child?.stdin?.write('STOP\n') } catch { /* helper may already be gone */ }
       child?.kill('SIGTERM')
@@ -181,7 +199,11 @@ export function createMacosAudioIo(options = {}) {
       return frames
     },
     captureError() {
-      return captureError
+      return captureError || runtimeError
+    },
+    onError(listener) {
+      errorListeners.add(listener)
+      return () => errorListeners.delete(listener)
     },
   }
 
