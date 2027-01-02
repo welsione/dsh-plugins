@@ -1,8 +1,8 @@
 {
   "name": "dsh-emobile-desk",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "displayName": "e-mobile 跟进台",
-  "description": "e-mobile workbench for DeepSeek Harness: right-sidebar chat client (text/images/files, @mentions, reply/quote, recall, search, forwarding, emoji, contacts, group members, AI actions), followed chats with incremental catch-up, tracked issues, speaking-style profile and guarded reply cards, flow to-do list, persistent watch alerts, and the merged issue time log (issue_hours_* tools plus panel and global pages).",
+  "description": "e-mobile workbench for DeepSeek Harness: right-sidebar chat client (text/images/files, @mentions, reply/quote, recall, search, forwarding, emoji, contacts, group members, AI actions), followed chats with incremental catch-up, tracked issues, speaking-style profile and guarded reply cards, flow to-do list, persistent watch alerts, the merged issue time log (issue_hours_* tools plus panel and global pages), and the Help me handle AI workflow (history search, issue linking, reply draft, time logging) targeting the main or an auxiliary DSH session.",
   "keywords": [
     "deepseek-harness",
     "dsh",

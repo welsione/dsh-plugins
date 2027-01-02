@@ -188,6 +188,19 @@ const zh = {
   'im.sendToDs': '发到 DSH 会话',
   'im.sendToDsPrompt': '以下是我从 e-mobile 会话「{name}」选中的 {n} 条消息：\n\n{body}\n\n请阅读这些消息并结合上下文帮我处理；需要回复时先按我的风格给草稿，不要直接发送。',
   'im.sendToDsDone': '已发送到「{name}」',
+  'work.action': '帮我处理',
+  'work.title': '帮我处理这个问题',
+  'work.summary': '来源：{name} · 已选 {n} 条消息',
+  'work.optHistory': '查历史相似问题',
+  'work.optIssue': '关联/登记事项',
+  'work.optReply': '生成回复草稿',
+  'work.optHours': '完成后记录工时',
+  'work.targetLabel': '发送到：{name}',
+  'work.hint': '只会在所选 DSH 会话中分析，不会自动发送或转发任何 e-mobile 消息。',
+  'work.start': '开始处理',
+  'work.starting': '发送中…',
+  'work.sentTo': '已发送 {n} 条消息到「{name}」，请到该会话查看分析结果。',
+  'work.error': '无法发起处理：',
   'hours.tab': '工时',
   'hours.globalLabel': '工时记录',
   'hours.pageTitle': 'e-mobile 问题工时记录',
@@ -449,6 +462,19 @@ const en = {
   'im.sendToDs': 'Send to DSH chat',
   'im.sendToDsPrompt': 'I selected {n} messages from e-mobile chat "{name}":\n\n{body}\n\nPlease read them and help me handle them; if a reply is needed, draft it in my style first and do not send it directly.',
   'im.sendToDsDone': 'Sent to "{name}"',
+  'work.action': 'Help me handle',
+  'work.title': 'Help me handle this',
+  'work.summary': 'Source: {name} · {n} messages selected',
+  'work.optHistory': 'Search similar past issues',
+  'work.optIssue': 'Link / log an issue',
+  'work.optReply': 'Draft a reply',
+  'work.optHours': 'Log time when done',
+  'work.targetLabel': 'Send to: {name}',
+  'work.hint': 'Analysis runs only in the selected DSH session; no e-mobile message is sent or forwarded automatically.',
+  'work.start': 'Start',
+  'work.starting': 'Sending…',
+  'work.sentTo': 'Sent {n} messages to "{name}" — check the analysis there.',
+  'work.error': 'Could not start: ',
   'hours.tab': 'Hours',
   'hours.globalLabel': 'Time log',
   'hours.pageTitle': 'E-mobile issue time log',
@@ -1382,7 +1408,7 @@ const CSS = `
 .emdesk-filecard-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .emdesk-filecard-name { font-size: 12px; font-weight: 500; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .emdesk-filecard-size { font-size: 10px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
-.emdesk-msg-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
+.emdesk-msg-actions { display: flex; flex-wrap: wrap; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
 .emdesk-msg-mine .emdesk-msg-actions { align-self: flex-end; }
 .emdesk-msg-other .emdesk-msg-actions { align-self: flex-start; }
 .emdesk-msg:hover .emdesk-msg-actions, .emdesk-msg-actions:focus-within { opacity: 1; }
@@ -1466,6 +1492,16 @@ const CSS = `
 .emdesk-ai-item:disabled { opacity: 0.5; cursor: default; }
 .emdesk-ai-hint { padding: 4px 9px 2px; font-size: 10px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
 .emdesk-ai-notice { padding: 6px 9px; border-radius: 9px; background: color-mix(in srgb, var(--dsw-alias-link, #4176e6) 8%, transparent); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
+
+/* ---------------------------------- work ----------------------------------- */
+
+.emdesk-work-panel { max-height: 82%; overflow-y: auto; }
+.emdesk-work-summary { margin: 0; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.emdesk-work-preview { margin: 0; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); max-height: 58px; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.emdesk-work-checks { display: flex; flex-direction: column; gap: 4px; }
+.emdesk-work-check { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 17px; color: var(--dsw-alias-label-primary); cursor: pointer; }
+.emdesk-work-check input { margin: 0; }
+.emdesk-work-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 
 /* -------------------------------- alerts ---------------------------------- */
 
@@ -1983,7 +2019,7 @@ function FollowView({ t, snap, error, refresh, onOpenChat }) {
                           <span className={'emdesk-pill emdesk-pill-' + issueTone(issue.status)}><i className={'emdesk-dot emdesk-dot-' + (issue.status === 'resolved' ? 'ok' : issue.status === 'waiting-feedback' ? 'warn' : 'accent')} aria-hidden="true" />{t('issue.' + issue.status)}</span>
                           <span className="emdesk-name">{issue.title}</span>
                           <span className="emdesk-row-actions">
-                            {issue.sourceKey ? <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => onOpenChat(issue.sourceKey)}>{t('follow.open')}</button> : null}
+                            {issue.sourceKey ? <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => onOpenChat(issue.sourceKey, issue.sourceMsgid || null)}>{t('follow.open')}</button> : null}
                             <button type="button" className="emdesk-btn emdesk-btn-small" disabled={busyKey === 'issue:' + issue.id} onClick={() => { void resolveIssue(issue.id) }}>{t('follow.resolve')}</button>
                           </span>
                         </div>
@@ -2115,6 +2151,13 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
   const [aiTarget, setAiTarget] = useState(null)
   const [aiTargetOpen, setAiTargetOpen] = useState(false)
   const [dsSendOpen, setDsSendOpen] = useState(false)
+  const [workOpen, setWorkOpen] = useState(false)
+  const [workItems, setWorkItems] = useState([])
+  const [workTarget, setWorkTarget] = useState(null)
+  const [workTargetOpen, setWorkTargetOpen] = useState(false)
+  const [workOptions, setWorkOptions] = useState({ history: true, issue: true, reply: true, hours: true })
+  const [workError, setWorkError] = useState('')
+  const [working, setWorking] = useState(false)
   const [mentions, setMentions] = useState([])
   const [recallConfirm, setRecallConfirm] = useState(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -2168,6 +2211,13 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
     setAiTarget(null)
     setAiTargetOpen(false)
     setDsSendOpen(false)
+    setWorkOpen(false)
+    setWorkItems([])
+    setWorkTarget(null)
+    setWorkTargetOpen(false)
+    setWorkOptions({ history: true, issue: true, reply: true, hours: true })
+    setWorkError('')
+    setWorking(false)
     setMentions([])
     setRecallConfirm(null)
     setEmojiOpen(false)
@@ -2465,6 +2515,44 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
     }
   }
 
+  const openWork = (items) => {
+    if (!aiApi) return
+    const list = (items || []).filter((item) => item && item.msgid)
+    if (!list.length) return
+    setWorkItems(list)
+    setWorkOpen(true)
+    setWorkTarget(null)
+    setWorkTargetOpen(false)
+    setWorkError('')
+    setForwardItems([])
+    setDsSendOpen(false)
+  }
+
+  const startWork = async () => {
+    if (!aiApi || working || !workItems.length) return
+    setWorking(true)
+    setWorkError('')
+    try {
+      const info = typeof aiApi.listSessions === 'function' ? aiApi.listSessions() : null
+      const picked = workTarget && info ? (info.sessions || []).find((session) => session.id === workTarget) : null
+      const targetTitle = workTarget ? ((picked && picked.title) || workTarget) : ((info && info.currentTitle) || t('ai.targetCurrent'))
+      const prompt = buildWorkPrompt({ sessionKey, sessionName, items: workItems, options: workOptions })
+      await aiApi.send(prompt, workTarget ? { sessionId: workTarget } : undefined)
+      const count = workItems.length
+      setWorkOpen(false)
+      setWorkItems([])
+      setWorkTarget(null)
+      setWorkTargetOpen(false)
+      setSelectMode(false)
+      setSelectedIds([])
+      setAiNotice(t('work.sentTo').replace('{n}', String(count)).replace('{name}', targetTitle))
+    } catch (error) {
+      setWorkError(String(error && error.message ? error.message : error))
+    } finally {
+      setWorking(false)
+    }
+  }
+
   const doRecall = async (msgid) => {
     setRecallConfirm(null)
     setSendError('')
@@ -2550,6 +2638,8 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
   const aiSessionInfo = aiApi && typeof aiApi.listSessions === 'function' ? aiApi.listSessions() : null
   const aiTargetTitle = aiTarget && aiSessionInfo ? ((aiSessionInfo.sessions || []).find((session) => session.id === aiTarget) || {}).title || aiTarget : ''
   const aiTargetLabel = aiTarget ? aiTargetTitle : t('ai.targetCurrent')
+  const workTargetTitle = workTarget && aiSessionInfo ? ((aiSessionInfo.sessions || []).find((session) => session.id === workTarget) || {}).title || workTarget : ''
+  const workTargetLabel = workTarget ? workTargetTitle : t('ai.targetCurrent')
 
   const runAi = async (action) => {
     if (!aiApi) return
@@ -2643,6 +2733,35 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
           <DsSessionPicker t={t} aiApi={aiApi} value={null} onChange={(id) => { void sendSelectedToDs(id) }} />
         </div>
       ) : null}
+      {workOpen ? (
+        <div className="emdesk-forward-panel emdesk-work-panel" role="dialog" aria-label={t('work.title')}>
+          <div className="emdesk-forward-head">
+            <span>{t('work.title')}</span>
+            <button type="button" className="emdesk-iconbtn emdesk-iconbtn-xs" aria-label={t('im.close')} title={t('im.close')} onClick={() => setWorkOpen(false)}>×</button>
+          </div>
+          <p className="emdesk-work-summary">{t('work.summary').replace('{name}', sessionName).replace('{n}', String(workItems.length))}</p>
+          <p className="emdesk-work-preview">{workItems.slice(0, 3).map((item) => (item.mine ? t('im.me') : item.sender) + '：' + String(item.text || item.content || '').trim()).join('\n').slice(0, 320)}</p>
+          <div className="emdesk-work-checks">
+            {[['history', 'work.optHistory'], ['issue', 'work.optIssue'], ['reply', 'work.optReply'], ['hours', 'work.optHours']].map(([key, label]) => (
+              <label key={key} className="emdesk-work-check">
+                <input type="checkbox" checked={workOptions[key] !== false} onChange={(event) => setWorkOptions((prev) => ({ ...prev, [key]: event.target.checked }))} />
+                <span>{t(label)}</span>
+              </label>
+            ))}
+          </div>
+          <button type="button" className="emdesk-ai-target" aria-expanded={workTargetOpen} onClick={() => setWorkTargetOpen((value) => !value)}>
+            <span>{t('work.targetLabel').replace('{name}', workTargetLabel)}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          {workTargetOpen ? <DsSessionPicker t={t} aiApi={aiApi} value={workTarget} onChange={(id) => { setWorkTarget(id); setWorkTargetOpen(false) }} /> : null}
+          <p className="emdesk-flow-hint">{t('work.hint')}</p>
+          {workError ? <div className="emdesk-item-error" role="alert">{t('work.error') + workError}</div> : null}
+          <div className="emdesk-work-actions">
+            <button type="button" className="emdesk-btn emdesk-btn-small" disabled={working} onClick={() => setWorkOpen(false)}>{t('hours.cancel')}</button>
+            <button type="button" className="emdesk-btn emdesk-btn-primary emdesk-btn-small" disabled={working || workItems.length === 0} onClick={() => { void startWork() }}>{working ? t('work.starting') : t('work.start')}</button>
+          </div>
+        </div>
+      ) : null}
       {membersOpen ? (
         <div className="emdesk-members-panel" role="dialog" aria-label={t('im.members.listTitle')}>
           <div className="emdesk-forward-head">
@@ -2729,6 +2848,18 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
                     <ReplyIcon size={11} />
                     {t('im.quoteAction')}
                   </button>
+                  {aiApi ? (
+                    <button
+                      type="button"
+                      className="emdesk-msg-reply"
+                      title={t('work.action')}
+                      aria-label={t('work.action')}
+                      onClick={() => openWork([message])}
+                    >
+                      <SparkIcon size={11} />
+                      {t('work.action')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="emdesk-msg-reply"
@@ -2775,8 +2906,9 @@ function ImChat({ t, sessionKey, sessionName, sessionKind, canSend, refreshToken
         <div className="emdesk-selectbar" role="region" aria-label={t('im.selectMode')}>
           <span className="emdesk-selectbar-count">{t('im.selectedCount').replace('{n}', String(selectedIds.length))}</span>
           <button type="button" className="emdesk-btn emdesk-btn-small" onClick={() => { setSelectMode(false); setSelectedIds([]); setForwardItems([]); setDsSendOpen(false) }}>{t('im.cancelSelect')}</button>
+          {aiApi ? <button type="button" className="emdesk-btn emdesk-btn-primary emdesk-btn-small" disabled={selectedIds.length === 0} onClick={() => openWork(messages.filter((message) => selectedIds.includes(message.msgid)))}>{t('work.action')}</button> : null}
           {aiApi ? <button type="button" className="emdesk-btn emdesk-btn-small" disabled={selectedIds.length === 0} onClick={() => { setForwardItems([]); setDsSendOpen(true) }}>{t('im.sendToDs')}</button> : null}
-          <button type="button" className="emdesk-btn emdesk-btn-primary emdesk-btn-small" disabled={selectedIds.length === 0} onClick={openBatchForward}>{t('im.forwardSelected')}</button>
+          <button type="button" className="emdesk-btn emdesk-btn-small" disabled={selectedIds.length === 0} onClick={openBatchForward}>{t('im.forwardSelected')}</button>
         </div>
       ) : null}
       <div className="emdesk-composer">
@@ -2923,6 +3055,7 @@ function ImView({ t, refreshToken, aiApi, openChatRequest }) {
   const [contactsState, setContactsState] = useState({ loading: false, people: [], error: '', online: false })
   const [extraSessions, setExtraSessions] = useState([])
   const [focusMsgId, setFocusMsgId] = useState(null)
+  const consumedRequestRef = useRef(null)
   const aliveRef = useRef(true)
 
   const loadSessions = useCallback(async () => {
@@ -2963,11 +3096,14 @@ function ImView({ t, refreshToken, aiApi, openChatRequest }) {
 
   useEffect(() => {
     if (!openChatRequest || !loaded) return
+    if (consumedRequestRef.current === openChatRequest.nonce) return
     const target = sessions.find((session) => session.key === openChatRequest.key)
+      || extraSessions.find((session) => session.key === openChatRequest.key)
     if (!target) return
+    consumedRequestRef.current = openChatRequest.nonce
     setActiveKey(sessionRowId(target))
-    setFocusMsgId(null)
-  }, [openChatRequest, loaded, sessions])
+    setFocusMsgId(openChatRequest.msgid || null)
+  }, [openChatRequest, loaded, sessions, extraSessions])
 
   useEffect(() => {
     if (searchMode !== 'messages') return undefined
@@ -3213,6 +3349,39 @@ function ImView({ t, refreshToken, aiApi, openChatRequest }) {
       </div>
     </div>
   )
+}
+
+/* ---------------------------------- work ----------------------------------- */
+
+function buildWorkPrompt({ sessionKey, sessionName, items, options }) {
+  const lines = []
+  lines.push('请帮我处理下面这个 e-mobile 问题。')
+  lines.push('')
+  lines.push('来源会话：' + sessionName + '（' + sessionKey + '）')
+  lines.push('选中的消息（' + items.length + ' 条）：')
+  for (const item of items) {
+    const when = new Date((Number(item.ts) || 0) * 1000).toLocaleString()
+    const sender = item.mine ? '我' : (item.sender || '未知')
+    lines.push('- [' + when + ' · msgid=' + item.msgid + '] ' + sender + '：' + String(item.text || item.content || '').trim())
+  }
+  lines.push('')
+  lines.push('处理要求：')
+  lines.push('1. 先阅读所选消息；必要时用只读工具（如 emobile_get_messages / emobile_search_messages）补充上下文；消息含图片或文件时可查看附件。输出：问题概述、已确认事实、可能原因、证据与来源（消息/Jira/日志）、还缺少的信息、建议排查步骤。')
+  let step = 2
+  if (options && options.history) {
+    lines.push((step++) + '. 查历史相似问题：搜索 e-mobile 历史消息中的关键词/异常名/Jira Key，并查看已解决事项与历史工时摘要（emobile_desk_status、issue_hours_list）；列出相似历史案例与处理结论并附出处，明确区分历史结论与本次事实。')
+  }
+  if (options && options.issue) {
+    lines.push((step++) + '. 关联/登记事项：先看是否已有对应事项；没有则用 emobile_desk_issues（action=add）登记，带上 sourceKey="' + sessionKey + '" 与 sourceMsgid="' + items[0].msgid + '"；已有则更新状态/备注（如识别到 Jira Key 一并写入 jiraKey）。不要把未验证的推测写成结论。')
+  }
+  if (options && options.reply) {
+    lines.push((step++) + '. 生成回复草稿：根据最新需要回复的内容，按我的说话风格档案用 emobile_desk_reply_card 生成回复卡片（目标会话 key=' + sessionKey + '，targetName=' + sessionName + '）；给出可直接发送的文案，不要自动发送。')
+  }
+  if (options && options.hours) {
+    lines.push((step++) + '. 记录工时：先用 issue_hours_list 查看相关日期的已有记录并去重；本次确实完成了分析/拟稿后，用 issue_hours_save 记录本次处理工时（同问题带原 id 更新，不重复新增；requester 填对方姓名，date 为对方首次找我的上海本地日期，summary 不超过 100 字，hours 按 1 工时 = 8 小时保守估算一位小数，可超过 1）。若只是泛泛讨论或没有实际处理，不要记录。')
+  }
+  lines.push('安全边界：不要调用任何 e-mobile 发送、转发或撤回工具；任何对外回复只能通过 emobile_desk_reply_card 生成并经我确认。不确定的结论标注待验证，不要编造。')
+  return lines.join('\n')
 }
 
 /* ---------------------------------- hours ---------------------------------- */
@@ -3658,8 +3827,8 @@ function DeskPanel(props) {
   tRef.current = t
   const openChatRef = useRef(null)
   const { snap, error, refresh } = useDeskState()
-  const openChat = (key) => { setOpenChatRequest({ key, nonce: Date.now() }); setView('messages') }
-  openChatRef.current = (key) => { setOpenChatRequest({ key, nonce: Date.now() }); setView('messages'); setNotifyOpen(false) }
+  const openChat = (key, msgid = null) => { setOpenChatRequest({ key, msgid: msgid || null, nonce: Date.now() }); setView('messages') }
+  openChatRef.current = (key) => { setOpenChatRequest({ key, msgid: null, nonce: Date.now() }); setView('messages'); setNotifyOpen(false) }
 
   const showDesktopNotification = (alert) => {
     try {

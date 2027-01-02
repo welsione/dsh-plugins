@@ -121,7 +121,7 @@ test('reply card copy is available in Chinese and English', () => {
   const log = applyClient(loadClient())
   const zh = log.locales.emobileDesk.zh
   const en = log.locales.emobileDesk.en
-  for (const key of ['card.title', 'card.send', 'card.uncertain', 'card.superseded', 'card.allSent', 'panel.title', 'tab.messages', 'tab.follow', 'im.searchPlaceholder', 'im.send', 'im.emptyChat', 'im.hint', 'hours.tab', 'hours.globalLabel', 'hours.add', 'hours.edit', 'hours.delete', 'hours.save']) {
+  for (const key of ['card.title', 'card.send', 'card.uncertain', 'card.superseded', 'card.allSent', 'panel.title', 'tab.messages', 'tab.follow', 'im.searchPlaceholder', 'im.send', 'im.emptyChat', 'im.hint', 'hours.tab', 'hours.globalLabel', 'hours.add', 'hours.edit', 'hours.delete', 'hours.save', 'work.action', 'work.title', 'work.optHistory', 'work.optIssue', 'work.optReply', 'work.optHours', 'work.start']) {
     assert.equal(typeof zh[key], 'string')
     assert.equal(typeof en[key], 'string')
     assert.ok(zh[key].length > 0 && en[key].length > 0)

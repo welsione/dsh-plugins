@@ -204,6 +204,8 @@ function publicState(store, bridge) {
       status: issue.status,
       jiraKey: issue.jiraKey,
       note: issue.note,
+      sourceKey: issue.sourceKey || '',
+      sourceMsgid: issue.sourceMsgid || '',
       updatedAt: issue.updatedAt || 0,
     })),
     drafts: state.drafts.map(publicDraft),

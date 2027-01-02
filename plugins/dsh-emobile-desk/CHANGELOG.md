@@ -4,6 +4,15 @@
 
 - **DSH 0.4.1-alpha.2 审计（无需代码变更）**：核对 `0.4.0-rc.2` → `0.4.1-alpha.2` 的升级指南与源码差异（Cordis 4.3.1 函数插件 effect 校验、`fiber.inject` getter、符号宿主与服务可见性、`api-session/removed` 语义、客户端槽位/会话服务更新），确认 Host `ctx.on('session/event')`、`ctx.systemPrompt.section`、`ctx.tools.register/guard`、`ctx.agents`、`ctx.sessions`、`ctx.inject(['webServer'])` 与 Client `sessions`/`sidebarRight`/`slots` 接口兼容。`npm test` 通过，`validate.mjs` 在 `0.4.0-rc.2` 与 `0.4.1-alpha.2` PASS。
 
+## 0.13.0
+
+- 第一批 AI 工作流（「帮我处理」）：
+  - 入口：消息悬停操作区新增「帮我处理」按钮（单条）；多选工具条新增「帮我处理」（多条，主按钮）。弹出处理面板：来源会话与选中条数、消息预览、四个可勾选步骤（查历史相似问题 / 关联/登记事项 / 生成回复草稿 / 完成后记录工时，默认全开）、发送目标选择（复用主会话/辅助会话选择器，默认当前主会话）、提示与错误信息。
+  - 处理请求：前端按选中消息生成结构化 prompt（来源会话名+key、每条消息的时间/发送人/正文/msgid），要求 Agent：先读消息并按需只读补上下文，输出问题概述/已确认事实/可能原因/证据与来源/还缺什么/建议排查步骤；按勾选项用 emobile_search_messages 查历史相似问题、用 emobile_desk_issues 登记/更新事项（带 sourceKey 与第一条消息 sourceMsgid）、用 emobile_desk_reply_card 按风格拟回复但不发送、用 issue_hours_list 查重后 issue_hours_save 记录工时；安全边界明确禁止调用 e-mobile 发送/转发/撤回工具，不编造结论。发送成功后退出多选并提示目标会话名，失败在面板内显示并可重试。
+  - 事项来源关联：Host 的 publicState() 现在返回 issue.sourceKey 与 issue.sourceMsgid（前端此前已有依赖但字段缺失）；跟进页事项「打开」会带 sourceMsgid 跳到来源会话并定位高亮该消息。修复 openChatRequest 在会话列表刷新时重复执行导致手动切换后又被拉回的问题（按 nonce 只消费一次），并支持解析临时会话。
+  - 测试：扩展客户端字典断言（work.* 中英文键）；30 项单测通过；客户端构建 241150 字节。
+  - 文档：README/README.en/CHANGELOG/locale/根 README 更新；版本 0.13.0。
+
 ## 0.12.0
 
 - 合并「e-mobile 问题工时记录」独立插件：
