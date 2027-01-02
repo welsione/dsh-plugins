@@ -1,5 +1,5 @@
 /**
- * Cordis 4.3.0 service access for dsh-bot.
+ * Cordis service access for dsh-bot.
  *
  * Reading an un-injected property on a real Cordis context throws
  * `cannot get property "<name>" without inject`. Optional host services
@@ -33,8 +33,18 @@ export function serviceOf(ctx, name) {
 
 /**
  * True when `ctx` is a Cordis context proxy rather than a plain object.
+ * Cordis 4.3.1 moved the service/component registries to Context symbol
+ * keys; older Cordis versions expose them through the deprecated `reflect`
+ * alias, so check the symbols first and keep the alias as a fallback.
  * @param {any} ctx
  */
 export function isCordisContext(ctx) {
-  return ctx !== undefined && ctx !== null && typeof ctx.get === 'function' && ctx.reflect !== undefined
+  if (ctx === undefined || ctx === null || typeof ctx.get !== 'function') return false
+  try {
+    if (ctx[Symbol.for('cordis.services')] !== undefined) return true
+    if (ctx[Symbol.for('cordis.components')] !== undefined) return true
+  } catch {
+    /* fall through to the legacy alias */
+  }
+  return ctx.reflect !== undefined
 }

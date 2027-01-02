@@ -71,11 +71,37 @@ test('suite apply keeps external router detection and returns state without modi
   }
   ctx.systemPrompt = {}
   const result = applySuite(ctx, { providers: {}, routerMode: 'managed' })
+  // Cordis 4.3.1 runs function plugins as effects: the return value must be a
+  // cleanup function (or nullish), never a plain state object. Keep the state
+  // accessor on the disposer for callers.
+  assert.equal(typeof result, 'function')
+  assert.equal(typeof result.state, 'function')
   const state = result.state()
   assert.equal(state.ok, true)
   assert.equal(state.providers.length, 4)
   assert.equal(state.router.active, false)
   assert.match(state.router.issue, /delegate tool already registered/)
+  assert.doesNotThrow(() => result())
+  assert.doesNotThrow(() => result())
+})
+
+test('suite apply registers one idempotent effect cleanup and returns a disposer usable by old and new Cordis', () => {
+  const cleanups = []
+  const ctx = baseContext()
+  ctx.systemPrompt = {}
+  ctx.effect = (execute, label) => {
+    const cleanup = execute()
+    if (typeof cleanup === 'function') cleanups.push({ cleanup, label })
+  }
+  const result = applySuite(ctx, { providers: {}, routerMode: 'managed' })
+  assert.equal(typeof result, 'function')
+  assert.equal(cleanups.length, 1)
+  assert.equal(cleanups[0].label, 'dsh-subagent-suite: lifecycle')
+  assert.doesNotThrow(() => cleanups[0].cleanup())
+  // A newer Cordis also collects the function plugin's returned cleanup;
+  // both paths may run, so disposing twice must stay safe.
+  assert.doesNotThrow(() => result())
+  assert.doesNotThrow(() => result())
 })
 
 test('suite manifest, client bundle and module layout are present', () => {

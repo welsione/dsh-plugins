@@ -39,7 +39,7 @@
 
 | 依赖 | 版本 |
 |---|---|
-| DeepSeek Harness | `0.4.0-rc.2`（`engines.dsh: >=0.4.0-rc.2 <0.5.0-0`） |
+| DeepSeek Harness | `0.4.0-rc.2` / `0.4.1-alpha.2`（`validate.mjs` 矩阵全部 PASS） |
 | Node.js | `^22.19.0 || >=24.0.0` |
 
 Based on DSH 0.4.0-rc.2 client contracts (`SessionProvider`, `conversation.content`, `conversation.composer`, `conversation.chat.assistant-actions`, `sidebar.right.tab.guide.entry`, `remote.fileReferences`, `ctx.llm.prepareCall`).

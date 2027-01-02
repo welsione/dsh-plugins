@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Verified
+
+- Audited against DSH `0.4.1-alpha.2` (no plugin code change): alpha2 changes Cordis internals (`fiber.inject` getter, function-effect dispatch, symbol hosts), session `before-append`, workspace deletion precondition and unrelated Host/Client features; the router's Host services (`subagents`, `tools`, `systemPrompt`), events (`session/event`, `agent/pre-step`, `subagent/*`) and client `slots`/`plugins.bundle.config` registration are unchanged and compatible. `npm test` passes; `validate.mjs` passes on all five matrix versions (`0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-rc.2`, `0.4.1-alpha.1`, `0.4.1-alpha.2`), and alpha2 startup logs confirm the router activates.
+
 ## [0.6.2] - 2026-12-30
 
 ### Changed

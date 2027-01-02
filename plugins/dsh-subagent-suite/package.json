@@ -66,7 +66,7 @@
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0 || >=0.4.1-alpha.2 <0.5.0-0"
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",

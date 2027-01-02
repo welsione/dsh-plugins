@@ -17,7 +17,7 @@ MCP 的 `emobile_*` 工具负责单次读取与发送；本插件补上跨轮次
 
 ## Compatibility / 兼容性
 
-- DeepSeek Harness：`>=0.4.0-rc.2 <0.5.0`（在 Desktop 0.4.0-rc.2 上验证）
+- DeepSeek Harness：`>=0.4.0-rc.2 <0.5.0-0 || >=0.4.1-alpha.2 <0.5.0-0`（矩阵验证 `0.4.0-rc.2` / `0.4.1-alpha.2`）
 - Node.js：^22.19.0 或 >=24.0.0
 - 需要本机安装 [emobile-cli](https://github.com/welsione/emobile-cli)（默认自动探测常见目录，可用 `emobileCliPath` 指定）
 - EMobile10 桌面客户端需运行且已登录（emobile-cli 复用它的登录态）

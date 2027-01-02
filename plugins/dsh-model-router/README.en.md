@@ -50,7 +50,7 @@ Right: the "统一模型路由" settings panel — candidate chains per plan wit
 ## Compatibility
 
 - `engines.dsh`: `>=0.1.5-rc.2 <0.2.0-0 || >=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0 || >=0.4.1-alpha.1 <0.5.0-0`.
-- Verified in this repository against DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`: isolated pack, install, config loading, web-profile boot smoke and `/api/model-router/*` endpoint/settings-save checks. `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` passed `validate.mjs`; the plugin-facing interfaces have not changed since `0.4.0-alpha.3` (`0.4.0-rc.2` only changes DSH's default file-write permissions, and `0.4.1-alpha.1` only changes Cordis internals unrelated to this plugin).
+- Verified in this repository against DSH `0.1.5-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`: isolated pack, install, config loading, web-profile boot smoke and `/api/model-router/*` endpoint/settings-save checks. `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2` passed `validate.mjs`; the plugin-facing interfaces have not changed since `0.4.0-alpha.3` (`0.4.0-rc.2` only changes DSH's default file-write permissions, and `0.4.1-alpha.1` / `0.4.1-alpha.2` only change Cordis internals unrelated to this plugin).
 - Node.js ≥ 22 (React 18/19); compatible with both the 0.1.x `SettingsProvider.installSection` API and 0.2+ `SettingsForms` (exported `Config` with top-level volatile fields + profile entry id).
 
 ## Install / Uninstall

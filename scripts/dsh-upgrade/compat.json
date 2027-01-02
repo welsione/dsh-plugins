@@ -13,7 +13,8 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -48,7 +49,40 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
+          ]
+        }
+      ]
+    },
+    "dsh-bot": {
+      "entries": [
+        {
+          "range": ">=0.4.0-rc.2 <0.5.0-0",
+          "verified": [
+            "0.4.0-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.4.1-alpha.2 <0.5.0-0",
+          "verified": [
+            "0.4.1-alpha.2"
+          ]
+        }
+      ]
+    },
+    "dsh-emobile-desk": {
+      "entries": [
+        {
+          "range": ">=0.4.0-rc.2 <0.5.0-0",
+          "verified": [
+            "0.4.0-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.4.1-alpha.2 <0.5.0-0",
+          "verified": [
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -83,7 +117,24 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
+          ]
+        }
+      ]
+    },
+    "dsh-sidechat-pro": {
+      "entries": [
+        {
+          "range": ">=0.4.0-rc.2 <0.5.0-0",
+          "verified": [
+            "0.4.0-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.4.1-alpha.2 <0.5.0-0",
+          "verified": [
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -106,7 +157,8 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -129,7 +181,8 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -152,7 +205,24 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
+          ]
+        }
+      ]
+    },
+    "dsh-subagent-suite": {
+      "entries": [
+        {
+          "range": ">=0.4.0-rc.2 <0.5.0-0",
+          "verified": [
+            "0.4.0-rc.2"
+          ]
+        },
+        {
+          "range": ">=0.4.1-alpha.2 <0.5.0-0",
+          "verified": [
+            "0.4.1-alpha.2"
           ]
         }
       ]
@@ -175,7 +245,8 @@
         {
           "range": ">=0.4.1-alpha.1 <0.5.0-0",
           "verified": [
-            "0.4.1-alpha.1"
+            "0.4.1-alpha.1",
+            "0.4.1-alpha.2"
           ]
         }
       ]

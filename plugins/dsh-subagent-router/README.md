@@ -121,9 +121,9 @@ Main Agent tools: `delegation_router_get` is read-only (returns the current revi
 
 ## Compatibility and verification
 
-- Target host: DSH `0.4.0-rc.2`; `engines.dsh` is `>=0.4.0-rc.2 <0.5.0-0`.
-- `node scripts/dsh-upgrade/validate.mjs --version 0.4.0-rc.2 --dsh <DSH CLI> --only dsh-subagent-router` covers pack → isolated-profile install → bundle registration → dump-config → web boot smoke.
-- Repository tests use locally resolved DSH `0.4.0-rc.1` tool packages; real `rc.2` host install/boot passed.
+- Target host: DSH `0.3.0-rc.5` / `0.4.0-alpha.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2` (all validated via `validate.mjs`; `engines.dsh` accepts the 0.3 and 0.4 lines).
+- `node scripts/dsh-upgrade/validate.mjs --version <version> --dsh <DSH CLI> --only dsh-subagent-router` covers pack → isolated-profile install → bundle registration → dump-config → web boot smoke on every matrix version.
+- Repository tests use locally resolved DSH `0.4.0-rc.1` tool packages; real matrix host install/boot passed.
 - `npm test --workspace dsh-subagent-router` covers 39 tests: State v3, coordination locks/process races, manual bind, main-Agent auto-configuration and permission boundaries, permissions/CSRF, route fallback, event ordering, native usage, headless, client bundle.
 
 ### Headless boundary

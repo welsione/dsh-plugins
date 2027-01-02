@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **DSH 0.4.1-alpha.2 兼容审计**：`isCordisContext` 改为优先识别 Cordis 4.3.1 的 `Symbol.for('cordis.services')` / `Symbol.for('cordis.components')` 符号宿主，同时保留旧版 `ctx.reflect` 回退；核对其余 Host/Client 使用的会话、Agent、命令、工作区与 `sessions`/`sidebarRight`/slots 接口，在 `0.4.0-rc.2` 与 `0.4.1-alpha.2` 矩阵无需进一步代码变更。`npm test` 通过，`validate.mjs` 两个矩阵版本全部 PASS，启动日志无插件未激活告警。
+
 ### Added
 
 - Phase 2 local full-duplex voice engine in `voice-mac/`: AEC, streaming ASR/VAD adapters, sentence-chunked TTS, fast/slow brains, user barge-in with spoken-offset truncation, and AI proactive interrupt.

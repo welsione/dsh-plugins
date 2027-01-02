@@ -37,7 +37,7 @@ DeepSeek Harness（DSH）的统一子 Agent 套件：**一次安装，内部模�
 
 | 依赖 | 版本 |
 |---|---|
-| DeepSeek Harness | `0.4.0-rc.2`（`engines.dsh: >=0.4.0-rc.2 <0.5.0-0`） |
+| DeepSeek Harness | `0.4.0-rc.2` / `0.4.1-alpha.2`（`validate.mjs` 矩阵全部 PASS；0.4.1-alpha.2 修复 Cordis 4.3.1 函数插件 effect 返回值） |
 | Node.js | `^22.19.0 || >=24.0.0` |
 
 Provider 适配器与 Router 模块复制并适配自本仓库 MIT 许可的独立插件（`dsh-subagent-antigravity`、`dsh-subagent-pi`、`dsh-subagent-zcode`、`dsh-subagent-codex`、`dsh-subagent-router`）；独立插件继续保留，不会被 Suite 删除或修改。

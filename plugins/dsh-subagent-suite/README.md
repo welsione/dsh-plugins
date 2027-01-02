@@ -37,7 +37,7 @@ The suite stays modular internally rather than collapsing into one giant file:
 
 | Dependency | Version |
 |---|---|
-| DeepSeek Harness | `0.4.0-rc.2` (`engines.dsh: >=0.4.0-rc.2 <0.5.0-0`) |
+| DeepSeek Harness | `0.4.0-rc.2` / `0.4.1-alpha.2` (`validate.mjs` matrix PASS; 0.4.1-alpha.2 fixes Cordis 4.3.1 function-plugin effect return) |
 | Node.js | `^22.19.0 || >=24.0.0` |
 
 Provider adapters and router modules are copied/adapted from the repository's MIT-licensed standalone plugins (`dsh-subagent-antigravity`, `dsh-subagent-pi`, `dsh-subagent-zcode`, `dsh-subagent-codex`, `dsh-subagent-router`). Standalone plugins remain available and are not modified.

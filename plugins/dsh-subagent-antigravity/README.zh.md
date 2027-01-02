@@ -42,7 +42,7 @@
 
 | 组件 | 验证情况 |
 |---|---|
-| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 真实安装与 `agy` 委派通过（当时经由旧版 Router 的 `/antigravity` 命令验证）；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` 保持 subagent seam 不变，仅涉及本提供方未使用的 Cordis 内部与功能变更） |
+| DeepSeek Harness | `0.3.0-rc.5`：desktop profile 真实安装与 `agy` 委派通过（当时经由旧版 Router 的 `/antigravity` 命令验证）；`0.4.0-alpha.1` / `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1-alpha.1` / `0.4.1-alpha.2`：打包、安装、`--dump-config` 层与 web profile 启动冒烟通过（`validate.mjs`；`0.4.0-rc.2` 仅调整 DSH 文件写入默认权限；`0.4.1-alpha.1` / `0.4.1-alpha.2` 保持 subagent seam 不变，仅涉及本提供方未使用的 Cordis 内部与功能变更） |
 | Antigravity CLI (`agy`) | `1.6.4`（macOS）实测；使用 NDJSON 事件 `init` / `step_update` / `result` |
 | Node.js | `^22.19.0` 或 `>=24.0.0` |
 | 平台 | macOS 已实测；Linux 预期可用；Windows 仅做尽力查找（未实测） |
