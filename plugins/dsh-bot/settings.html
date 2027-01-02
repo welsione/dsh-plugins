@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSH Bot Settings</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1020; --card:#141b2d; --line:#ffffff18; --muted:#93a0b8; --text:#eef3ff; --accent:#4D6BFE; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; min-height:100%; background:radial-gradient(1200px 600px at 50% -10%, #1a2450 0%, var(--bg) 55%); color:var(--text); font:13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    main { max-width: 920px; margin: 0 auto; padding: 22px 18px 40px; display:flex; flex-direction:column; gap:16px; }
+    h1 { margin:0; font-size:15px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+    .hint { margin:10px 0 0; color:var(--muted); font-size:12px; }
+    .hero { display:flex; gap:18px; align-items:center; padding:16px; border-radius:24px; background:linear-gradient(180deg,#18213a,#10182b); border:1px solid var(--line); }
+    .orb { position:relative; width:92px; height:92px; border-radius:50%; flex:none; }
+    .orb i, .orb b, .orb em { position:absolute; border-radius:50%; display:block; }
+    .orb i { inset:-16%; background:radial-gradient(circle, color-mix(in srgb, var(--bot,#4D6BFE) 40%, transparent), transparent 70%); }
+    .orb b { inset:0; border:1.5px solid color-mix(in srgb, var(--bot,#4D6BFE) 70%, transparent); }
+    .orb em { inset:18%; background:radial-gradient(circle at 32% 28%, #fff 0%, var(--bot,#4D6BFE) 42%, #0b1220 100%); box-shadow:0 0 22px color-mix(in srgb, var(--bot,#4D6BFE) 55%, transparent); }
+    .orb[data-state="listening"] b { animation: listen 1.1s ease-in-out infinite; }
+    .orb[data-state="speaking"] em, .orb[data-state="ai_interrupting"] em { animation: speak .7s ease-in-out infinite; }
+    .orb[data-state="interrupted"] em { animation: snap .28s ease-in-out infinite; }
+    .orb[data-state="confirming"] em { background:radial-gradient(circle at 32% 28%, #fff 0%, #f59e0b 42%, #92400e 100%); }
+    .orb[data-state="thinking"] b, .orb[data-state="working"] b { border-style:dashed; animation: spin 1.4s linear infinite; }
+    @keyframes listen { 50% { transform:scale(.86); opacity:.5; } }
+    @keyframes speak { 50% { transform:scale(1.08); filter:brightness(1.2); } }
+    @keyframes snap { 50% { transform:scale(.9); } }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .swatches, .states, .pills { display:flex; flex-wrap:wrap; gap:8px; }
+    .swatch { width:22px; height:22px; border-radius:50%; border:0; cursor:pointer; }
+    .chip, .pill, .card, button.ghost { border:1px solid var(--line); background:#ffffff0d; color:inherit; border-radius:999px; padding:6px 10px; cursor:pointer; font:inherit; }
+    .chip.is-on, .card.is-on { box-shadow:0 0 0 1.5px var(--accent); background:#4D6BFE22; }
+    section { padding:14px; border-radius:20px; background:var(--card); border:1px solid var(--line); }
+    .label { color:var(--muted); font-size:11px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:10px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+    .card { border-radius:16px; padding:12px; text-align:left; min-height:92px; display:flex; flex-direction:column; gap:8px; }
+    .dot { width:8px; height:8px; border-radius:50%; display:inline-block; background:#64748b; }
+    .dot.on { background:#22c55e; box-shadow:0 0 8px #22c55e; }
+    .dot.off { background:#ef4444; }
+    .meta { display:flex; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:11px; }
+    .meter { height:8px; border-radius:99px; background:#ffffff12; overflow:hidden; }
+    .meter > span { display:block; height:100%; width:0; background:linear-gradient(90deg,#4D6BFE,#67e8f9); }
+    .row { display:flex; align-items:center; gap:12px; }
+    input[type="range"] { flex:1; }
+    .toggle { width:42px; height:24px; border-radius:99px; background:#ffffff18; position:relative; cursor:pointer; border:0; }
+    .toggle::after { content:""; position:absolute; width:18px; height:18px; border-radius:50%; background:#fff; top:3px; left:3px; transition:left .15s; }
+    .toggle.is-on { background:#4D6BFE; }
+    .toggle.is-on::after { left:21px; }
+    .voices { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:10px; }
+    .voice { display:flex; gap:10px; align-items:center; padding:10px; border-radius:16px; background:#ffffff08; }
+    .group { display:flex; align-items:center; gap:8px; }
+    .ok { color:#86efac; } .bad { color:#fda4af; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Settings</h1>
+    <div class="hero">
+      <div class="orb" id="preview" data-state="idle" style="--bot:#4D6BFE"><i></i><b></b><em></em></div>
+      <div style="flex:1; display:flex; flex-direction:column; gap:10px;">
+        <div class="swatches" id="swatches"></div>
+        <div class="states" id="states"></div>
+        <div class="row"><div class="meter" style="flex:1"><span id="inMeter"></span></div><div class="meter" style="flex:1"><span id="outMeter"></span></div></div>
+      </div>
+    </div>
+
+    <section>
+      <div class="label">Bots</div>
+      <div class="voices" id="voices"></div>
+    </section>
+
+    <section>
+      <div class="label">Fast brain</div>
+      <div class="grid" id="llm"></div>
+      <div class="row" style="margin-top:12px"><span>Keep-alive</span><button class="toggle" id="keepAlive" aria-label="keep-alive"></button></div>
+    </section>
+    <section>
+      <div class="label">ASR</div>
+      <div class="grid" id="asr"></div>
+    </section>
+    <section>
+      <div class="label">TTS</div>
+      <div class="grid" id="tts"></div>
+      <p class="hint">macOS say cancel is ~1 ms, but first audio is typically ~600 ms because say must spawn and render. Kokoro or Breeze is used when that local runtime is actually installed.</p>
+    </section>
+
+    <section>
+      <div class="label">Duplex</div>
+      <div class="row"><span>VAD</span><input id="vad" type="range" min="0.02" max="0.4" step="0.01" /></div>
+      <div class="row"><span>Barge-in</span><input id="barge" type="range" min="80" max="400" step="10" /></div>
+      <div class="row"><span>Urgent</span><button class="toggle" id="urgent"></button></div>
+      <div class="row"><span>Safety</span><button class="toggle" id="safetyInterrupt"></button></div>
+      <div class="row"><span>Backchannel</span><button class="toggle" id="backchannel"></button></div>
+    </section>
+
+    <section>
+      <div class="label">Safety</div>
+      <div class="pills" id="safety"></div>
+      <div class="group" id="grouping" style="margin-top:12px"><span class="dot" id="groupDot"></span><span id="groupText">workspace</span></div>
+    </section>
+  </main>
+  <script>
+    const API = '/api/dsh-bot';
+    const COLORS = ['#4D6BFE', '#22C55E', '#F59E0B', '#EF4444', '#A855F7', '#06B6D4'];
+    const STATES = ['idle','listening','thinking','working','speaking','confirming','interrupted','ai_interrupting'];
+    let token = '';
+    let settings = null;
+    let status = null;
+    let catalog = { llm: [], asr: [], tts: [] };
+
+    async function ensureToken() {
+      if (token) return token;
+      const payload = await fetch(API + '/session').then((res) => res.json());
+      if (!payload.ok) throw new Error('token');
+      token = payload.token;
+      return token;
+    }
+    async function api(path, body) {
+      const auth = await ensureToken();
+      const res = await fetch(API + path, body === undefined
+        ? { headers: { authorization: 'Bearer ' + auth } }
+        : { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + auth }, body: JSON.stringify(body) });
+      const payload = await res.json();
+      if (!payload.ok) throw new Error(payload.error?.message || 'request failed');
+      return payload;
+    }
+    function setToggle(id, on) { document.getElementById(id).classList.toggle('is-on', !!on); }
+    async function save(patch) {
+      const payload = await api('/settings', { settings: { ...settings, ...patch } });
+      settings = payload.result.settings;
+      status = payload.status;
+      render();
+    }
+    function card(item, active, layer) {
+      const health = item.health || 'detected';
+      return `<button class="card${active ? ' is-on' : ''}" data-layer="${layer}" data-id="${item.id}">
+        <div class="row"><span class="dot ${health === 'offline' ? 'off' : 'on'}"></span><strong>${item.id}</strong></div>
+        <div class="meta"><span class="pill">${item.locality || 'local'}</span><span class="pill">${item.latencyMs ? item.latencyMs + ' ms' : '—'}</span></div>
+      </button>`;
+    }
+    function render() {
+      if (!settings || !status) return;
+      const bot = status.activeBot;
+      const preview = document.getElementById('preview');
+      preview.style.setProperty('--bot', bot.themeColor || '#4D6BFE');
+      preview.dataset.state = settings.previewState || status.state || 'idle';
+      document.getElementById('swatches').innerHTML = COLORS.map((color) => `<button class="swatch" data-color="${color}" style="background:${color}; outline:${bot.themeColor===color?'2px solid #fff':'none'}"></button>`).join('');
+      document.getElementById('states').innerHTML = STATES.map((state) => `<button class="chip${(settings.previewState||'idle')===state?' is-on':''}" data-state="${state}">${state}</button>`).join('');
+      document.getElementById('voices').innerHTML = status.bots.map((item) => `<div class="voice"><span class="orb" data-state="${item.id===bot.id?status.state:'idle'}" style="--bot:${item.themeColor}; width:36px; height:36px"><i></i><b></b><em></em></span><div style="flex:1"><div>${item.name}</div><div class="meta">${item.voiceId || 'default'}</div></div><button class="ghost" data-preview="${item.id}">▶</button></div>`).join('');
+      document.getElementById('llm').innerHTML = catalog.llm.map((item) => card(item, settings.fastBrainProfile === item.id, 'llm')).join('');
+      document.getElementById('asr').innerHTML = catalog.asr.map((item) => card(item, settings.asrAdapter === item.id, 'asr')).join('');
+      document.getElementById('tts').innerHTML = catalog.tts.map((item) => card(item, settings.ttsAdapter === item.id, 'tts')).join('');
+      document.getElementById('vad').value = settings.vadThreshold;
+      document.getElementById('barge').value = settings.bargeInMinSpeechMs;
+      setToggle('keepAlive', settings.keepAlive);
+      setToggle('urgent', settings.interruptUrgent);
+      setToggle('safetyInterrupt', settings.interruptSafety);
+      setToggle('backchannel', settings.interruptBackchannel);
+      document.getElementById('safety').innerHTML = ['strict','standard','open'].map((level) => `<button class="chip${settings.safetyLevel===level?' is-on':''}" data-safety="${level}">${level}</button>`).join('');
+      const grouped = status.conversation?.available === true;
+      document.getElementById('groupDot').className = 'dot ' + (grouped ? 'on' : '');
+      document.getElementById('groupText').textContent = grouped ? 'workspace grouped' : 'standalone local';
+      document.getElementById('inMeter').style.width = Math.round((status.voice?.inputLevel || 0) * 100) + '%';
+      document.getElementById('outMeter').style.width = Math.round((status.voice?.outputLevel || 0) * 100) + '%';
+      bind();
+    }
+    function bind() {
+      document.querySelectorAll('[data-color]').forEach((el) => el.onclick = () => api('/update', { id: status.activeBot.id, patch: { persona: { themeColor: el.dataset.color, voiceId: status.activeBot.voiceId, avatarId: status.activeBot.avatarId } } }).then(load));
+      document.querySelectorAll('[data-state]').forEach((el) => el.onclick = () => save({ previewState: el.dataset.state }));
+      document.querySelectorAll('[data-layer]').forEach((el) => el.onclick = () => api('/voice/switch', { layer: el.dataset.layer, profile: el.dataset.id }).then(load));
+      document.querySelectorAll('[data-preview]').forEach((el) => el.onclick = () => api('/voice/preview', { botId: el.dataset.preview }));
+      document.querySelectorAll('[data-safety]').forEach((el) => el.onclick = () => save({ safetyLevel: el.dataset.safety }));
+      document.getElementById('keepAlive').onclick = () => save({ keepAlive: !settings.keepAlive });
+      document.getElementById('urgent').onclick = () => save({ interruptUrgent: !settings.interruptUrgent });
+      document.getElementById('safetyInterrupt').onclick = () => save({ interruptSafety: !settings.interruptSafety });
+      document.getElementById('backchannel').onclick = () => save({ interruptBackchannel: !settings.interruptBackchannel });
+      document.getElementById('vad').onchange = (event) => save({ vadThreshold: Number(event.target.value) });
+      document.getElementById('barge').onchange = (event) => save({ bargeInMinSpeechMs: Number(event.target.value) });
+    }
+    async function load() {
+      const payload = await api('/settings');
+      settings = payload.settings;
+      catalog = payload.catalog;
+      status = payload.status;
+      render();
+    }
+    load();
+    setInterval(async () => {
+      try {
+        const payload = await api('/status');
+        status = payload.status;
+        document.getElementById('inMeter').style.width = Math.round((status.voice?.inputLevel || 0) * 100) + '%';
+        document.getElementById('outMeter').style.width = Math.round((status.voice?.outputLevel || 0) * 100) + '%';
+      } catch { /* host may restart */ }
+    }, 700);
+  </script>
+</body>
+</html>

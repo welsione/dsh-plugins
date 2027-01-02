@@ -16,6 +16,7 @@ import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
 import { describeConversationRuntime, hasDshConversationRuntime, runDshConversationTurn } from './conversation.js'
 import { serviceOf } from './cordis-services.js'
+import { catalog, createSettingsStore } from './settings-store.js'
 
 /**
  * @param {object} options
@@ -37,11 +38,18 @@ export function createBotRuntime(options) {
   const machine = createStateMachine({ now })
   const switchboard = createSwitchboard({ registry, idleFallbackMs: config.idleFallbackMs, now })
   const safety = createSafetyGate({ dataDir: config.dataDir, now })
+  const settings = createSettingsStore(config.dataDir)
   const localSessions = new Map()
   /** @type {Map<string, { role: string, text: string, at: number }[]>} */
   const transcripts = new Map()
   let currentAbort
   let lastConfirmationId
+  let voiceTelemetry = {
+    inputLevel: 0,
+    outputLevel: 0,
+    interrupt: 'none',
+    updatedAt: 0,
+  }
 
   function transcriptOf(botId) {
     const list = transcripts.get(botId) ?? []
@@ -383,10 +391,64 @@ export function createBotRuntime(options) {
     }
   }
 
-  function bargeIn() {
+  function truncateSpokenAssistant(botId, spokenText, spokenOffset) {
+    const list = transcriptOf(botId)
+    for (let index = list.length - 1; index >= 0; index -= 1) {
+      if (list[index].role !== 'assistant') continue
+      const original = list[index].text
+      let heard = original
+      if (typeof spokenText === 'string') heard = spokenText
+      else if (typeof spokenOffset === 'number') heard = original.slice(0, spokenOffset)
+      list[index] = { ...list[index], text: heard, truncated: heard !== original, spokenOffset: heard.length }
+      return { original, heard, truncated: heard !== original }
+    }
+    if (typeof spokenText === 'string' && spokenText !== '') {
+      appendTranscript(botId, 'assistant', spokenText)
+      return { original: '', heard: spokenText, truncated: true }
+    }
+    return { original: '', heard: '', truncated: false }
+  }
+
+  function bargeIn(payload = {}) {
     currentAbort?.abort()
+    const bot = switchboard.activeBot()
+    const truncation = truncateSpokenAssistant(bot.id, payload.spokenText, payload.spokenOffset)
     machine.bargeIn()
+    voiceTelemetry = { ...voiceTelemetry, interrupt: 'user_barge_in', outputLevel: 0, updatedAt: now() }
+    emit(outbound('interrupt', {
+      kind: 'user_barge_in',
+      botId: bot.id,
+      spokenText: truncation.heard,
+      spokenOffset: truncation.heard.length,
+      truncated: truncation.truncated,
+    }))
     emitState('barge_in')
+    return status()
+  }
+
+  function applyVoiceTelemetry(command) {
+    voiceTelemetry = {
+      inputLevel: command.inputLevel,
+      outputLevel: command.outputLevel,
+      interrupt: command.interrupt,
+      updatedAt: now(),
+    }
+    emit(outbound('audio_level', {
+      inputLevel: command.inputLevel,
+      outputLevel: command.outputLevel,
+      interrupt: command.interrupt,
+    }))
+    if (command.interrupt === 'user_barge_in' || command.interrupt === 'ai_interrupt') {
+      emit(outbound('interrupt', {
+        kind: command.interrupt,
+        inputLevel: command.inputLevel,
+        outputLevel: command.outputLevel,
+      }))
+    }
+    if (typeof command.state === 'string') {
+      machine.applyVoiceState(command.state, 'voice_telemetry')
+      emitState('voice_telemetry')
+    }
     return status()
   }
 
@@ -403,6 +465,8 @@ export function createBotRuntime(options) {
       activeTranscript: transcriptOf(bot.id).slice(),
       ws: { host: config.wsHost, port: config.wsPort },
       conversation: describeConversationRuntime(ctx),
+      voice: { ...voiceTelemetry },
+      settings: settings.load(),
     }
   }
 
@@ -415,6 +479,8 @@ export function createBotRuntime(options) {
     registry,
     switchboard,
     safety,
+    settings,
+    catalog,
     delegation,
     machine,
     onEvent(listener) {
@@ -427,6 +493,7 @@ export function createBotRuntime(options) {
     executeCommand,
     decideConfirmation,
     bargeIn,
+    applyVoiceTelemetry,
     ensureBotSession,
     async handleInbound(command) {
       try {
@@ -445,7 +512,17 @@ export function createBotRuntime(options) {
           const result = await executeCommand({ kind: 'return_root' })
           return outbound('event', { name: 'returned_root', result })
         }
-        if (command.type === 'barge_in') return outbound('status', { status: bargeIn() })
+        if (command.type === 'barge_in') return outbound('status', { status: bargeIn(command) })
+        if (command.type === 'voice_telemetry') return outbound('status', { status: applyVoiceTelemetry(command) })
+        if (command.type === 'voice_switch_model') {
+          emit(outbound('event', {
+            name: 'voice_switch_model',
+            layer: command.layer,
+            profile: command.profile,
+            botId: command.botId ?? null,
+          }))
+          return outbound('event', { name: 'voice_switch_model', layer: command.layer, profile: command.profile, botId: command.botId ?? null })
+        }
         if (command.type === 'confirm_action') {
           const result = await decideConfirmation(command.id, command.decision, 'websocket')
           return outbound('event', { name: 'confirm_result', result })

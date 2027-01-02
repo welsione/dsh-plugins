@@ -27,15 +27,27 @@ final class OrbView: NSView {
         let tier = client?.bot.tier ?? "root"
         let baseColor = NSColor(hex: client?.bot.themeColor ?? "#4D6BFE")
         let confirming = state == "confirming"
-        let color = confirming ? NSColor.systemOrange : baseColor
+        let interrupted = state == "interrupted"
+        let aiInterrupting = state == "ai_interrupting"
+        let color: NSColor
+        if confirming {
+            color = NSColor.systemOrange
+        } else if interrupted {
+            color = NSColor.white
+        } else if aiInterrupting {
+            color = NSColor.cyan
+        } else {
+            color = baseColor
+        }
 
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let base = min(bounds.width, bounds.height) * 0.28
         let breath = 1 + 0.045 * sin(time * 1.4)
         let listen = state == "listening" ? 0.86 + 0.08 * sin(time * 8) * amplitude : 1
-        let speak = state == "speaking" ? 1 + 0.08 * sin(time * 10) : 1
-        let radius = base * breath * listen * speak
-        let auraRadius = radius * (confirming ? 2.15 : 1.85)
+        let speak = (state == "speaking" || aiInterrupting) ? 1 + 0.10 * sin(time * 10) * max(0.35, amplitude) : 1
+        let interruptScale = interrupted ? 0.82 + 0.06 * sin(time * 18) : 1
+        let radius = base * breath * listen * speak * interruptScale
+        let auraRadius = radius * (confirming ? 2.15 : (aiInterrupting ? 2.05 : 1.85))
 
         drawRadial(
             context: context,
@@ -115,13 +127,14 @@ final class OrbView: NSView {
         menu.addItem(switchItem)
         menu.addItem(withTitle: "Send test input", action: #selector(sendTest), keyEquivalent: "")
         menu.addItem(withTitle: "Barge in", action: #selector(bargeIn), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Settings…", action: #selector(openSettings), keyEquivalent: "")
         if client?.pending != nil {
             menu.addItem(withTitle: "Approve confirmation", action: #selector(approve), keyEquivalent: "")
             menu.addItem(withTitle: "Reject confirmation", action: #selector(reject), keyEquivalent: "")
         }
         let simulate = NSMenuItem(title: "Simulate state", action: nil, keyEquivalent: "")
         let simulateMenu = NSMenu()
-        for state in ["idle", "listening", "thinking", "working", "speaking", "confirming"] {
+        for state in ["idle", "listening", "thinking", "working", "speaking", "confirming", "interrupted", "ai_interrupting"] {
             let item = NSMenuItem(title: state, action: #selector(simulateState(_:)), keyEquivalent: "")
             item.representedObject = state
             item.target = self
@@ -147,6 +160,7 @@ final class OrbView: NSView {
     }
     @objc private func sendTest() { client?.sendText("Hello from the orb") }
     @objc private func bargeIn() { client?.bargeIn() }
+    @objc private func openSettings() { client?.openSettings() }
     @objc private func approve() { client?.confirm("approve") }
     @objc private func reject() { client?.confirm("reject") }
     @objc private func simulateState(_ sender: NSMenuItem) {

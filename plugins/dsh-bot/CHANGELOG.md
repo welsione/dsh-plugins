@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### Added
+
+- Phase 2 local full-duplex voice engine in `voice-mac/`: AEC, streaming ASR/VAD adapters, sentence-chunked TTS, fast/slow brains, user barge-in with spoken-offset truncation, and AI proactive interrupt.
+- WebSocket `voice_telemetry`, `audio_level`, and `interrupt` events, plus orb states `interrupted` and `ai_interrupting`.
+- Mac Studio `voice:setup` / `voice:check` doctor commands.
+- Pluggable Fast Brain / ASR / TTS registries with named profiles, Splash keep-alive, model discovery, and per-Bot voice overrides.
+- Visual-first Settings page at `/settings` and inside the Bot switchboard panel, persisted through authenticated `/api/dsh-bot/settings`.
+
+### Fixed
+
+- Fast brain now reads served model ids from `/v1/models`, streams SSE tokens, and fails closed instead of echoing user text.
+- `voice-mac run` loads `voice-config.json` and resolves `DSH_HOME` the same way as `dsh-bot`.
+- macOS audio requires the native AVAudioEngine helper and fails loudly when it is missing.
+- ASR receives PCM frames; production ASR/TTS adapters no longer report mock wrappers as available.
+- Native macOS capture downmixes 3-channel voice-processing input before resampling and fails loudly if conversion silences a live microphone.
+- Whisper availability requires a loadable ggml/MLX model path; Sherpa adapters report the exact missing runtime or model file.
+- Fast brain keeps an explicit served model id and fails closed on unknown ids instead of rewriting them to `local`.
+- `npm pack` excludes `voice-mac/native/macos-audio/.build`.
+- Speech ASR tests use `say` or a bundled wav instead of ffmpeg flite.
+- Production voice runs look for a project-local Sherpa venv and refuse mock ASR.
+- Offline Sherpa models emit chunked partials; Splash keep-alive warms the model and probes every 4 s.
+- Voice capture keeps a pre-roll ring buffer so ASR receives the opening syllables.
+- Streamed TTS clauses play through one ordered turn queue and record the full assistant reply.
+- Splash keep-alive periodically sends a 1-token inference request; `/v1/models` stays a cheap health probe.
+- Barge-in `spokenOffset` follows actual clause playback, and late LLM deltas cannot restart a cancelled turn.
+- Startup Splash warmup runs once even if keep-alive start is awaited.
+
 ### Fixed
 
 - Direct chat and delegated tasks now wait for the DSH agent turn (`followup` + `whenIdle`) and return the Session assistant text. The plugin no longer echoes user input as a fake model reply.

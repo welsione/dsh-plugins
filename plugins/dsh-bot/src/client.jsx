@@ -41,6 +41,8 @@ const zh = {
   'delete': '删除',
   'loading': '正在读取 Bot 总机…',
   'error': '无法连接 dsh-bot，请确认插件已启用。',
+  'settings': '设置',
+  'switchboard': '总机',
 }
 
 const en = {
@@ -78,6 +80,8 @@ const en = {
   'delete': 'Delete',
   'loading': 'Loading Bot switchboard…',
   'error': 'Cannot reach dsh-bot. Confirm the plugin is enabled.',
+  'settings': 'Settings',
+  'switchboard': 'Switchboard',
 }
 
 const CSS = `
@@ -106,6 +110,8 @@ const CSS = `
 .dsh-bot-orb[data-state="listening"] .dsh-bot-orb-ring { animation:dsh-bot-listen 1.1s ease-in-out infinite; }
 .dsh-bot-orb[data-state="thinking"] .dsh-bot-orb-ring, .dsh-bot-orb[data-state="working"] .dsh-bot-orb-ring { animation:dsh-bot-spin 1.4s linear infinite; border-style:dashed; }
 .dsh-bot-orb[data-state="speaking"] .dsh-bot-orb-core { animation:dsh-bot-speak .7s ease-in-out infinite; }
+.dsh-bot-orb[data-state="interrupted"] .dsh-bot-orb-core { animation:dsh-bot-interrupt .28s ease-in-out infinite; }
+.dsh-bot-orb[data-state="ai_interrupting"] .dsh-bot-orb-ring { animation:dsh-bot-ai-interrupt .55s ease-in-out infinite; border-color:#67e8f9; }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-aura { background:radial-gradient(circle, rgba(245, 158, 11, .7), transparent 70%); animation:dsh-bot-alert 1s ease-in-out infinite; }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-ring { border-color:#f59e0b; box-shadow:0 0 12px rgba(245,158,11,.7); }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-core { background:radial-gradient(circle at 32% 28%, #fff 0%, #f59e0b 42%, #92400e 100%); box-shadow:0 0 18px rgba(245,158,11,.7); }
@@ -134,10 +140,28 @@ const CSS = `
 .dsh-bot-swatch { width:22px; height:22px; border-radius:50%; border:0; cursor:pointer; }
 .dsh-bot-guide { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:12px 16px; text-align:left; font-family:inherit; cursor:pointer; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-layer-1, #fff); border:0.5px solid var(--dsw-alias-border-l3, #0000001f); border-radius:var(--dsw-radius-lg, 16px); }
 .dsh-bot-error { padding:16px; color:var(--dsw-alias-state-error-primary, #e5484d); font-size:13px; }
+.dsh-bot-tabs { display:flex; gap:6px; padding:0 14px 8px; }
+.dsh-bot-tab { border:0; cursor:pointer; font:inherit; color:inherit; padding:6px 10px; border-radius:999px; background:transparent; font-size:12px; }
+.dsh-bot-tab.is-on { background:var(--dsw-alias-interactive-bg-hover, #2631480f); }
+.dsh-bot-settings { flex:1; min-height:0; overflow:auto; padding:0 14px 16px; display:flex; flex-direction:column; gap:12px; }
+.dsh-bot-hero { display:flex; gap:14px; align-items:center; padding:12px; border-radius:18px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
+.dsh-bot-cardgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:8px; }
+.dsh-bot-model { border:0.5px solid var(--dsw-alias-border-l3, #0000001f); background:transparent; color:inherit; border-radius:14px; padding:10px; text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:6px; }
+.dsh-bot-model.is-on { box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary, #4D6BFE); }
+.dsh-bot-dot { width:8px; height:8px; border-radius:50%; background:#22c55e; display:inline-block; }
+.dsh-bot-meter { height:7px; border-radius:99px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent); overflow:hidden; }
+.dsh-bot-meter > i { display:block; height:100%; background:linear-gradient(90deg,#4D6BFE,#67e8f9); }
+.dsh-bot-toggle { width:40px; height:22px; border:0; border-radius:99px; background:#94a3b8; position:relative; cursor:pointer; }
+.dsh-bot-toggle.is-on { background:#4D6BFE; }
+.dsh-bot-toggle::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:#fff; top:3px; left:3px; }
+.dsh-bot-toggle.is-on::after { left:21px; }
+.dsh-bot-section-label { font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--dsw-alias-label-tertiary); }
 @keyframes dsh-bot-breathe { 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.06); } }
 @keyframes dsh-bot-listen { 0%,100%{ transform:scale(1); opacity:.9; } 50%{ transform:scale(.86); opacity:.5; } }
 @keyframes dsh-bot-spin { to { transform:rotate(360deg); } }
 @keyframes dsh-bot-speak { 0%,100%{ transform:scale(1); filter:brightness(1); } 50%{ transform:scale(1.08); filter:brightness(1.2); } }
+@keyframes dsh-bot-interrupt { 0%,100%{ transform:scale(.9); filter:brightness(1.3); } 50%{ transform:scale(1.02); filter:brightness(.9); } }
+@keyframes dsh-bot-ai-interrupt { 0%,100%{ transform:scale(1.05); opacity:.95; } 50%{ transform:scale(1.22); opacity:.45; } }
 @keyframes dsh-bot-alert { 0%,100%{ opacity:.45; } 50%{ opacity:1; } }
 @keyframes dsh-bot-progress { 0%{ transform:translateX(-40%); } 100%{ transform:translateX(180%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -200,12 +224,16 @@ function BotPanel({ t }) {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [drawer, setDrawer] = useState(null)
+  const [view, setView] = useState(() => (typeof location !== 'undefined' && (location.hash === '#settings' || location.pathname.endsWith('/settings')) ? 'settings' : 'switchboard'))
+  const [settings, setSettings] = useState(null)
+  const [catalogState, setCatalog] = useState({ llm: [], asr: [], tts: [] })
   const logRef = useRef(null)
 
   const refresh = useCallback(async () => {
     try {
       const payload = await api('/status')
       setStatus(payload.status)
+      if (payload.status?.settings) setSettings(payload.status.settings)
       setError('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('error'))
@@ -268,7 +296,26 @@ function BotPanel({ t }) {
         {active?.tier !== 'root' ? <button type="button" className="dsh-bot-btn" onClick={() => run('/root', {})}>{t('returnRoot')}</button> : null}
         <button type="button" className="dsh-bot-btn is-primary" onClick={() => setDrawer({ mode: 'create' })}>{t('create')}</button>
       </div>
+      <div className="dsh-bot-tabs">
+        <button type="button" className={'dsh-bot-tab' + (view === 'switchboard' ? ' is-on' : '')} onClick={() => setView('switchboard')}>{t('switchboard')}</button>
+        <button type="button" className={'dsh-bot-tab' + (view === 'settings' ? ' is-on' : '')} onClick={() => {
+          setView('settings')
+          void api('/settings').then((payload) => { setSettings(payload.settings); setCatalog(payload.catalog); setStatus(payload.status) }).catch(() => {})
+        }}>{t('settings')}</button>
+      </div>
 
+      {view === 'settings' ? <SettingsPage t={t} status={status} settings={settings || status.settings} catalog={catalogState} onSave={async (patch) => {
+        const payload = await api('/settings', { settings: { ...(settings || status.settings || {}), ...patch } })
+        setSettings(payload.result.settings)
+        setStatus(payload.status)
+      }} onSwitch={async (layer, profile) => {
+        const payload = await api('/voice/switch', { layer, profile })
+        setSettings(payload.result.settings)
+        setStatus(payload.status)
+      }} onPreview={(botId) => api('/voice/preview', { botId })} onColor={async (color) => {
+        await run('/update', { id: active.id, patch: { persona: { themeColor: color, voiceId: active.voiceId, avatarId: active.avatarId } } })
+      }} /> : (
+      <>
       <div className="dsh-bot-stage">
         {root ? (
           <button type="button" className={'dsh-bot-rootcard' + (active?.id === root.id ? ' is-active' : '')} style={{ '--bot-color': root.themeColor }} onClick={() => run('/switch', { target: root.id })}>
@@ -348,11 +395,76 @@ function BotPanel({ t }) {
         </form>
       </div>
 
+      </>
+      )}
+
       {drawer ? <BotDrawer t={t} drawer={drawer} busy={busy} onClose={() => setDrawer(null)} onSave={async (payload) => {
         if (drawer.mode === 'create') await run('/create', payload)
         else await run('/update', { id: drawer.bot.id, patch: payload })
         setDrawer(null)
       }} onDelete={drawer.mode === 'edit' && drawer.bot.tier !== 'root' ? async () => { await run('/delete', { id: drawer.bot.id }); setDrawer(null) } : undefined} onToggle={drawer.mode === 'edit' ? async () => { await run('/enable', { id: drawer.bot.id, enabled: drawer.bot.enabled === false }); setDrawer(null) } : undefined} /> : null}
+    </div>
+  )
+}
+
+function SettingsPage({ status, settings, catalog, onSave, onSwitch, onPreview, onColor }) {
+  const bot = status.activeBot
+  const live = settings || {}
+  const states = ['idle', 'listening', 'thinking', 'working', 'speaking', 'confirming', 'interrupted', 'ai_interrupting']
+  const swatches = ['#4D6BFE', '#22C55E', '#F59E0B', '#EF4444', '#A855F7', '#06B6D4']
+  const models = (items, active, layer) => (
+    <div className="dsh-bot-cardgrid">
+      {(items || []).map((item) => (
+        <button type="button" key={item.id} className={'dsh-bot-model' + (active === item.id ? ' is-on' : '')} onClick={() => onSwitch(layer, item.id)}>
+          <span><i className="dsh-bot-dot" /> {item.id}</span>
+          <span className="dsh-bot-kicker">{item.locality || 'local'}</span>
+        </button>
+      ))}
+    </div>
+  )
+  return (
+    <div className="dsh-bot-settings">
+      <div className="dsh-bot-hero">
+        <MiniOrb bot={bot} state={live.previewState || status.state} active size={72} />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="dsh-bot-swatches">{swatches.map((color) => <button type="button" key={color} className="dsh-bot-swatch" style={{ background: color, outline: bot.themeColor === color ? '2px solid currentColor' : 'none' }} onClick={() => onColor(color)} />)}</div>
+          <div className="dsh-bot-row">{states.map((state) => <button type="button" key={state} className="dsh-bot-btn" onClick={() => onSave({ previewState: state })}>{state}</button>)}</div>
+          <div className="dsh-bot-meter"><i style={{ width: Math.round((status.voice?.inputLevel || 0) * 100) + '%' }} /></div>
+          <div className="dsh-bot-meter"><i style={{ width: Math.round((status.voice?.outputLevel || 0) * 100) + '%' }} /></div>
+        </div>
+      </div>
+      <div className="dsh-bot-section-label">Bots</div>
+      <div className="dsh-bot-row">
+        {(status.bots || []).map((item) => (
+          <button type="button" key={item.id} className="dsh-bot-chip" onClick={() => onPreview(item.id)}>
+            <MiniOrb bot={item} state={item.id === bot.id ? status.state : 'idle'} />
+            <span className="dsh-bot-chip-name">{item.name}</span>
+          </button>
+        ))}
+      </div>
+      <div className="dsh-bot-section-label">Fast brain</div>
+      {models(catalog.llm, live.fastBrainProfile, 'llm')}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span className="dsh-bot-kicker">Keep-alive</span>
+        <button type="button" className={'dsh-bot-toggle' + (live.keepAlive !== false ? ' is-on' : '')} onClick={() => onSave({ keepAlive: live.keepAlive === false })} />
+      </div>
+      <div className="dsh-bot-section-label">ASR</div>
+      {models(catalog.asr, live.asrAdapter, 'asr')}
+      <div className="dsh-bot-section-label">TTS</div>
+      {models(catalog.tts, live.ttsAdapter, 'tts')}
+      <div className="dsh-bot-section-label">Duplex</div>
+      <label className="dsh-bot-field">VAD<input type="range" min="0.02" max="0.4" step="0.01" value={live.vadThreshold ?? 0.08} onChange={(event) => onSave({ vadThreshold: Number(event.target.value) })} /></label>
+      <label className="dsh-bot-field">Barge-in<input type="range" min="80" max="400" step="10" value={live.bargeInMinSpeechMs ?? 180} onChange={(event) => onSave({ bargeInMinSpeechMs: Number(event.target.value) })} /></label>
+      <div style={{ display: 'flex', gap: 12 }}>
+        <button type="button" className={'dsh-bot-toggle' + (live.interruptUrgent !== false ? ' is-on' : '')} onClick={() => onSave({ interruptUrgent: live.interruptUrgent === false })} />
+        <button type="button" className={'dsh-bot-toggle' + (live.interruptSafety !== false ? ' is-on' : '')} onClick={() => onSave({ interruptSafety: live.interruptSafety === false })} />
+        <button type="button" className={'dsh-bot-toggle' + (live.interruptBackchannel === true ? ' is-on' : '')} onClick={() => onSave({ interruptBackchannel: live.interruptBackchannel !== true })} />
+      </div>
+      <div className="dsh-bot-section-label">Safety</div>
+      <div className="dsh-bot-row">
+        {['strict', 'standard', 'open'].map((level) => <button type="button" key={level} className={'dsh-bot-btn' + (live.safetyLevel === level ? ' is-primary' : '')} onClick={() => onSave({ safetyLevel: level })}>{level}</button>)}
+      </div>
+      <div className="dsh-bot-kicker">{status.conversation?.available ? '● grouped' : '○ local'}</div>
     </div>
   )
 }

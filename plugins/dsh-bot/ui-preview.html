@@ -118,10 +118,16 @@
       };
     }
     async function refresh() {
-      const res = await fetch(API + '/status');
+      const auth = await ensureToken();
+      const res = await fetch(API + '/status', { headers: { authorization: 'Bearer ' + auth } });
       status = (await res.json()).status;
       render();
     }
+    function maybeOpenSettings() {
+      if (location.hash === '#settings') location.replace('/settings');
+    }
+    maybeOpenSettings();
+    addEventListener('hashchange', maybeOpenSettings);
     refresh();
     setInterval(refresh, 800);
   </script>

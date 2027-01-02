@@ -28,7 +28,8 @@
 - 右侧栏 **Bot 总机** 面板：实时迷你光球、按工作区分组、对话区、创建/配置抽屉、确认卡片。
 - 异步 `dispatch_to_bot` / `check_bot_task` / `stop_bot_task`，完成后回调 Root，并可同步摘要。
 - 安全确认门与审计日志。
-- 本地 WebSocket 协议，供文本客户端、HTML 预览和 Mac 悬浮球使用。
+- 本地 WebSocket 协议，供文本客户端、HTML 预览、Mac 悬浮球和 Mac Studio 语音引擎使用。
+- 可选本地全双工语音（`voice-mac/`）：打断、AI 插话、流式 ASR/TTS，不依赖云端语音 API。
 
 每个 Bot 会话都会绑定到所属工作区目录，并通过 DSH `workspaceRegistry` 入组。无法入组时拒绝创建，不会落入「未分组会话」。
 
@@ -103,11 +104,13 @@ npm test --workspace dsh-bot
 npm run build:client --workspace dsh-bot
 ```
 
-WebSocket 入站命令：`user_input`、`switch_bot`、`return_root`、`barge_in`、`confirm_action`、`dispatch_task`、`check_task`、`stop_task`、`list_bots`、`ping`、`status`。
+WebSocket 入站命令：`user_input`、`switch_bot`、`return_root`、`barge_in`、`confirm_action`、`dispatch_task`、`check_task`、`stop_task`、`list_bots`、`ping`、`status`、`voice_telemetry`。
 
-出站事件：`hello`、`state`、`bot`、`text_delta`、`text_done`、`tool_progress`、`confirm_request`、`confirm_resolved`、`task_update`、`task_complete`、`bots`、`status`、`pong`、`error`。
+出站事件：`hello`、`state`、`bot`、`text_delta`、`text_done`、`tool_progress`、`confirm_request`、`confirm_resolved`、`task_update`、`task_complete`、`bots`、`status`、`pong`、`error`、`audio_level`、`interrupt`。
 
 Mac 悬浮球说明见 [orb-mac/README.md](orb-mac/README.md)。
+
+Mac Studio 语音引擎见 [voice-mac/README.zh.md](voice-mac/README.zh.md)。
 
 ## 许可证
 

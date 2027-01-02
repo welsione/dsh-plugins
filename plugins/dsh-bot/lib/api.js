@@ -58,6 +58,15 @@ export function createApiHandler(runtime) {
         send(res, 200, { ok: true, status: runtime.status() })
         return
       }
+      if (req.method === 'GET' && (path === API_PREFIX + '/settings' || path === '/settings' || path === API_PREFIX + '/voice/config' || path === '/voice/config')) {
+        send(res, 200, {
+          ok: true,
+          settings: runtime.settings.load(),
+          catalog: runtime.catalog(),
+          status: runtime.status(),
+        })
+        return
+      }
       if (req.method !== 'POST') {
         send(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'POST required' } })
         return
@@ -88,7 +97,20 @@ export function createApiHandler(runtime) {
       else if (action === 'delete') result = await runtime.executeCommand({ kind: 'delete', id: body.id })
       else if (action === 'enable') result = await runtime.executeCommand({ kind: 'enable', id: body.id, enabled: body.enabled !== false })
       else if (action === 'barge-in') result = { status: runtime.bargeIn() }
-      else {
+      else if (action === 'settings' || action === 'voice/config') {
+        const saved = runtime.settings.save(body.settings ?? body)
+        runtime.emitState('settings_saved')
+        result = { settings: saved }
+      } else if (action === 'voice/preview') {
+        result = { preview: true, botId: body.botId ?? runtime.switchboard.activeBot().id, voiceId: body.voiceId ?? 'default' }
+      } else if (action === 'voice/switch') {
+        const saved = runtime.settings.save({
+          ...(body.layer === 'llm' || body.layer === 'fastBrain' ? { fastBrainProfile: body.profile } : {}),
+          ...(body.layer === 'asr' ? { asrAdapter: body.profile } : {}),
+          ...(body.layer === 'tts' ? { ttsAdapter: body.profile } : {}),
+        })
+        result = { settings: saved }
+      } else {
         send(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'unknown action' } })
         return
       }

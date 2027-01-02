@@ -101,8 +101,17 @@ export async function createBotHost(options = {}) {
           serveFile(res, join(PLUGIN_ROOT, 'ui-preview.html'), 'text/html; charset=utf-8')
           return
         }
+        if (path === '/settings' || path === '/settings.html') {
+          serveFile(res, join(PLUGIN_ROOT, 'settings.html'), 'text/html; charset=utf-8')
+          return
+        }
         if (path === '/orb' || path === '/orb-preview.html') {
           serveFile(res, join(PLUGIN_ROOT, 'orb-mac', 'orb-preview.html'), 'text/html; charset=utf-8')
+          return
+        }
+        if (path === '/favicon.ico') {
+          res.writeHead(204)
+          res.end()
           return
         }
         if (path === '/health' || path === '/') {
