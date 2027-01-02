@@ -10,7 +10,7 @@ import { HELP_TEXT, parseBotCommand } from './commands.js'
 import { createDelegationHub } from './delegation.js'
 import { buildSummaryRecord, createMemoryStore } from './memory.js'
 import { botPublicMeta, outbound } from './protocol.js'
-import { activateBoundSession, describeSessionGrouping } from './session-binding.js'
+import { activateBoundSession, describeSessionGrouping, publicSessionSummary } from './session-binding.js'
 import { createSafetyGate } from './safety.js'
 import { createStateMachine } from './state-machine.js'
 import { createSwitchboard } from './switchboard.js'
@@ -189,8 +189,18 @@ export function createBotRuntime(options) {
     return { ...activated, grouping }
   }
 
+  const sessionTurns = new Map()
+
+  function withSessionTurn(sessionId, task) {
+    const previous = sessionTurns.get(sessionId) ?? Promise.resolve()
+    const next = previous.then(task, task)
+    sessionTurns.set(sessionId, next.then(() => undefined, () => undefined))
+    return next
+  }
+
   async function runModelTurn(bot, text, context) {
-    return await runDshConversationTurn({
+    const sessionId = context.session.sessionId
+    return await withSessionTurn(sessionId, () => runDshConversationTurn({
       ctx,
       bot,
       session: context.session,
@@ -200,7 +210,7 @@ export function createBotRuntime(options) {
       onDelta(delta, assembled) {
         emit(outbound('text_delta', { botId: bot.id, delta, text: assembled, taskId: context.taskId ?? null }))
       },
-    })
+    }))
   }
 
   async function streamReply(bot, text, context) {
@@ -369,7 +379,7 @@ export function createBotRuntime(options) {
       if (machine.state !== 'idle' && machine.state !== 'listening') machine.reset('new_turn')
       setState('listening', 'user_input')
       const result = await streamReply(bot, trimmed, { session, signal: currentAbort.signal })
-      return { ...result, bot: botPublicMeta(bot), session }
+      return { ...result, bot: botPublicMeta(bot), session: publicSessionSummary(session) }
     } catch (error) {
       machine.reset('turn_error')
       emitState('turn_error')
@@ -499,6 +509,15 @@ export function createBotRuntime(options) {
         }
         if (command.type === 'barge_in') return outbound('status', { status: bargeIn(command) })
         if (command.type === 'voice_telemetry') return outbound('status', { status: applyVoiceTelemetry(command) })
+        if (command.type === 'voice_switch_model') {
+          emit(outbound('event', {
+            name: 'voice_switch_model',
+            layer: command.layer,
+            profile: command.profile,
+            botId: command.botId ?? null,
+          }))
+          return outbound('event', { name: 'voice_switch_model', layer: command.layer, profile: command.profile, botId: command.botId ?? null })
+        }
         if (command.type === 'confirm_action') {
           const result = await decideConfirmation(command.id, command.decision, 'websocket')
           return outbound('event', { name: 'confirm_result', result })

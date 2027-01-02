@@ -135,7 +135,12 @@ export function createWebSocketServer(options) {
       closed: false,
       send(value) {
         if (client.closed) return
-        const text = typeof value === 'string' ? value : JSON.stringify(value)
+        let text
+        try {
+          text = typeof value === 'string' ? value : JSON.stringify(value)
+        } catch (error) {
+          text = JSON.stringify({ type: 'error', code: 'SERIALIZE_FAILED', message: error instanceof Error ? error.message : String(error) })
+        }
         socket.write(encodeFrame(OP_TEXT, text))
       },
       close() {

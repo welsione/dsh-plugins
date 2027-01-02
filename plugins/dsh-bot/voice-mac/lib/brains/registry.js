@@ -1,0 +1,80 @@
+/**
+ * Fast-brain LLM registry. Named profiles can be swapped at runtime.
+ *
+ * @module dsh-bot/voice-mac/brains/registry
+ */
+
+import { createKeepAlive } from '../models/keepalive.js'
+import { requireProfile, resolveApiKey, resolveLlmProfiles } from '../models/profiles.js'
+import { createFastBrain } from './fast.js'
+
+/**
+ * @param {{
+ *   profiles?: Record<string, object>,
+ *   active?: string,
+ *   fetchImpl?: typeof fetch,
+ *   replyFor?: Function,
+ *   env?: NodeJS.ProcessEnv,
+ * }} [options]
+ */
+export function createFastBrainRegistry(options = {}) {
+  const profiles = resolveLlmProfiles(options.profiles)
+  let activeId = options.active && profiles[options.active] ? options.active : (profiles.mock ? 'mock' : Object.keys(profiles)[0])
+  let keepAlive
+  let brain = build(activeId)
+
+  function build(id) {
+    const profile = requireProfile(profiles, id)
+    keepAlive?.stop()
+    keepAlive = undefined
+    if (profile.keepAlive.enabled && profile.baseUrl) {
+      keepAlive = createKeepAlive({
+        baseUrl: profile.baseUrl,
+        path: profile.keepAlive.path,
+        intervalMs: profile.keepAlive.intervalMs,
+        headers: {
+          ...profile.headers,
+          ...(resolveApiKey(profile, options.env) ? { authorization: 'Bearer ' + resolveApiKey(profile, options.env) } : {}),
+        },
+        fetchImpl: options.fetchImpl,
+      })
+    }
+    return createFastBrain({
+      endpoint: profile.baseUrl,
+      model: profile.model,
+      apiKey: resolveApiKey(profile, options.env),
+      headers: profile.headers,
+      params: profile.params,
+      fetchImpl: options.fetchImpl,
+      replyFor: options.replyFor,
+      profileId: profile.id,
+      provider: profile.provider,
+    })
+  }
+
+  return {
+    list() {
+      return Object.values(profiles).map((profile) => ({ ...profile }))
+    },
+    active() {
+      return { id: activeId, profile: requireProfile(profiles, activeId), brain }
+    },
+    get brain() { return brain },
+    get keepAlive() { return keepAlive },
+    switchTo(id) {
+      requireProfile(profiles, id)
+      activeId = id
+      brain = build(id)
+      return this.active()
+    },
+    startKeepAlive() {
+      keepAlive?.start()
+    },
+    stopKeepAlive() {
+      keepAlive?.stop()
+    },
+    decide(input) {
+      return brain.decide(input)
+    },
+  }
+}

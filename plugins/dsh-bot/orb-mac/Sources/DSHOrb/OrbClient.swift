@@ -15,21 +15,17 @@ struct PendingConfirm: Equatable {
 }
 
 @MainActor
-final class OrbClient: ObservableObject {
-    @Published var state: String = "idle"
-    @Published var bot = BotMeta()
-    @Published var bots: [BotMeta] = []
-    @Published var amplitude: Double = 0.35
-    @Published var connected = false
-    @Published var pending: PendingConfirm?
-    @Published var lastEvent: String = ""
+final class OrbClient {
+    var state: String = "idle" { didSet { onChange?() } }
+    var bot = BotMeta() { didSet { onChange?() } }
+    var bots: [BotMeta] = [] { didSet { onChange?() } }
+    var amplitude: Double = 0.35 { didSet { onChange?() } }
+    var connected = false { didSet { onChange?() } }
+    var pending: PendingConfirm? { didSet { onChange?() } }
+    var lastEvent: String = "" { didSet { onChange?() } }
+    var onChange: (() -> Void)?
 
     private var task: URLSessionWebSocketTask?
-    private let url: URL
-
-    init(url: URL = URL(string: "ws://127.0.0.1:17890")!) {
-        self.url = url
-    }
 
     func connect() {
         disconnect()
@@ -38,22 +34,29 @@ final class OrbClient: ObservableObject {
 
     private func connectAuthorized() async {
         do {
-            var bootstrap = URLComponents()
-            bootstrap.scheme = "http"
-            bootstrap.host = url.host ?? "127.0.0.1"
-            bootstrap.port = url.port ?? 17890
-            bootstrap.path = "/api/dsh-bot/session"
-            let (data, response) = try await URLSession.shared.data(from: bootstrap.url!)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let token = payload["token"] as? String, !token.isEmpty else {
-                connected = false
-                return
+            let endpoint = Self.resolveEndpoint()
+            let token: String
+            if let stored = endpoint.token, !stored.isEmpty {
+                token = stored
+            } else {
+                var bootstrap = URLComponents()
+                bootstrap.scheme = "http"
+                bootstrap.host = endpoint.host
+                bootstrap.port = endpoint.port
+                bootstrap.path = "/api/dsh-bot/session"
+                let (data, response) = try await URLSession.shared.data(from: bootstrap.url!)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let discovered = payload["token"] as? String, !discovered.isEmpty else {
+                    connected = false
+                    return
+                }
+                token = discovered
             }
             var socket = URLComponents()
             socket.scheme = "ws"
-            socket.host = url.host ?? "127.0.0.1"
-            socket.port = url.port ?? 17890
+            socket.host = endpoint.host
+            socket.port = endpoint.port
             socket.path = "/"
             socket.queryItems = [URLQueryItem(name: "token", value: token)]
             let session = URLSession(configuration: .default)
@@ -158,5 +161,67 @@ final class OrbClient: ObservableObject {
             voiceId: raw["voiceId"] as? String ?? "default",
             avatarId: raw["avatarId"] as? String ?? "orb"
         )
+    }
+
+    private static func resolveEndpoint() -> (host: String, port: Int, token: String?) {
+        let env = ProcessInfo.processInfo.environment
+        let envHost = env["DSH_BOT_HOST"].flatMap { $0.isEmpty ? nil : $0 }
+        let envPort = env["DSH_BOT_PORT"].flatMap { Int($0) }
+        let envToken = env["DSH_BOT_TOKEN"].flatMap { $0.isEmpty ? nil : $0 }
+        if let dataDir = env["DSH_BOT_DATA_DIR"].flatMap({ $0.isEmpty ? nil : $0 }),
+           let discovered = readHostFile(in: dataDir) {
+            return (envHost ?? discovered.host, envPort ?? discovered.port, envToken ?? readToken(in: dataDir))
+        }
+        if envHost != nil || envPort != nil || envToken != nil {
+            return (envHost ?? "127.0.0.1", envPort ?? 17890, envToken)
+        }
+
+        let home = env["DSH_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? (NSHomeDirectory() as NSString).appendingPathComponent(".dsh")
+        if let profile = newestProfileDataDir(home: home), let discovered = readHostFile(in: profile) {
+            return (discovered.host, discovered.port, readToken(in: profile))
+        }
+        let shared = (home as NSString).appendingPathComponent("dsh-bot")
+        if let discovered = readHostFile(in: shared) {
+            return (discovered.host, discovered.port, readToken(in: shared))
+        }
+        let fallback = (NSHomeDirectory() as NSString).appendingPathComponent(".dsh/dsh-bot")
+        if fallback != shared, let discovered = readHostFile(in: fallback) {
+            return (discovered.host, discovered.port, readToken(in: fallback))
+        }
+        return ("127.0.0.1", 17890, nil)
+    }
+
+    private static func newestProfileDataDir(home: String) -> String? {
+        let profiles = (home as NSString).appendingPathComponent("profiles")
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: profiles) else { return nil }
+        let preferred = ["desktop", "web", "bot"]
+        var best: (path: String, mtime: Date, rank: Int)?
+        for name in names {
+            let dir = ((profiles as NSString).appendingPathComponent(name) as NSString).appendingPathComponent("dsh-bot")
+            let file = (dir as NSString).appendingPathComponent("local-host.json")
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: file),
+                  let mtime = attrs[.modificationDate] as? Date else { continue }
+            let rank = preferred.firstIndex(of: name) ?? preferred.count
+            if best == nil || mtime > best!.mtime || (mtime == best!.mtime && rank < best!.rank) {
+                best = (dir, mtime, rank)
+            }
+        }
+        return best?.path
+    }
+
+    private static func readHostFile(in dataDir: String) -> (host: String, port: Int)? {
+        let file = (dataDir as NSString).appendingPathComponent("local-host.json")
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: file)),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let port = json["port"] as? Int else { return nil }
+        return (json["host"] as? String ?? "127.0.0.1", port)
+    }
+
+    private static func readToken(in dataDir: String) -> String? {
+        let file = (dataDir as NSString).appendingPathComponent("local-auth.token")
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return nil }
+        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return token.isEmpty ? nil : token
     }
 }

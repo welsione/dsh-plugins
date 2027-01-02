@@ -28,11 +28,22 @@ async function readJson(req) {
 }
 
 function send(res, status, body) {
-  res.writeHead(status, {
+  let payload
+  let code = status
+  try {
+    payload = JSON.stringify(body)
+  } catch (error) {
+    code = 500
+    payload = JSON.stringify({
+      ok: false,
+      error: { code: 'SERIALIZE_FAILED', message: error instanceof Error ? error.message : String(error) },
+    })
+  }
+  res.writeHead(code, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
   })
-  res.end(JSON.stringify(body))
+  res.end(payload)
 }
 
 /**

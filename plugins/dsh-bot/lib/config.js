@@ -21,7 +21,7 @@ export const Config = z.object({
 
 /**
  * @param {unknown} raw
- * @param {{ profileDir?: string }} [options]
+ * @param {{ profileDir?: string, env?: NodeJS.ProcessEnv }} [options]
  */
 export function resolveConfig(raw = {}, options = {}) {
   const input = raw === null || raw === undefined ? {} : raw
@@ -29,8 +29,12 @@ export function resolveConfig(raw = {}, options = {}) {
   const profileDir = typeof options.profileDir === 'string' && options.profileDir.trim() !== ''
     ? options.profileDir.trim()
     : undefined
+  const env = options.env ?? process.env
+  const dshHome = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
+    ? env.DSH_HOME.trim()
+    : join(homedir(), '.dsh')
   const dataDir = String(config.dataDir || '').trim()
-    || (profileDir === undefined ? join(homedir(), '.dsh', 'dsh-bot') : join(profileDir, 'dsh-bot'))
+    || (profileDir === undefined ? join(dshHome, 'dsh-bot') : join(profileDir, 'dsh-bot'))
   const rootWorkspace = String(config.rootWorkspace || '').trim() || join(dataDir, 'workspaces', 'root')
   return {
     dataDir,

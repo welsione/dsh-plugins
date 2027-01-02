@@ -138,7 +138,11 @@ export async function apply(ctx, rawConfig) {
     void host.close()
   }, 'dsh-bot: host')
 
-  ctx.logger?.info?.('dsh-bot ready on ws://' + host.config.wsHost + ':' + host.config.wsPort)
+  if (host.ws !== undefined) {
+    ctx.logger?.info?.('dsh-bot ready on ws://' + host.config.wsHost + ':' + host.config.wsPort)
+  } else if (config.autoStartWs) {
+    ctx.logger?.warn?.('dsh-bot tools and /bot are active, but the local host did not bind: ' + (host.hostError?.message ?? 'unavailable'))
+  }
   // Cordis treats a plugin return value as an effect. A plain host object is
   // rejected as `Invalid effect`, so expose the host on the disposer instead.
   const dispose = () => host.close()

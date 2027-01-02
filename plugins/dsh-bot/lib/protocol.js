@@ -23,6 +23,7 @@ export const INBOUND_TYPES = Object.freeze([
   'ping',
   'status',
   'voice_telemetry',
+  'voice_switch_model',
 ])
 
 export const OUTBOUND_TYPES = Object.freeze([
@@ -97,6 +98,22 @@ export function validateInbound(message) {
       type,
       ...(spokenOffset === undefined ? {} : { spokenOffset }),
       ...(spokenText === undefined ? {} : { spokenText }),
+    }
+  }
+  if (type === 'voice_switch_model') {
+    const layer = message.layer ?? message.kind
+    const profile = message.profile ?? message.model ?? message.adapter
+    if (layer !== 'llm' && layer !== 'asr' && layer !== 'tts' && layer !== 'fastBrain') {
+      throw new BotError('INVALID_MESSAGE', 'voice_switch_model layer must be llm, fastBrain, asr, or tts')
+    }
+    if (typeof profile !== 'string' || profile.trim() === '') {
+      throw new BotError('INVALID_MESSAGE', 'voice_switch_model requires profile')
+    }
+    return {
+      type,
+      layer: layer === 'fastBrain' ? 'llm' : layer,
+      profile: profile.trim(),
+      botId: typeof message.botId === 'string' && message.botId.trim() !== '' ? message.botId.trim() : undefined,
     }
   }
   if (type === 'voice_telemetry') {
