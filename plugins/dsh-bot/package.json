@@ -19,6 +19,7 @@
     "./session-binding": "./lib/session-binding.js",
     "./protocol": "./lib/protocol.js",
     "./cli": "./lib/cli.js",
+    "./voice": "./voice-mac/lib/index.js",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./icon": "./icon.svg",
@@ -29,6 +30,7 @@
     "locale",
     "assets",
     "orb-mac",
+    "voice-mac",
     "ui-preview.html",
     "cordis.patch.yml",
     "icon.svg",
@@ -42,7 +44,10 @@
     "dsh": ">=0.4.0-rc.2 <0.5.0-0"
   },
   "scripts": {
-    "test": "node --test --test-force-exit \"test/**/*.test.mjs\"",
+    "test": "node --test --test-force-exit \"test/**/*.test.mjs\" \"voice-mac/test/**/*.test.mjs\"",
+    "voice:check": "node voice-mac/scripts/check.mjs",
+    "voice:setup": "bash voice-mac/scripts/setup.sh",
+    "voice:run": "node voice-mac/lib/cli.js run",
     "pack:check": "npm pack --dry-run",
     "build:client": "node scripts/build-client.mjs",
     "prepack": "npm run build:client",

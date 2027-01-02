@@ -22,6 +22,7 @@ export const INBOUND_TYPES = Object.freeze([
   'list_bots',
   'ping',
   'status',
+  'voice_telemetry',
 ])
 
 export const OUTBOUND_TYPES = Object.freeze([
@@ -40,7 +41,11 @@ export const OUTBOUND_TYPES = Object.freeze([
   'pong',
   'error',
   'event',
+  'audio_level',
+  'interrupt',
 ])
+
+export const INTERRUPT_KINDS = Object.freeze(['user_barge_in', 'ai_interrupt', 'none'])
 
 /**
  * @param {unknown} raw
@@ -82,8 +87,36 @@ export function validateInbound(message) {
     }
     return { type, target: target.trim() }
   }
-  if (type === 'return_root' || type === 'barge_in' || type === 'ping' || type === 'status' || type === 'list_bots') {
+  if (type === 'return_root' || type === 'ping' || type === 'status' || type === 'list_bots') {
     return { type }
+  }
+  if (type === 'barge_in') {
+    const spokenOffset = optionalNonNegativeInt(message.spokenOffset ?? message.offset, 'spokenOffset')
+    const spokenText = optionalTrimmedString(message.spokenText ?? message.heardText, 'spokenText')
+    return {
+      type,
+      ...(spokenOffset === undefined ? {} : { spokenOffset }),
+      ...(spokenText === undefined ? {} : { spokenText }),
+    }
+  }
+  if (type === 'voice_telemetry') {
+    const inputLevel = requireUnitInterval(message.inputLevel, 'inputLevel')
+    const outputLevel = requireUnitInterval(message.outputLevel, 'outputLevel')
+    const state = message.state
+    if (state !== undefined && (typeof state !== 'string' || !ORB_STATES.includes(state))) {
+      throw new BotError('INVALID_MESSAGE', 'voice_telemetry state must be a documented orb state')
+    }
+    const interrupt = message.interrupt ?? 'none'
+    if (typeof interrupt !== 'string' || !INTERRUPT_KINDS.includes(interrupt)) {
+      throw new BotError('INVALID_MESSAGE', 'voice_telemetry interrupt must be user_barge_in, ai_interrupt, or none')
+    }
+    return {
+      type,
+      inputLevel,
+      outputLevel,
+      interrupt,
+      ...(state === undefined ? {} : { state }),
+    }
   }
   if (type === 'confirm_action') {
     const id = message.id ?? message.confirmationId
@@ -107,6 +140,29 @@ export function validateInbound(message) {
   throw new BotError('UNKNOWN_COMMAND', 'unhandled command: ' + String(type))
 }
 
+function optionalNonNegativeInt(value, label) {
+  if (value === undefined || value === null || value === '') return undefined
+  const number = typeof value === 'number' ? value : Number(value)
+  if (!Number.isInteger(number) || number < 0) {
+    throw new BotError('INVALID_MESSAGE', label + ' must be a non-negative integer')
+  }
+  return number
+}
+
+function optionalTrimmedString(value, label) {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') throw new BotError('INVALID_MESSAGE', label + ' must be a string')
+  return value
+}
+
+function requireUnitInterval(value, label) {
+  const number = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(number) || number < 0 || number > 1) {
+    throw new BotError('INVALID_MESSAGE', label + ' must be a number between 0 and 1')
+  }
+  return number
+}
+
 /**
  * @param {string} type
  * @param {Record<string, unknown>} [payload]
@@ -115,6 +171,16 @@ export function outbound(type, payload = {}) {
   if (!OUTBOUND_TYPES.includes(type)) throw new BotError('INVALID_EVENT', 'unknown outbound type: ' + type)
   if (type === 'state' && payload.state !== undefined && !ORB_STATES.includes(payload.state)) {
     throw new BotError('INVALID_STATE', 'invalid state event: ' + payload.state)
+  }
+  if (type === 'audio_level') {
+    requireUnitInterval(payload.inputLevel, 'inputLevel')
+    requireUnitInterval(payload.outputLevel, 'outputLevel')
+  }
+  if (type === 'interrupt') {
+    const kind = payload.kind
+    if (typeof kind !== 'string' || !INTERRUPT_KINDS.includes(kind) || kind === 'none') {
+      throw new BotError('INVALID_EVENT', 'interrupt kind must be user_barge_in or ai_interrupt')
+    }
   }
   return { v: PROTOCOL_VERSION, type, ts: Date.now(), ...payload }
 }

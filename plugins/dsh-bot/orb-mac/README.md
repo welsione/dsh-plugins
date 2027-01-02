@@ -2,13 +2,15 @@
 
 Optional pure-visual client for `dsh-bot`. The plugin itself works fully through text in DSH, the CLI, and WebSocket clients; this orb is only a floating display.
 
-The orb surface has no labels, badges, captions, or chat bubbles. Bot identity is color, aura, and core geometry. State is motion:
+The orb surface has no labels, badges, captions, or chat bubbles. Bot identity is color, aura, and core geometry. Live `audio_level` events drive amplitude. State is motion:
 
 - `idle`: slow breathing
 - `listening`: inward contraction
 - `thinking` / `working`: orbital particles
-- `speaking`: harmonic glow
+- `speaking`: harmonic glow scaled by live output amplitude
 - `confirming`: amber pulse
+- `interrupted`: brief white snap after user barge-in
+- `ai_interrupting`: cyan outward pulse while the assistant interjects
 
 Text controls live only in the right-click menu.
 

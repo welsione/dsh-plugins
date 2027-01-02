@@ -12,7 +12,16 @@ export const BOT_ID_PATTERN = /^[a-z][a-z0-9-]{0,47}$/u
 export const ALIAS_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}._ -]{0,47}$/u
 export const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/u
 export const TIERS = Object.freeze(['root', 'workspace'])
-export const ORB_STATES = Object.freeze(['idle', 'listening', 'thinking', 'working', 'speaking', 'confirming'])
+export const ORB_STATES = Object.freeze([
+  'idle',
+  'listening',
+  'thinking',
+  'working',
+  'speaking',
+  'confirming',
+  'interrupted',
+  'ai_interrupting',
+])
 export const TASK_STATUSES = Object.freeze(['queued', 'running', 'confirming', 'completed', 'failed', 'cancelled'])
 export const CONFIRM_DECISIONS = Object.freeze(['approve', 'reject'])
 

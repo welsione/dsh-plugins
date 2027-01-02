@@ -28,7 +28,8 @@
 - A right-sidebar **Bot switchboard** panel: live mini-orbs, workspace grouping, a conversation pane, a create/configure drawer, and visual confirmation cards.
 - Async `dispatch_to_bot` / `check_bot_task` / `stop_bot_task`, with root callbacks and optional summary sync.
 - A safety confirmation gate with an audit log.
-- A local WebSocket protocol for text clients, the HTML orb preview, and the Mac orb.
+- A local WebSocket protocol for text clients, the HTML orb preview, the Mac orb, and the Mac Studio voice engine.
+- Optional local full-duplex voice (`voice-mac/`): barge-in, AI interrupt, streaming ASR/TTS, no cloud voice API.
 
 Every Bot session is created in the owning workspace directory and attached through DSH `workspaceRegistry`. Sessions are refused rather than left in 「未分组会话」.
 
@@ -103,11 +104,13 @@ npm test --workspace dsh-bot
 npm run build:client --workspace dsh-bot
 ```
 
-WebSocket commands: `user_input`, `switch_bot`, `return_root`, `barge_in`, `confirm_action`, `dispatch_task`, `check_task`, `stop_task`, `list_bots`, `ping`, `status`.
+WebSocket commands: `user_input`, `switch_bot`, `return_root`, `barge_in`, `confirm_action`, `dispatch_task`, `check_task`, `stop_task`, `list_bots`, `ping`, `status`, `voice_telemetry`.
 
-Outbound events: `hello`, `state`, `bot`, `text_delta`, `text_done`, `tool_progress`, `confirm_request`, `confirm_resolved`, `task_update`, `task_complete`, `bots`, `status`, `pong`, `error`.
+Outbound events: `hello`, `state`, `bot`, `text_delta`, `text_done`, `tool_progress`, `confirm_request`, `confirm_resolved`, `task_update`, `task_complete`, `bots`, `status`, `pong`, `error`, `audio_level`, `interrupt`.
 
 Mac orb instructions: [orb-mac/README.md](orb-mac/README.md).
+
+Mac Studio voice engine: [voice-mac/README.md](voice-mac/README.md).
 
 ## License
 

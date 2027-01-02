@@ -65,7 +65,7 @@ struct OrbRootView: View {
             Button("Reject confirmation") { client.confirm("reject") }
         }
         Menu("Simulate state") {
-            ForEach(["idle", "listening", "thinking", "working", "speaking", "confirming"], id: \.self) { state in
+            ForEach(["idle", "listening", "thinking", "working", "speaking", "confirming", "interrupted", "ai_interrupting"], id: \.self) { state in
                 Button(state) { client.state = state }
             }
         }

@@ -136,6 +136,15 @@ final class OrbClient: ObservableObject {
             state = "confirming"
         }
         if type == "confirm_resolved" { pending = nil }
+        if type == "audio_level" {
+            let input = json["inputLevel"] as? Double ?? 0
+            let output = json["outputLevel"] as? Double ?? 0
+            amplitude = min(1, max(0.08, max(input, output)))
+        }
+        if type == "interrupt", let kind = json["kind"] as? String {
+            if kind == "user_barge_in" { state = "interrupted" }
+            if kind == "ai_interrupt" { state = "ai_interrupting" }
+        }
         if type == "text_delta" { amplitude = min(1, amplitude + 0.08) }
         if type == "text_done" { amplitude = 0.35 }
     }

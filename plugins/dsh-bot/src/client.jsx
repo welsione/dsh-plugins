@@ -106,6 +106,8 @@ const CSS = `
 .dsh-bot-orb[data-state="listening"] .dsh-bot-orb-ring { animation:dsh-bot-listen 1.1s ease-in-out infinite; }
 .dsh-bot-orb[data-state="thinking"] .dsh-bot-orb-ring, .dsh-bot-orb[data-state="working"] .dsh-bot-orb-ring { animation:dsh-bot-spin 1.4s linear infinite; border-style:dashed; }
 .dsh-bot-orb[data-state="speaking"] .dsh-bot-orb-core { animation:dsh-bot-speak .7s ease-in-out infinite; }
+.dsh-bot-orb[data-state="interrupted"] .dsh-bot-orb-core { animation:dsh-bot-interrupt .28s ease-in-out infinite; }
+.dsh-bot-orb[data-state="ai_interrupting"] .dsh-bot-orb-ring { animation:dsh-bot-ai-interrupt .55s ease-in-out infinite; border-color:#67e8f9; }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-aura { background:radial-gradient(circle, rgba(245, 158, 11, .7), transparent 70%); animation:dsh-bot-alert 1s ease-in-out infinite; }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-ring { border-color:#f59e0b; box-shadow:0 0 12px rgba(245,158,11,.7); }
 .dsh-bot-orb[data-state="confirming"] .dsh-bot-orb-core { background:radial-gradient(circle at 32% 28%, #fff 0%, #f59e0b 42%, #92400e 100%); box-shadow:0 0 18px rgba(245,158,11,.7); }
@@ -138,6 +140,8 @@ const CSS = `
 @keyframes dsh-bot-listen { 0%,100%{ transform:scale(1); opacity:.9; } 50%{ transform:scale(.86); opacity:.5; } }
 @keyframes dsh-bot-spin { to { transform:rotate(360deg); } }
 @keyframes dsh-bot-speak { 0%,100%{ transform:scale(1); filter:brightness(1); } 50%{ transform:scale(1.08); filter:brightness(1.2); } }
+@keyframes dsh-bot-interrupt { 0%,100%{ transform:scale(.9); filter:brightness(1.3); } 50%{ transform:scale(1.02); filter:brightness(.9); } }
+@keyframes dsh-bot-ai-interrupt { 0%,100%{ transform:scale(1.05); opacity:.95; } 50%{ transform:scale(1.22); opacity:.45; } }
 @keyframes dsh-bot-alert { 0%,100%{ opacity:.45; } 50%{ opacity:1; } }
 @keyframes dsh-bot-progress { 0%{ transform:translateX(-40%); } 100%{ transform:translateX(180%); } }
 @media (prefers-reduced-motion: reduce) {

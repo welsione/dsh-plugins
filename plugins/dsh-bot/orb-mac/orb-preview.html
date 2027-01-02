@@ -34,6 +34,7 @@
       <select id="simulate">
         <option>idle</option><option>listening</option><option>thinking</option>
         <option>working</option><option>speaking</option><option>confirming</option>
+        <option>interrupted</option><option>ai_interrupting</option>
       </select>
       <input id="amp" type="range" min="0.1" max="1" step="0.05" value="0.35" />
       <pre id="log"></pre>
@@ -68,9 +69,10 @@
       const base = Math.min(w, h) * 0.12;
       const breath = 1 + 0.045 * Math.sin(t / 700);
       const listen = state.orb === 'listening' ? 0.86 + 0.08 * Math.sin(t / 80) * state.amplitude : 1;
-      const speak = state.orb === 'speaking' ? 1 + 0.08 * Math.sin(t / 90) : 1;
-      const radius = base * breath * listen * speak;
-      const aura = state.orb === 'confirming' ? [245, 158, 11] : [r, g, b];
+      const speak = (state.orb === 'speaking' || state.orb === 'ai_interrupting') ? 1 + 0.10 * Math.sin(t / 90) * Math.max(0.35, state.amplitude) : 1;
+      const interrupted = state.orb === 'interrupted' ? 0.82 + 0.06 * Math.sin(t / 50) : 1;
+      const radius = base * breath * listen * speak * interrupted;
+      const aura = state.orb === 'confirming' ? [245, 158, 11] : state.orb === 'ai_interrupting' ? [103, 232, 249] : state.orb === 'interrupted' ? [255, 255, 255] : [r, g, b];
       const glow = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 2.2);
       glow.addColorStop(0, `rgba(${aura[0]},${aura[1]},${aura[2]},0.45)`);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
@@ -160,6 +162,13 @@
           state.orb = 'confirming';
         }
         if (msg.type === 'confirm_resolved') state.pending = null;
+        if (msg.type === 'audio_level') {
+          state.amplitude = Math.max(0.08, Math.min(1, Math.max(msg.inputLevel || 0, msg.outputLevel || 0)));
+        }
+        if (msg.type === 'interrupt') {
+          if (msg.kind === 'user_barge_in') state.orb = 'interrupted';
+          if (msg.kind === 'ai_interrupt') state.orb = 'ai_interrupting';
+        }
       };
     }
     document.getElementById('connect').onclick = connect;

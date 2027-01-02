@@ -1,0 +1,408 @@
+/**
+ * Full-duplex local voice engine.
+ *
+ * Capture stays live while the assistant speaks. AEC + VAD decide barge-in.
+ * Fast brain handles low-latency replies; slow brain talks to dsh-bot.
+ *
+ * @module dsh-bot/voice-mac/engine
+ */
+
+import { createEchoCanceller } from './audio/aec.js'
+import { createAudioIo } from './audio/select.js'
+import { createAsr } from './asr/select.js'
+import { createFastBrain } from './brains/fast.js'
+import { createSlowBrain } from './brains/slow.js'
+import { createClock } from './clock.js'
+import { resolveVoiceConfig } from './config.js'
+import { createSpokenContext } from './context.js'
+import { VoiceError, messageOf } from './errors.js'
+import { createInterruptController } from './interrupt/controller.js'
+import { createVoiceStateMachine } from './state-machine.js'
+import { createTts } from './tts/select.js'
+import { createSileroVad } from './vad/silero.js'
+import { FRAME_MS, frameLevel } from './validate.js'
+
+/**
+ * @param {object} [raw]
+ * @param {object} [overrides]
+ */
+export function createVoiceEngine(raw = {}, overrides = {}) {
+  const config = resolveVoiceConfig(raw)
+  const clock = overrides.clock ?? createClock()
+  const audio = overrides.audio ?? createAudioIo(config, overrides)
+  const aec = overrides.aec ?? createEchoCanceller({ enabled: config.enableAec })
+  const vad = overrides.vad ?? createSileroVad({
+    startMs: config.vadSpeechStartMs,
+    endMs: config.vadSpeechEndMs,
+    frameMs: config.frameMs ?? FRAME_MS,
+    now: clock.now,
+  })
+  const asr = overrides.asr ?? createAsr(config, overrides)
+  const tts = overrides.tts ?? createTts(config, overrides)
+  const fastBrain = overrides.fastBrain ?? createFastBrain({
+    endpoint: config.fastBrainEndpoint,
+    model: config.fastBrainModel,
+    apiKey: config.fastBrainApiKey,
+    replyFor: overrides.replyFor,
+  })
+  const slowBrain = overrides.slowBrain ?? (overrides.connectSlow === false
+    ? undefined
+    : createSlowBrain({
+      host: config.dshBotHost,
+      port: config.dshBotPort,
+      token: config.dshBotToken,
+      dataDir: config.dshBotDataDir,
+    }))
+  const interrupts = overrides.interrupts ?? createInterruptController({ now: clock.now })
+  const machine = overrides.machine ?? createVoiceStateMachine({ now: clock.now })
+  const context = overrides.context ?? createSpokenContext()
+  const listeners = new Set()
+
+  let started = false
+  let inputLevel = 0
+  let outputLevel = 0
+  let lastPartial = ''
+  let lastFinal = ''
+  let bots = overrides.bots ?? [{ id: 'root', name: 'Root', aliases: [], tier: 'root' }]
+  let speakAbort
+  let currentSpeakText = ''
+  let speakStartedAt = 0
+  let spokenChars = 0
+  let lastBargeInMs = 0
+  let uplinkActive = true
+  let captureChain = Promise.resolve()
+  const events = []
+
+  function emit(event) {
+    events.push(event)
+    for (const listener of listeners) listener(event)
+  }
+
+  function publishTelemetry(interrupt = 'none') {
+    const payload = {
+      inputLevel,
+      outputLevel,
+      state: machine.orbState(),
+      interrupt,
+    }
+    emit({ type: 'telemetry', ...payload, voiceState: machine.state })
+    if (slowBrain?.connected?.()) {
+      try { slowBrain.telemetry(payload) } catch { /* host may have closed */ }
+    }
+  }
+
+  function setVoiceState(next, reason) {
+    machine.transition(next, reason)
+    emit({ type: 'state', state: machine.state, orb: machine.orbState(), reason })
+    publishTelemetry(next === 'interrupted' ? 'user_barge_in' : next === 'ai_interrupting' ? 'ai_interrupt' : 'none')
+  }
+
+  async function speak(text, meta = {}) {
+    const utterance = String(text ?? '')
+    if (utterance.trim() === '') return { spoken: '', cancelled: false }
+    speakAbort = { cancelled: false }
+    currentSpeakText = utterance
+    spokenChars = 0
+    speakStartedAt = clock.now()
+    context.beginAssistant(utterance)
+    if (machine.state === 'listening' || machine.state === 'idle' || machine.state === 'endpointing') {
+      if (machine.canTransition('thinking')) setVoiceState('thinking', meta.reason ?? 'prepare_tts')
+    }
+    if (machine.state !== 'speaking' && machine.state !== 'ai_interrupting') {
+      if (machine.canTransition('speaking')) setVoiceState('speaking', meta.reason ?? 'tts')
+    } else if (machine.state === 'ai_interrupting') {
+      setVoiceState('speaking', 'ai_interjection')
+    }
+    outputLevel = 0.4
+    try {
+      for await (const chunk of tts.stream(utterance)) {
+        if (speakAbort.cancelled) break
+        aec.rememberPlayback(chunk.pcm)
+        audio.play(chunk)
+        const chunkMs = chunk.durationMs ?? config.ttsMsPerChar * (chunk.chars ?? chunk.text.length)
+        outputLevel = frameLevel(chunk.pcm)
+        emit({ type: 'tts_chunk', text: chunk.text, spokenChars, durationMs: chunkMs })
+        publishTelemetry('none')
+        const slice = Math.max(config.frameMs ?? FRAME_MS, 20)
+        let waited = 0
+        while (waited < chunkMs && speakAbort.cancelled !== true) {
+          const step = Math.min(slice, chunkMs - waited)
+          await clock.sleep(step)
+          waited += step
+          if (typeof audio.advance === 'function') audio.advance(step)
+        }
+        if (speakAbort.cancelled) break
+        spokenChars = Math.min(utterance.length, spokenChars + (chunk.chars ?? chunk.text.length))
+        tts.markSpoken?.(spokenChars)
+        context.setSpokenOffset(spokenChars)
+      }
+    } finally {
+      outputLevel = 0
+    }
+    const cancelled = speakAbort.cancelled === true
+    if (!cancelled) {
+      context.finishAssistant()
+      if (machine.state === 'speaking') setVoiceState('listening', 'tts_done')
+    }
+    return { spoken: utterance.slice(0, spokenChars), cancelled, spokenChars }
+  }
+
+  function cancelSpeak() {
+    if (speakAbort) speakAbort.cancelled = true
+    tts.cancel?.()
+    const flushed = audio.flushPlayback()
+    outputLevel = 0
+    return flushed
+  }
+
+  function heardOffset() {
+    if (currentSpeakText === '') return 0
+    const elapsed = Math.max(0, clock.now() - speakStartedAt)
+    const byTime = Math.min(currentSpeakText.length, Math.floor(elapsed / config.ttsMsPerChar))
+    return Math.max(spokenChars, byTime)
+  }
+
+  async function userBargeIn(reason = 'sustained_user_speech') {
+    const startedAt = clock.now()
+    const offset = heardOffset()
+    context.setSpokenOffset(offset)
+    const truncated = context.bargeIn()
+    cancelSpeak()
+    lastBargeInMs = clock.now() - startedAt
+    if (machine.state === 'speaking' || machine.state === 'thinking' || machine.state === 'ai_interrupting') {
+      setVoiceState('interrupted', reason)
+    }
+    if (slowBrain?.connected?.()) {
+      slowBrain.bargeIn({ spokenOffset: truncated.spokenOffset, spokenText: truncated.heardText })
+    }
+    emit({
+      type: 'barge_in',
+      reason,
+      latencyMs: lastBargeInMs,
+      heardText: truncated.heardText,
+      spokenOffset: truncated.spokenOffset,
+      fullText: truncated.fullText,
+    })
+    if (machine.canTransition('listening')) setVoiceState('listening', 'barge_in_listen')
+    return truncated
+  }
+
+  async function aiInterrupt(decision) {
+    uplinkActive = true
+    if (machine.state === 'speaking') cancelSpeak()
+    if (machine.canTransition('ai_interrupting')) setVoiceState('ai_interrupting', decision.reason)
+    emit({ type: 'ai_interrupt', reason: decision.reason, interjection: decision.interjection })
+    await speak(decision.interjection, { reason: 'ai_interrupt' })
+    if (machine.state !== 'user_speaking' && machine.canTransition('listening')) {
+      setVoiceState('listening', 'ai_interrupt_done')
+    }
+  }
+
+  async function handleFinalUtterance(text) {
+    lastFinal = text
+    const decision = interrupts.evaluate({
+      state: 'endpointing',
+      partial: text,
+      finalText: text,
+      speechEnded: true,
+    })
+    if (decision.action === 'wait') {
+      setVoiceState('listening', 'incomplete_turn')
+      return
+    }
+    context.addUser(text)
+    setVoiceState('thinking', 'final_asr')
+    const result = await fastBrain.decide({ text, bots, partial: lastPartial })
+    emit({ type: 'fast_brain', result })
+
+    if (result.intent?.kind === 'switch' && result.intent.bot) {
+      slowBrain?.connected?.() && slowBrain.switchBot(result.intent.bot.id)
+      await speak('Switching to ' + result.intent.bot.name + '.')
+      return
+    }
+    if (result.intent?.kind === 'return_root') {
+      slowBrain?.connected?.() && slowBrain.returnRoot()
+      await speak('Back to root.')
+      return
+    }
+    if (result.intent?.kind === 'dispatch') {
+      slowBrain?.connected?.() && slowBrain.dispatch(result.intent.target, result.intent.task)
+      await speak('I dispatched that task.')
+      return
+    }
+
+    const needsSlow = result.forward === true
+      || result.intent?.kind === 'addressed'
+      || /\b(dispatch|delegate|workspace|implement|fix|write|run)\b/iu.test(text)
+
+    if (needsSlow && slowBrain?.connected?.()) {
+      slowBrain.userInput(result.intent?.kind === 'addressed' ? result.intent.text : text, 'voice')
+      emit({ type: 'slow_forward', text })
+      if (result.reply) await speak(result.reply)
+      else if (machine.state === 'thinking') setVoiceState('listening', 'slow_pending')
+      return
+    }
+
+    if (result.safety?.unsafe) {
+      if (machine.canTransition('confirming')) setVoiceState('confirming', 'safety')
+      await speak(result.reply || result.safety.interjection)
+      return
+    }
+
+    await speak(result.reply || ('I heard you. ' + text))
+  }
+
+  async function onCapture(frame) {
+    if (!started || !uplinkActive) return
+    const cancelled = aec.process(frame)
+    const vadFrame = cancelled.echoLikely && cancelled.residualLevel < 0.08 ? cancelled.frame : cancelled.frame
+    inputLevel = cancelled.echoLikely ? cancelled.residualLevel : cancelled.captureLevel
+    const vadResult = vad.accept(vadFrame)
+    const userSustainedSpeech = vadResult.speaking === true && cancelled.echoLikely !== true
+
+    if (vadResult.events.some((event) => event.type === 'speech_start')) {
+      asr.startUtterance?.()
+      if (machine.state === 'listening' || machine.state === 'idle' || machine.state === 'interrupted') {
+        if (machine.state === 'idle') setVoiceState('listening', 'wake')
+        if (machine.canTransition('user_speaking')) setVoiceState('user_speaking', 'vad_start')
+      }
+      emit({ type: 'vad', event: 'speech_start', at: clock.now() })
+    }
+
+    if (machine.state === 'speaking' && userSustainedSpeech) {
+      const barge = interrupts.evaluate({
+        state: machine.state,
+        aiSpeaking: true,
+        userSustainedSpeech: true,
+        partial: lastPartial,
+      })
+      if (barge.action === 'user_barge_in') {
+        await userBargeIn(barge.reason)
+      }
+    }
+
+    if (vadResult.speaking || machine.state === 'user_speaking') {
+      const asrResult = asr.accept(vadResult)
+      if (asrResult.partial) {
+        lastPartial = asrResult.partial
+        emit({ type: 'asr_partial', text: lastPartial, at: clock.now() })
+        const mid = interrupts.evaluate({
+          state: machine.state,
+          partial: lastPartial,
+          vadSpeaking: vadResult.speaking,
+        })
+        if (mid.action === 'ai_interrupt') await aiInterrupt(mid)
+      }
+    }
+
+    if (vadResult.events.some((event) => event.type === 'speech_end')) {
+      emit({ type: 'vad', event: 'speech_end', at: clock.now() })
+      if (machine.state === 'user_speaking' && machine.canTransition('endpointing')) {
+        setVoiceState('endpointing', 'vad_end')
+      }
+      const finished = asr.finish()
+      lastPartial = ''
+      if (finished.final) await handleFinalUtterance(finished.final)
+      else if (machine.state === 'endpointing') setVoiceState('listening', 'empty_final')
+    }
+
+    publishTelemetry('none')
+  }
+
+  if (slowBrain !== undefined) {
+    slowBrain.onEvent((event) => {
+      emit({ type: 'slow_event', event })
+      const classified = interrupts.ingestSlowEvent(event)
+      if (classified.urgent && (machine.state === 'user_speaking' || machine.state === 'listening' || machine.state === 'speaking')) {
+        void aiInterrupt({
+          action: 'ai_interrupt',
+          reason: classified.kind,
+          interjection: classified.interjection,
+        })
+      }
+      if (event.type === 'hello' || event.type === 'status' || event.type === 'bots') {
+        const list = event.status?.bots ?? event.bots
+        if (Array.isArray(list)) bots = list
+      }
+      if (event.type === 'text_delta' && typeof event.text === 'string' && machine.state === 'thinking') {
+        emit({ type: 'slow_delta', text: event.text })
+      }
+      if (event.type === 'text_done' && typeof event.text === 'string') {
+        void speak(event.text, { reason: 'slow_brain' })
+      }
+    })
+  }
+
+  return {
+    config,
+    audio,
+    machine,
+    context,
+    asr,
+    tts,
+    vad,
+    aec,
+    slowBrain,
+    fastBrain,
+    interrupts,
+    events,
+    onEvent(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    snapshot() {
+      return {
+        started,
+        state: machine.state,
+        orb: machine.orbState(),
+        inputLevel,
+        outputLevel,
+        lastPartial,
+        lastFinal,
+        lastBargeInMs,
+        uplinkActive,
+        context: context.snapshot(),
+        audio: audio.snapshot?.(),
+      }
+    },
+    async start() {
+      await audio.start()
+      audio.onCapture((frame) => {
+        captureChain = captureChain.then(() => onCapture(frame)).catch((error) => emit({ type: 'error', message: messageOf(error) }))
+      })
+      if (slowBrain !== undefined && overrides.connectSlow !== false) {
+        await slowBrain.connect()
+      }
+      started = true
+      setVoiceState('listening', 'start')
+      return this.snapshot()
+    },
+    async stop() {
+      started = false
+      cancelSpeak()
+      await audio.stop()
+      slowBrain?.close?.()
+      machine.reset('stop')
+    },
+    ingestSlowEvent(event) {
+      const classified = interrupts.ingestSlowEvent(event)
+      if (classified.urgent && (machine.state === 'user_speaking' || machine.state === 'listening')) {
+        return aiInterrupt({
+          action: 'ai_interrupt',
+          reason: classified.kind,
+          interjection: classified.interjection,
+        })
+      }
+      return classified
+    },
+    speak,
+    userBargeIn,
+    handleFinalUtterance,
+    processFrame: onCapture,
+    async drain() {
+      await captureChain
+    },
+  }
+}
+
+export { VoiceError }

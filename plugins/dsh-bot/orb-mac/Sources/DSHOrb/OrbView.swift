@@ -23,11 +23,12 @@ struct OrbView: View {
         let state = client.state
         let breath = 1 + 0.045 * sin(time * 1.4)
         let listen = state == "listening" ? 0.86 + 0.08 * sin(time * 8) * client.amplitude : 1
-        let speak = state == "speaking" ? 1 + 0.08 * sin(time * 10) : 1
-        let radius = base * breath * listen * speak
+        let speak = (state == "speaking" || state == "ai_interrupting") ? 1 + 0.10 * sin(time * 10) * max(0.35, client.amplitude) : 1
+        let interrupted = state == "interrupted" ? 0.82 + 0.06 * sin(time * 18) : 1
+        let radius = base * breath * listen * speak * interrupted
 
-        let auraRadius = radius * (state == "confirming" ? 2.15 : 1.85)
-        let auraColor = state == "confirming" ? Color.orange : color
+        let auraRadius = radius * (state == "confirming" ? 2.15 : (state == "ai_interrupting" ? 2.05 : 1.85))
+        let auraColor = state == "confirming" ? Color.orange : (state == "interrupted" ? Color.white : (state == "ai_interrupting" ? Color.cyan : color))
         context.fill(
             Path(ellipseIn: CGRect(x: center.x - auraRadius, y: center.y - auraRadius, width: auraRadius * 2, height: auraRadius * 2)),
             with: .radialGradient(

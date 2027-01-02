@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Phase 2 local full-duplex voice engine in `voice-mac/`: AEC, streaming ASR/VAD adapters, sentence-chunked TTS, fast/slow brains, user barge-in with spoken-offset truncation, and AI proactive interrupt.
+- WebSocket `voice_telemetry`, `audio_level`, and `interrupt` events, plus orb states `interrupted` and `ai_interrupting`.
+- Mac Studio `voice:setup` / `voice:check` doctor commands.
+
 ### Fixed
 
 - Direct chat and delegated tasks now wait for the DSH agent turn (`followup` + `whenIdle`) and return the Session assistant text. The plugin no longer echoes user input as a fake model reply.
