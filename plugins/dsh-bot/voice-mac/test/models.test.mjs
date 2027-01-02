@@ -90,7 +90,8 @@ test('Splash inference keep-alive periodically touches chat completions', async 
     model: 'local',
   })
   try {
-    keepAlive.start()
+    await Promise.all([keepAlive.startAndWait(), keepAlive.warmup(), keepAlive.startAndWait()])
+    assert.equal(warms, 1, 'startup warmup must run once, got ' + warms)
     await new Promise((resolve) => setTimeout(resolve, 150))
     keepAlive.stop()
     assert.ok(probes >= 2, 'expected repeated /models probes, got ' + probes)

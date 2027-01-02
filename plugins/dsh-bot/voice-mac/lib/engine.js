@@ -80,13 +80,17 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   let activeBot = bots[0]
   let speakAbort
   let currentSpeakText = ''
-  let speakStartedAt = 0
   let spokenChars = 0
+  let completedChars = 0
+  let playingClause
   let lastBargeInMs = 0
   let uplinkActive = true
   let captureChain = Promise.resolve()
   let speakChain = Promise.resolve()
   let turnOpen = false
+  let responseTurnSeq = 0
+  let activeResponseTurnId = 0
+  let responseAbort
   const preroll = []
   const prerollFrames = Math.max(1, Math.ceil((config.asrPrerollMs ?? 360) / (config.frameMs ?? FRAME_MS)))
   const events = []
@@ -115,12 +119,32 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     publishTelemetry(next === 'interrupted' ? 'user_barge_in' : next === 'ai_interrupting' ? 'ai_interrupt' : 'none')
   }
 
+  function responseIsActive(turnId) {
+    return turnId === activeResponseTurnId && responseAbort?.signal.aborted !== true
+  }
+
+  function beginResponseTurn() {
+    responseAbort?.abort()
+    responseTurnSeq += 1
+    activeResponseTurnId = responseTurnSeq
+    responseAbort = new AbortController()
+    return { turnId: activeResponseTurnId, signal: responseAbort.signal }
+  }
+
+  function invalidateResponseTurn() {
+    activeResponseTurnId = 0
+    responseAbort?.abort()
+  }
+
   function beginSpeakTurn(meta = {}) {
-    if (turnOpen && speakAbort?.cancelled !== true) return
+    if (meta.turnId !== undefined && !responseIsActive(meta.turnId)) return false
+    if (turnOpen && speakAbort?.cancelled !== true) return true
+    if (speakAbort?.cancelled === true && meta.turnId !== undefined && !responseIsActive(meta.turnId)) return false
     speakAbort = { cancelled: false }
     currentSpeakText = ''
     spokenChars = 0
-    speakStartedAt = clock.now()
+    completedChars = 0
+    playingClause = undefined
     turnOpen = true
     context.beginAssistant('')
     if (machine.state === 'listening' || machine.state === 'idle' || machine.state === 'endpointing') {
@@ -131,6 +155,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     } else if (machine.state === 'ai_interrupting') {
       setVoiceState('speaking', 'ai_interjection')
     }
+    return true
   }
 
   async function playSynthesized(chunks) {
@@ -139,8 +164,15 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       aec.rememberPlayback(chunk.pcm)
       audio.play(chunk)
       const chunkMs = chunk.durationMs ?? config.ttsMsPerChar * (chunk.chars ?? chunk.text.length)
+      const chars = chunk.chars ?? chunk.text.length
+      playingClause = {
+        text: chunk.text,
+        chars,
+        durationMs: chunkMs,
+        startedAt: clock.now(),
+      }
       outputLevel = frameLevel(chunk.pcm)
-      emit({ type: 'tts_chunk', text: chunk.text, spokenChars, durationMs: chunkMs })
+      emit({ type: 'tts_chunk', text: chunk.text, spokenChars: heardOffset(), durationMs: chunkMs })
       publishTelemetry('none')
       const slice = Math.max(config.frameMs ?? FRAME_MS, 20)
       let waited = 0
@@ -149,9 +181,13 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
         await clock.sleep(step)
         waited += step
         if (typeof audio.advance === 'function') audio.advance(step)
+        spokenChars = heardOffset()
+        context.setSpokenOffset(spokenChars)
       }
       if (speakAbort?.cancelled) break
-      spokenChars = Math.min(currentSpeakText.length, spokenChars + (chunk.chars ?? chunk.text.length))
+      completedChars = Math.min(currentSpeakText.length, completedChars + chars)
+      playingClause = undefined
+      spokenChars = completedChars
       tts.markSpoken?.(spokenChars)
       context.setSpokenOffset(spokenChars)
     }
@@ -169,7 +205,8 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   function enqueueSpeak(text, meta = {}) {
     const utterance = String(text ?? '')
     if (utterance.trim() === '') return speakChain
-    beginSpeakTurn(meta)
+    if (meta.turnId !== undefined && !responseIsActive(meta.turnId)) return speakChain
+    if (beginSpeakTurn(meta) !== true) return speakChain
     currentSpeakText += utterance
     context.appendAssistant(utterance)
     const pending = synthesizeClause(utterance)
@@ -184,8 +221,11 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     return run
   }
 
-  async function finishSpeakTurn() {
+  async function finishSpeakTurn(turnId) {
     await speakChain
+    if (turnId !== undefined && turnId !== activeResponseTurnId && speakAbort?.cancelled !== true) {
+      return { spoken: '', cancelled: true, spokenChars: 0, fullText: currentSpeakText }
+    }
     const cancelled = speakAbort?.cancelled === true
     outputLevel = 0
     if (!cancelled && turnOpen) {
@@ -193,6 +233,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       if (machine.state === 'speaking') setVoiceState('listening', 'tts_done')
     }
     turnOpen = false
+    playingClause = undefined
     return { spoken: currentSpeakText.slice(0, spokenChars), cancelled, spokenChars, fullText: currentSpeakText }
   }
 
@@ -203,24 +244,36 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       cancelSpeak()
       await speakChain
     }
+    const turn = meta.turnId !== undefined
+      ? { turnId: meta.turnId, signal: responseAbort?.signal }
+      : beginResponseTurn()
     speakChain = Promise.resolve()
-    enqueueSpeak(utterance, meta)
-    return finishSpeakTurn()
+    enqueueSpeak(utterance, { ...meta, turnId: turn.turnId })
+    return finishSpeakTurn(turn.turnId)
   }
 
   function cancelSpeak() {
     if (speakAbort) speakAbort.cancelled = true
+    invalidateResponseTurn()
     tts.cancel?.()
     const flushed = audio.flushPlayback()
     outputLevel = 0
+    playingClause = undefined
     return flushed
   }
 
   function heardOffset() {
-    if (currentSpeakText === '') return 0
-    const elapsed = Math.max(0, clock.now() - speakStartedAt)
-    const byTime = Math.min(currentSpeakText.length, Math.floor(elapsed / config.ttsMsPerChar))
-    return Math.max(spokenChars, byTime)
+    let offset = completedChars
+    if (playingClause) {
+      const duration = Number(playingClause.durationMs)
+      const chars = Math.max(0, playingClause.chars ?? playingClause.text.length)
+      if (Number.isFinite(duration) && duration > 0) {
+        const elapsed = Math.max(0, clock.now() - playingClause.startedAt)
+        const played = Math.min(chars, Math.floor((elapsed / duration) * chars))
+        offset += played
+      }
+    }
+    return Math.max(0, Math.min(currentSpeakText.length, offset))
   }
 
   async function userBargeIn(reason = 'sustained_user_speech') {
@@ -284,22 +337,32 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     const chunker = createStreamChunker()
     let streamed = ''
     speakChain = Promise.resolve()
-    const result = await fastBrain.decide({
-      text,
-      bots,
-      partial: lastPartial,
-      onDelta(delta, assembled) {
-        streamed = assembled
-        emit({ type: 'llm_delta', delta, text: assembled })
-        for (const chunk of chunker.push(delta)) {
-          enqueueSpeak(chunk, { reason: 'llm_stream' })
-        }
-      },
-    })
+    const turn = beginResponseTurn()
+    let result
+    try {
+      result = await fastBrain.decide({
+        text,
+        bots,
+        partial: lastPartial,
+        signal: turn.signal,
+        onDelta(delta, assembled) {
+          if (!responseIsActive(turn.turnId)) return
+          streamed = assembled
+          emit({ type: 'llm_delta', delta, text: assembled })
+          for (const chunk of chunker.push(delta)) {
+            enqueueSpeak(chunk, { reason: 'llm_stream', turnId: turn.turnId })
+          }
+        },
+      })
+    } catch (error) {
+      if (!responseIsActive(turn.turnId) || turn.signal.aborted) return
+      throw error
+    }
     emit({ type: 'fast_brain', result })
+    if (!responseIsActive(turn.turnId)) return
     if (streamed !== '') {
-      for (const chunk of chunker.flush()) enqueueSpeak(chunk, { reason: 'llm_stream' })
-      await finishSpeakTurn()
+      for (const chunk of chunker.flush()) enqueueSpeak(chunk, { reason: 'llm_stream', turnId: turn.turnId })
+      await finishSpeakTurn(turn.turnId)
       return
     }
 
@@ -400,8 +463,9 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
       }
       const finished = asr.finish()
       lastPartial = ''
-      if (finished.final) await handleFinalUtterance(finished.final)
-      else if (machine.state === 'endpointing') setVoiceState('listening', 'empty_final')
+      if (finished.final) {
+        void handleFinalUtterance(finished.final).catch((error) => emit({ type: 'error', message: messageOf(error) }))
+      } else if (machine.state === 'endpointing') setVoiceState('listening', 'empty_final')
     }
 
     publishTelemetry('none')
@@ -519,6 +583,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
     },
     async stop() {
       started = false
+      invalidateResponseTurn()
       cancelSpeak()
       await audio.stop()
       slowBrain?.close?.()

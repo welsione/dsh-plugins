@@ -193,6 +193,81 @@ test('streamed clauses play in FIFO order even when later synthesis finishes fir
   }
 })
 
+test('barge-in during clause 1 after slow synthesis does not count unplayed later clauses', async () => {
+  const clause1 = '你好呀！'
+  const clause2 = '我是 DSH，一个快速响应的语音助手。'
+  const inner = createMockTts({ msPerChar: 40 })
+  const tts = {
+    ...inner,
+    async *stream(text) {
+      await new Promise((resolve) => setTimeout(resolve, 180))
+      yield* inner.stream(text)
+    },
+    cancel() { inner.cancel() },
+  }
+  const { engine, audio, asr } = createTestEngine({ tts, msPerChar: 40 })
+  asr.enqueue('interrupt me')
+  engine.fastBrain.decide = async (input) => {
+    input.onDelta?.(clause1, clause1)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    input.onDelta?.(clause2, clause1 + clause2)
+    return { reply: clause1 + clause2, intent: { kind: 'chat' }, safety: { unsafe: false }, source: 'script' }
+  }
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 10)
+    await silenceFrames(engine, audio, 10)
+    await waitFor(() => engine.events.some((event) => event.type === 'tts_chunk' && String(event.text).includes('你好呀')))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    await speakFrames(engine, audio, 8)
+    const barge = await waitFor(() => engine.events.find((event) => event.type === 'barge_in'))
+    assert.ok(barge.spokenOffset <= clause1.length, 'spokenOffset ' + barge.spokenOffset + ' exceeded clause 1')
+    assert.equal(barge.heardText.includes('我是 DSH'), false)
+    assert.equal(barge.fullText.startsWith(clause1), true)
+    assert.equal(engine.events.some((event) => event.type === 'tts_chunk' && String(event.text).includes('我是 DSH')), false)
+  } finally {
+    await engine.stop()
+  }
+})
+
+test('late LLM deltas after barge-in cannot reopen playback or mutate context', async () => {
+  const { engine, audio, asr } = createTestEngine({ msPerChar: 20 })
+  asr.enqueue('hold the stream')
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  engine.fastBrain.decide = async (input) => {
+    input.onDelta?.('First clause is playing. ', 'First clause is playing. ')
+    await held
+    if (input.signal?.aborted) {
+      input.onDelta?.('Late clause must not play.', 'First clause is playing. Late clause must not play.')
+      return { reply: 'First clause is playing. Late clause must not play.', intent: { kind: 'chat' }, safety: { unsafe: false }, source: 'script' }
+    }
+    input.onDelta?.('Second clause arrives later.', 'First clause is playing. Second clause arrives later.')
+    return { reply: 'First clause is playing. Second clause arrives later.', intent: { kind: 'chat' }, safety: { unsafe: false }, source: 'script' }
+  }
+  await engine.start()
+  try {
+    await speakFrames(engine, audio, 10)
+    await silenceFrames(engine, audio, 10)
+    await waitFor(() => engine.events.some((event) => event.type === 'tts_chunk'))
+    await speakFrames(engine, audio, 8)
+    const barge = await waitFor(() => engine.events.find((event) => event.type === 'barge_in'))
+    const chunksBefore = engine.events.filter((event) => event.type === 'tts_chunk').length
+    const turnsBefore = engine.context.snapshot().turns.map((turn) => ({ ...turn }))
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    const chunksAfter = engine.events.filter((event) => event.type === 'tts_chunk')
+    assert.equal(chunksAfter.length, chunksBefore)
+    assert.equal(chunksAfter.some((event) => String(event.text).includes('Late clause')), false)
+    assert.equal(chunksAfter.some((event) => String(event.text).includes('Second clause')), false)
+    assert.deepEqual(engine.context.snapshot().turns, turnsBefore)
+    assert.equal(engine.context.snapshot().turns.at(-1).text, barge.heardText)
+  } finally {
+    release?.()
+    await engine.stop()
+  }
+})
+
 test('live amplitude telemetry is published for orb clients', async () => {
   const { engine, audio } = createTestEngine()
   await engine.start()

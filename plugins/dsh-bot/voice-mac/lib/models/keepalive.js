@@ -37,6 +37,8 @@ export function createKeepAlive(options) {
   let lastOk = false
   let lastError = ''
   let warmed = false
+  let warmupInflight
+  let startupWarmup
 
   async function beat() {
     if (typeof fetchImpl !== 'function' || !options.baseUrl) return false
@@ -56,26 +58,32 @@ export function createKeepAlive(options) {
 
   async function warmup() {
     if (options.warmup !== true || typeof fetchImpl !== 'function' || !options.baseUrl) return false
+    if (warmupInflight) return warmupInflight
     const url = options.baseUrl.replace(/\/+$/u, '') + '/chat/completions'
-    try {
-      const response = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...(options.headers ?? {}) },
-        body: JSON.stringify({
-          model: options.model || 'local',
-          stream: false,
-          max_tokens: 1,
-          messages: [{ role: 'user', content: 'ping' }],
-        }),
-      })
-      warmed = response.ok
-      if (response.ok) warmups += 1
-      if (!response.ok) lastError = 'warmup status ' + response.status
-      return response.ok
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error)
-      return false
-    }
+    warmupInflight = (async () => {
+      try {
+        const response = await fetchImpl(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(options.headers ?? {}) },
+          body: JSON.stringify({
+            model: options.model || 'local',
+            stream: false,
+            max_tokens: 1,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
+        })
+        warmed = response.ok
+        if (response.ok) warmups += 1
+        if (!response.ok) lastError = 'warmup status ' + response.status
+        return response.ok
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error)
+        return false
+      } finally {
+        warmupInflight = undefined
+      }
+    })()
+    return warmupInflight
   }
 
   return {
@@ -84,7 +92,7 @@ export function createKeepAlive(options) {
     start() {
       if (timer !== undefined) return
       void beat()
-      if (options.warmup === true) void warmup()
+      if (options.warmup === true) startupWarmup = warmup()
       timer = setIntervalImpl(() => { void beat() }, intervalMs)
       if (typeof timer?.unref === 'function') timer.unref()
       if (options.warmup === true) {
@@ -95,7 +103,7 @@ export function createKeepAlive(options) {
     async startAndWait() {
       this.start()
       await beat()
-      if (options.warmup === true) await warmup()
+      if (startupWarmup) await startupWarmup
     },
     stop() {
       if (timer !== undefined) clearIntervalImpl(timer)

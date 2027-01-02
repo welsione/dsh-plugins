@@ -26,6 +26,8 @@
 - Voice capture keeps a pre-roll ring buffer so ASR receives the opening syllables.
 - Streamed TTS clauses play through one ordered turn queue and record the full assistant reply.
 - Splash keep-alive periodically sends a 1-token inference request; `/v1/models` stays a cheap health probe.
+- Barge-in `spokenOffset` follows actual clause playback, and late LLM deltas cannot restart a cancelled turn.
+- Startup Splash warmup runs once even if keep-alive start is awaited.
 
 ### Fixed
 
