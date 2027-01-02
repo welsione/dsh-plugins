@@ -1,0 +1,5 @@
+orb-mac/.build/
+orb-mac/.swiftpm/
+orb-mac/.build
+**/.build/
+**/.swiftpm/

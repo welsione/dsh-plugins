@@ -26,6 +26,7 @@
     ├── dsh-model-router/             # 统一模型路由（@welsione/dsh-model-router）
     ├── dsh-mmx-bridge/               # MiniMax 多模态桥接（dsh-mmx-bridge）
     ├── dsh-sidechat-pro/             # 旁侧对话与 Agent 群聊
+    ├── dsh-bot/                      # Bot 总机与可选悬浮球
     └── ...                           # 更多类型插件持续合入
 ```
 

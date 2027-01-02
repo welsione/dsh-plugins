@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" role="img" aria-label="dsh-bot switchboard">
+  <rect width="960" height="240" rx="24" fill="#0B1220"/>
+  <circle cx="160" cy="120" r="54" fill="#4D6BFE"/>
+  <circle cx="160" cy="120" r="72" fill="none" stroke="#8FB1FF" stroke-width="3"/>
+  <circle cx="340" cy="120" r="28" fill="#22C55E"/>
+  <circle cx="420" cy="120" r="28" fill="#F59E0B"/>
+  <circle cx="500" cy="120" r="28" fill="#A855F7"/>
+  <text x="580" y="112" fill="#E8F1FF" font-family="system-ui,sans-serif" font-size="28" font-weight="700">dsh-bot</text>
+  <text x="580" y="148" fill="#9BB0D0" font-family="system-ui,sans-serif" font-size="16">Root and workspace Bots · text switchboard · optional orb</text>
+</svg>

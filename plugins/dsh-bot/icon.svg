@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="dsh-bot">
+  <g transform="translate(2.52 2.52) scale(0.86)">
+    <defs>
+      <radialGradient id="bot-orb" cx="35%" cy="30%" r="70%">
+        <stop offset="0" stop-color="#E8F1FF"/>
+        <stop offset="0.45" stop-color="#4D6BFE"/>
+        <stop offset="1" stop-color="#1E3A8A"/>
+      </radialGradient>
+    </defs>
+    <circle cx="18" cy="18" r="11.5" fill="url(#bot-orb)"/>
+    <circle cx="18" cy="18" r="14.2" fill="none" stroke="#8FB1FF" stroke-width="1.6" opacity="0.85"/>
+    <circle cx="13.2" cy="13.4" r="2.1" fill="#FFFFFF" opacity="0.85"/>
+  </g>
+</svg>

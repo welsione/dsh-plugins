@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSH Bot Orb Preview</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #070b14; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    details {
+      position: fixed; right: 12px; bottom: 12px; max-width: 360px;
+      color: #dbe4ff; font: 12px/1.4 ui-sans-serif, system-ui, sans-serif;
+      background: rgba(8, 12, 24, 0.72); border-radius: 12px; padding: 6px 10px;
+    }
+    details:not([open]) { width: 18px; height: 18px; padding: 0; overflow: hidden; opacity: 0.18; }
+    details:not([open]) summary { color: transparent; }
+    summary { cursor: pointer; }
+    button, select, input { font: inherit; margin: 4px 4px 0 0; }
+    pre { white-space: pre-wrap; max-height: 140px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <canvas id="orb"></canvas>
+  <details>
+    <summary>dev</summary>
+    <div>
+      <button id="connect">Connect</button>
+      <button id="root">Root</button>
+      <select id="bots"></select>
+      <button id="send">Test input</button>
+      <button id="barge">Barge in</button>
+      <button id="approve">Approve</button>
+      <button id="reject">Reject</button>
+      <select id="simulate">
+        <option>idle</option><option>listening</option><option>thinking</option>
+        <option>working</option><option>speaking</option><option>confirming</option>
+      </select>
+      <input id="amp" type="range" min="0.1" max="1" step="0.05" value="0.35" />
+      <pre id="log"></pre>
+    </div>
+  </details>
+  <script>
+    const canvas = document.getElementById('orb');
+    const ctx = canvas.getContext('2d');
+    const state = {
+      orb: 'idle', color: '#4D6BFE', tier: 'root', amplitude: 0.35,
+      pending: null, bots: [], log: ''
+    };
+    let ws;
+
+    function resize() {
+      canvas.width = innerWidth * devicePixelRatio;
+      canvas.height = innerHeight * devicePixelRatio;
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    function hexToRgb(hex) {
+      const n = hex.replace('#', '');
+      return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)];
+    }
+
+    function draw(t) {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const [r, g, b] = hexToRgb(state.color);
+      const base = Math.min(w, h) * 0.12;
+      const breath = 1 + 0.045 * Math.sin(t / 700);
+      const listen = state.orb === 'listening' ? 0.86 + 0.08 * Math.sin(t / 80) * state.amplitude : 1;
+      const speak = state.orb === 'speaking' ? 1 + 0.08 * Math.sin(t / 90) : 1;
+      const radius = base * breath * listen * speak;
+      const aura = state.orb === 'confirming' ? [245, 158, 11] : [r, g, b];
+      const glow = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 2.2);
+      glow.addColorStop(0, `rgba(${aura[0]},${aura[1]},${aura[2]},0.45)`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(cx, cy, radius * 2.2, 0, Math.PI * 2); ctx.fill();
+
+      if (state.orb === 'thinking' || state.orb === 'working') {
+        for (let i = 0; i < 3; i++) {
+          const a = t / (state.orb === 'working' ? 280 : 420) + i * Math.PI * 2 / 3;
+          ctx.fillStyle = `rgba(${r},${g},${b},0.95)`;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * radius * 1.55, cy + Math.sin(a) * radius * 1.55, radius * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (state.orb === 'listening') {
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = `rgba(${r},${g},${b},${0.35 - i * 0.08})`;
+          ctx.lineWidth = 2 * devicePixelRatio;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius * (1.2 + i * 0.18) * listen, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      const confirming = state.orb === 'confirming';
+      const coreRgb = confirming ? [245, 158, 11] : [r, g, b];
+      const pulse = confirming ? 0.72 + 0.28 * Math.sin(t / 140) : 1;
+      const core = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, 2, cx, cy, radius);
+      core.addColorStop(0, '#ffffff');
+      core.addColorStop(0.45, `rgb(${coreRgb[0]},${coreRgb[1]},${coreRgb[2]})`);
+      core.addColorStop(1, `rgba(${coreRgb[0]},${coreRgb[1]},${coreRgb[2]},${0.8 * pulse})`);
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill();
+      if (state.tier === 'root' || confirming) {
+        ctx.strokeStyle = confirming ? `rgba(245,158,11,${0.55 + 0.4 * pulse})` : `rgba(${r},${g},${b},0.75)`;
+        ctx.lineWidth = (confirming ? 3.2 : 2) * devicePixelRatio;
+        ctx.beginPath(); ctx.arc(cx, cy, radius * 1.2, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - radius * 0.22);
+        ctx.lineTo(cx + radius * 0.22, cy);
+        ctx.lineTo(cx, cy + radius * 0.22);
+        ctx.lineTo(cx - radius * 0.22, cy);
+        ctx.closePath(); ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+
+    function log(text) {
+      state.log = text;
+      document.getElementById('log').textContent = text;
+    }
+    function send(payload) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
+    }
+    function applyBot(bot) {
+      if (!bot) return;
+      state.color = bot.themeColor || state.color;
+      state.tier = bot.tier || state.tier;
+    }
+    async function connect() {
+      if (ws) ws.close();
+      const session = await fetch('/api/dsh-bot/session').then((res) => res.json());
+      if (!session.ok || !session.token) { log(session.error?.message || 'local token unavailable'); return; }
+      ws = new WebSocket('ws://' + location.host + '/?token=' + encodeURIComponent(session.token));
+      ws.onopen = () => { log('connected'); send({ type: 'status' }); };
+      ws.onclose = () => log('disconnected');
+      ws.onmessage = (event) => {
+        log(event.data);
+        const msg = JSON.parse(event.data);
+        if (msg.state) state.orb = msg.state;
+        if (msg.bot) applyBot(msg.bot);
+        if (msg.status) {
+          if (msg.status.state) state.orb = msg.status.state;
+          applyBot(msg.status.activeBot);
+          state.bots = msg.status.bots || [];
+          const select = document.getElementById('bots');
+          select.innerHTML = state.bots.map((bot) => `<option value="${bot.id}">${bot.name}</option>`).join('');
+          if (msg.status.activeBot?.id) select.value = msg.status.activeBot.id;
+          const pending = (msg.status.pendingConfirmations || [])[0];
+          state.pending = pending || null;
+        }
+        if (msg.type === 'confirm_request') {
+          state.pending = msg.confirmation;
+          state.orb = 'confirming';
+        }
+        if (msg.type === 'confirm_resolved') state.pending = null;
+      };
+    }
+    document.getElementById('connect').onclick = connect;
+    document.getElementById('root').onclick = () => send({ type: 'return_root' });
+    document.getElementById('bots').onchange = (event) => send({ type: 'switch_bot', target: event.target.value });
+    document.getElementById('send').onclick = () => send({ type: 'user_input', text: 'Hello from orb preview', source: 'text' });
+    document.getElementById('barge').onclick = () => send({ type: 'barge_in' });
+    document.getElementById('approve').onclick = () => state.pending && send({ type: 'confirm_action', id: state.pending.id, decision: 'approve' });
+    document.getElementById('reject').onclick = () => state.pending && send({ type: 'confirm_action', id: state.pending.id, decision: 'reject' });
+    document.getElementById('simulate').onchange = (event) => { state.orb = event.target.value; };
+    document.getElementById('amp').oninput = (event) => { state.amplitude = Number(event.target.value); };
+    canvas.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      document.querySelector('details').open = true;
+    });
+    connect();
+  </script>
+</body>
+</html>

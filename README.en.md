@@ -38,6 +38,7 @@
 | <img src="plugins/dsh-mmx-bridge/icon.svg" width="28" height="28" align="center" alt=""> [dsh-mmx-bridge](plugins/dsh-mmx-bridge/README.en.md) | `1.0.10` | Multimodal bridge | One `mmx_bridge` tool for MiniMax modalities: vision, image generation, video, speech, music, covers, web search and quota checks |
 | <img src="plugins/dsh-sidechat-pro/icon.svg" width="28" height="28" align="center" alt=""> [dsh-sidechat-pro](plugins/dsh-sidechat-pro/README.md) | `0.2.0` | Side chat | Native side chat in the right sidebar: automatic direct/group switching, `@member` and `@main` routing, a read-only main-conversation snapshot, and send-to-main replies |
 | <img src="plugins/dsh-subagent-suite/icon.svg" width="28" height="28" align="center" alt=""> [dsh-subagent-suite](plugins/dsh-subagent-suite/README.md) | `0.1.0` | Subagent suite | One installation for the Codex / Antigravity / Pi / ZCode providers and `delegate` routing; providers are off by default, with one unified settings page |
+| <img src="plugins/dsh-bot/icon.svg" width="28" height="28" align="center" alt=""> [dsh-bot](plugins/dsh-bot/README.md) | `0.1.0` | Bot switchboard | First-class root and workspace Bots: text chat and switching, async delegation, safety confirmation, local WebSocket, sidebar orb panel, optional Mac orb |
 
 Every plugin ships a bilingual README; switch languages from the top of each document. Compatibility, configuration, permissions, uninstall steps and troubleshooting live in those READMEs. Everything under `plugins/*` is automatically covered by `npm test` and the DSH auto-upgrade workflow.
 
@@ -48,6 +49,7 @@ Every plugin ships a bilingual README; switch languages from the top of each doc
 - **You want one model ID to fail over across providers** → `dsh-model-router`.
 - **You want a text-only model to see, draw, speak or generate video** → `dsh-mmx-bridge`.
 - **You want a native side chat, or a multi-agent group chat with `@` routing** → `dsh-sidechat-pro`.
+- **You want a root / workspace Bot switchboard, or an optional floating orb** → `dsh-bot`.
 
 > `dsh-sidechat-pro` discovers providers dynamically through `ctx.subagents`, so it works with the standalone subagent plugins or with `dsh-subagent-suite`.
 

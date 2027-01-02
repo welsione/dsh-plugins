@@ -38,6 +38,7 @@
 | <img src="plugins/dsh-mmx-bridge/icon.svg" width="28" height="28" align="center" alt=""> [dsh-mmx-bridge](plugins/dsh-mmx-bridge/README.md) | `1.0.10` | 多模态桥接 | 一个 `mmx_bridge` 工具覆盖 MiniMax 多模态：看图、画图、视频、语音、音乐、翻唱、搜索与额度查询 |
 | <img src="plugins/dsh-sidechat-pro/icon.svg" width="28" height="28" align="center" alt=""> [dsh-sidechat-pro](plugins/dsh-sidechat-pro/README.zh.md) | `0.2.0` | 旁侧对话 | 右侧栏「旁侧对话」：侧聊专用 Composer 支持 @ 调用私有 ACP 子 Agent（pi/codex/zcode/agy）或主会话、$ 文件候选，回答汇总到同一条侧聊，可发送到主对话 |
 | <img src="plugins/dsh-subagent-suite/icon.svg" width="28" height="28" align="center" alt=""> [dsh-subagent-suite](plugins/dsh-subagent-suite/README.zh.md) | `0.1.0` | 子智能体套件 | 一次安装管理 Codex / Antigravity / Pi / ZCode Provider 与 `delegate` 路由；Provider 默认关闭，提供统一设置页 |
+| <img src="plugins/dsh-bot/icon.svg" width="28" height="28" align="center" alt=""> [dsh-bot](plugins/dsh-bot/README.zh.md) | `0.1.0` | Bot 总机 | 一等公民 Root / 工作区 Bot：文本对话与切换、异步委派、安全确认、本地 WebSocket；右侧栏光球面与可选 Mac 悬浮球 |
 
 每个插件都附带双语 README，可通过顶部的语言开关切换。兼容性、配置、权限、卸载与故障排查见各自 README；`plugins/*` 下的每个插件都会自动纳入 `npm test` 与 DSH 自动升级流程。
 
@@ -48,6 +49,7 @@
 - **想让同一个模型 ID 在多家供应商之间自动切换** → `dsh-model-router`。
 - **想让纯文本模型看图、画图、说话、做视频** → `dsh-mmx-bridge`。
 - **想在主对话旁开一个原生侧聊，或用 `@` 组织多 Agent 群聊** → `dsh-sidechat-pro`。
+- **想用 Root / 工作区 Bot 做文本总机，或接悬浮球** → `dsh-bot`。
 
 > `dsh-sidechat-pro` 在辅助会话中内置私有 ACP 参与者（pi/codex/zcode/agy），同时仍通过 `ctx.subagents` 动态发现其他兼容的一次性直连 Provider；主对话的 ACP 不可见。
 
