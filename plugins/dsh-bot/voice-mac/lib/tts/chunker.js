@@ -30,6 +30,22 @@ export function chunkUtterance(text) {
 }
 
 /**
+ * Split a long first clause so macOS `say` can start synthesizing sooner.
+ * @param {string} text
+ * @param {number} [leadChars]
+ * @returns {string[]}
+ */
+export function chunkUtteranceForSay(text, leadChars = 12) {
+  const chunks = chunkUtterance(text)
+  if (chunks.length === 0) return chunks
+  const first = chunks[0]
+  if (first.trim().length <= leadChars) return chunks
+  const lead = first.slice(0, leadChars)
+  const rest = first.slice(leadChars)
+  return [lead, rest, ...chunks.slice(1)].filter((part) => part !== '')
+}
+
+/**
  * Incremental chunker for streaming LLM tokens.
  */
 export function createStreamChunker() {

@@ -9,13 +9,22 @@ import { VoiceError } from '../errors.js'
 import { detectBotIntent, detectSafetyPartial } from './router.js'
 
 /**
+ * @param {unknown} payload
+ * @returns {string[]}
+ */
+export function listServedModelIds(payload) {
+  const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : []
+  return rows.map((row) => (typeof row === 'string' ? row : row?.id)).filter((id) => typeof id === 'string' && id !== '')
+}
+
+/**
  * Prefer `local`, otherwise the first served model id.
+ * Used only when the caller did not name a model.
  * @param {unknown} payload
  * @returns {string | undefined}
  */
 export function pickServedModelId(payload) {
-  const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : []
-  const ids = rows.map((row) => (typeof row === 'string' ? row : row?.id)).filter((id) => typeof id === 'string' && id !== '')
+  const ids = listServedModelIds(payload)
   if (ids.includes('local')) return 'local'
   return ids[0]
 }
@@ -24,14 +33,26 @@ export function pickServedModelId(payload) {
  * @param {string} endpoint
  * @param {typeof fetch} fetchImpl
  * @param {Record<string, string>} headers
+ * @returns {Promise<string[]>}
  */
-export async function resolveServedModelId(endpoint, fetchImpl, headers = {}) {
-  if (endpoint === '' || typeof fetchImpl !== 'function') return undefined
+export async function listServedModels(endpoint, fetchImpl, headers = {}) {
+  if (endpoint === '' || typeof fetchImpl !== 'function') return []
   const response = await fetchImpl(endpoint.replace(/\/+$/u, '') + '/models', { method: 'GET', headers })
   if (!response.ok) {
     throw new VoiceError('FAST_BRAIN_MODELS', 'fast brain /v1/models failed with HTTP ' + response.status)
   }
-  return pickServedModelId(await response.json())
+  return listServedModelIds(await response.json())
+}
+
+/**
+ * @param {string} endpoint
+ * @param {typeof fetch} fetchImpl
+ * @param {Record<string, string>} headers
+ */
+export async function resolveServedModelId(endpoint, fetchImpl, headers = {}) {
+  const ids = await listServedModels(endpoint, fetchImpl, headers)
+  if (ids.includes('local')) return 'local'
+  return ids[0]
 }
 
 async function* iterateSse(response) {
@@ -70,7 +91,8 @@ async function* iterateSse(response) {
  */
 export function createFastBrain(options = {}) {
   const endpoint = String(options.endpoint || '').replace(/\/+$/u, '')
-  let model = options.model || 'local'
+  const requestedModel = options.model === undefined || options.model === null ? '' : String(options.model).trim()
+  let model = requestedModel
   const apiKey = options.apiKey || ''
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
   const mock = options.provider === 'mock' || options.profileId === 'mock'
@@ -84,12 +106,29 @@ export function createFastBrain(options = {}) {
 
   async function ensureModel() {
     if (mock || endpoint === '') return model
+    let ids
     try {
-      const served = await resolveServedModelId(endpoint, fetchImpl, headers())
-      if (typeof served === 'string' && served !== '') model = served
+      ids = await listServedModels(endpoint, fetchImpl, headers())
     } catch (error) {
       if (failClosed) throw error
+      return model
     }
+    const auto = requestedModel === '' || requestedModel === 'auto'
+    if (auto) {
+      const picked = ids.includes('local') ? 'local' : ids[0]
+      if (typeof picked !== 'string' || picked === '') {
+        throw new VoiceError('FAST_BRAIN_MODEL', 'fast brain /v1/models returned no model ids')
+      }
+      model = picked
+      return model
+    }
+    if (!ids.includes(requestedModel)) {
+      throw new VoiceError(
+        'FAST_BRAIN_MODEL',
+        'fast brain model ' + requestedModel + ' is not served; available: ' + (ids.join(', ') || '(none)'),
+      )
+    }
+    model = requestedModel
     return model
   }
 

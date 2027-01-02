@@ -77,11 +77,16 @@ npm test --workspace dsh-bot
 
 Phase 1 tests stay in `plugins/dsh-bot/test`. Phase 2 tests live in `voice-mac/test` and cover the duplex state machine, AEC, cough filtering, barge-in truncation, AI interrupt, TTS cancellation, authenticated bridge round-trip, amplitude forwarding, and the doctor command.
 
+`macos-say` still synthesizes a real WAV before the duplex engine can play it. The first clause is split to about 12 characters so synthesis starts sooner, and cancel still kills the `say` process. First-chunk latency on Mac Studio was ~720 ms for a full clause; a shorter lead-in should reduce that, but `say` itself may still miss the 150 ms barge-in budget. Cancellation must stay under that budget.
+
 ## Hardware still to verify on Mac Studio
 
+- Native helper 3-channel voice-processing downmix produces non-zero mic PCM, and silent conversion fails loudly
+- Sherpa Paraformer / SenseVoice transcription once `sherpa_onnx` or a sherpa CLI is installed; Whisper only with a ggml model
+- Explicit served model ids, and fail-closed errors for unknown ids
+- `macos-say` first-chunk latency after the shorter lead-in
 - Real microphone/speaker AEC with AVAudioEngine voice processing
 - MLX / local LLM first-token latency
-- Sherpa-ONNX or FunASR streaming partials on device
 - Kokoro / CosyVoice / Sherpa TTS playback
 - LiveKit loopback room, if used
 - Orb amplitude under live speech

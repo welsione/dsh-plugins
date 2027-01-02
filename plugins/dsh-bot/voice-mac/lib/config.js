@@ -121,7 +121,7 @@ export function resolveVoiceConfig(raw = {}) {
     sherpaParaformerDir: String(input.sherpaParaformerDir || process.env.SHERPA_PARAFORMER_DIR || ''),
     sherpaSensevoiceDir: String(input.sherpaSensevoiceDir || process.env.SHERPA_SENSEVOICE_DIR || ''),
     whisperBin: String(input.whisperBin || process.env.WHISPER_BIN || ''),
-    whisperModel: String(input.whisperModel || 'base'),
+    whisperModel: String(input.whisperModel || process.env.WHISPER_MODEL || ''),
     asrEndpoint: String(input.asrEndpoint || process.env.DSH_VOICE_ASR || ''),
     ttsEndpoint: String(input.ttsEndpoint || process.env.DSH_VOICE_TTS || ''),
     ttsModel: String(input.ttsModel || 'tts-1'),

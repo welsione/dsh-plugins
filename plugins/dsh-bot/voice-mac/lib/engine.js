@@ -46,6 +46,7 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   const llmRegistry = overrides.llmRegistry ?? createFastBrainRegistry({
     profiles: config.llmProfiles,
     active: config.fastBrainProfile,
+    model: config.fastBrainModel,
     replyFor: overrides.replyFor,
     fetchImpl: overrides.fetchImpl,
   })
@@ -291,6 +292,9 @@ export function createVoiceEngine(raw = {}, overrides = {}) {
   }
 
   async function onCapture(frame) {
+    if (typeof audio.captureError === 'function' && audio.captureError()) {
+      throw new VoiceError('AUDIO_CAPTURE_SILENT', audio.captureError())
+    }
     if (!started || !uplinkActive) return
     const cancelled = aec.process(frame)
     const vadFrame = cancelled.echoLikely && cancelled.residualLevel < 0.08 ? cancelled.frame : cancelled.frame

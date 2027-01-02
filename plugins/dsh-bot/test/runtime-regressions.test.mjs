@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolveConfig } from '../lib/config.js'
 import { createBotHost } from '../lib/host.js'
@@ -70,18 +71,33 @@ test('local host port collision falls back and plugin apply still registers tool
 })
 
 test('npm pack dry-run excludes orb build artifacts', () => {
-  const output = execFileSync('npm', ['pack', '--workspace', 'dsh-bot', '--dry-run'], {
-    cwd: new URL('../../..', import.meta.url),
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  const listing = execFileSync('npm', ['pack', '--workspace', 'dsh-bot', '--dry-run', '--json'], {
-    cwd: new URL('../../..', import.meta.url),
-    encoding: 'utf8',
-  })
-  assert.equal(output.includes('orb-mac/.build'), false)
-  assert.equal(listing.includes('orb-mac/.build'), false)
-  assert.equal(listing.includes('.build/'), false)
-  assert.match(listing, /orb-mac\/Package\.swift/)
-  assert.match(listing, /orb-mac\/Sources\/DSHOrb\//)
+  const root = new URL('../', import.meta.url)
+  const orbBuild = new URL('../orb-mac/.build/release/DSHOrb-pack-bait', import.meta.url)
+  const audioBuild = new URL('../voice-mac/native/macos-audio/.build/release/macos-audio-pack-bait', import.meta.url)
+  mkdirSync(new URL('../orb-mac/.build/release/', import.meta.url), { recursive: true })
+  mkdirSync(new URL('../voice-mac/native/macos-audio/.build/release/', import.meta.url), { recursive: true })
+  writeFileSync(orbBuild, 'bait')
+  writeFileSync(audioBuild, 'bait')
+  try {
+    const output = execFileSync('npm', ['pack', '--workspace', 'dsh-bot', '--dry-run'], {
+      cwd: new URL('../../..', import.meta.url),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const listing = execFileSync('npm', ['pack', '--workspace', 'dsh-bot', '--dry-run', '--json'], {
+      cwd: new URL('../../..', import.meta.url),
+      encoding: 'utf8',
+    })
+    assert.equal(output.includes('orb-mac/.build'), false)
+    assert.equal(listing.includes('orb-mac/.build'), false)
+    assert.equal(listing.includes('macos-audio/.build'), false)
+    assert.equal(listing.includes('.build/'), false)
+    assert.match(listing, /orb-mac\/Package\.swift/)
+    assert.match(listing, /orb-mac\/Sources\/DSHOrb\//)
+    assert.match(listing, /voice-mac\/native\/macos-audio\/Package\.swift/)
+    void root
+  } finally {
+    rmSync(new URL('../orb-mac/.build/', import.meta.url), { recursive: true, force: true })
+    rmSync(new URL('../voice-mac/native/macos-audio/.build/', import.meta.url), { recursive: true, force: true })
+  }
 })

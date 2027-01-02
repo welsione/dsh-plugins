@@ -20,10 +20,11 @@ import { createFastBrain } from './fast.js'
 export function createFastBrainRegistry(options = {}) {
   const profiles = resolveLlmProfiles(options.profiles)
   let activeId = options.active && profiles[options.active] ? options.active : (profiles.mock ? 'mock' : Object.keys(profiles)[0])
+  const initialModel = typeof options.model === 'string' ? options.model.trim() : ''
   let keepAlive
-  let brain = build(activeId)
+  let brain = build(activeId, true)
 
-  function build(id) {
+  function build(id, useOverride = false) {
     const profile = requireProfile(profiles, id)
     keepAlive?.stop()
     keepAlive = undefined
@@ -39,9 +40,10 @@ export function createFastBrainRegistry(options = {}) {
         fetchImpl: options.fetchImpl,
       })
     }
+    const model = useOverride && initialModel !== '' ? initialModel : profile.model
     return createFastBrain({
       endpoint: profile.baseUrl,
-      model: profile.model,
+      model,
       apiKey: resolveApiKey(profile, options.env),
       headers: profile.headers,
       params: profile.params,

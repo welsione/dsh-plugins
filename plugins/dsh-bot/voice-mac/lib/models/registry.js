@@ -6,6 +6,7 @@
 
 import { createMockAsr } from '../asr/mock.js'
 import { createOpenaiAsr, createParaformerAsr, createSenseVoiceAsr, createWhisperAsr } from '../asr/providers.js'
+import { findModelDir } from '../asr/runtime.js'
 import { VoiceError } from '../errors.js'
 import { createMockTts } from '../tts/mock.js'
 import {
@@ -25,15 +26,24 @@ export function createAsrRegistry(config) {
   let activeId = config.asrAdapter === 'auto' ? 'mock' : config.asrAdapter
   let adapter = buildAsr(activeId, config)
 
+  function modelRoots(cfg) {
+    return [cfg.modelsDir, process.env.VOICE_MODELS_DIR, '/Volumes/Data/models'].filter((dir) => typeof dir === 'string' && dir !== '')
+  }
+
   function buildAsr(id, cfg) {
     if (id === 'mock' || id === 'auto') return createMockAsr({ partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     if (id === 'sherpa-onnx-paraformer' || id === 'sherpa') {
-      return createParaformerAsr({ modelDir: cfg.sherpaParaformerDir || cfg.sherpaModelDir, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+      const modelDir = cfg.sherpaParaformerDir || cfg.sherpaModelDir || findModelDir(modelRoots(cfg), /paraformer/i)
+      return createParaformerAsr({ modelDir, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     }
     if (id === 'sherpa-onnx-sensevoice') {
-      return createSenseVoiceAsr({ modelDir: cfg.sherpaSensevoiceDir || cfg.sherpaModelDir, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+      const modelDir = cfg.sherpaSensevoiceDir || cfg.sherpaModelDir || findModelDir(modelRoots(cfg), /sensevoice|sense-voice/i)
+      return createSenseVoiceAsr({ modelDir, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     }
-    if (id === 'whisper') return createWhisperAsr({ binary: cfg.whisperBin, model: cfg.whisperModel, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+    if (id === 'whisper') {
+      const model = cfg.whisperModel || findModelDir(modelRoots(cfg), /whisper/i)
+      return createWhisperAsr({ binary: cfg.whisperBin, model, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
+    }
     if (id === 'openai-compatible') return createOpenaiAsr({ endpoint: cfg.asrEndpoint, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     if (id === 'funasr') return createOpenaiAsr({ endpoint: cfg.funasrEndpoint, partialMs: cfg.asrPartialMs, frameMs: cfg.frameMs })
     throw new VoiceError('MODEL_NOT_FOUND', 'unknown ASR provider: ' + id)

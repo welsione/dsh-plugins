@@ -4,25 +4,16 @@
  * @module dsh-bot/voice-mac/asr/providers
  */
 
-import { spawn, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pcmToWav } from '../pcm.js'
 import { createMockAsr } from './mock.js'
+import { inspectSherpaModel, inspectWhisperModel, probeSherpaRuntime, probeWhisperRuntime } from './runtime.js'
 
 const WORKERS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'workers')
-
-function binaryExists(name) {
-  if (typeof name !== 'string' || name.trim() === '') return false
-  const result = spawnSync(name, ['--help'], { encoding: 'utf8' })
-  return result.error === undefined
-}
-
-function pythonImport(name) {
-  const result = spawnSync('python3', ['-c', 'import ' + name], { encoding: 'utf8' })
-  return result.error === undefined && result.status === 0
-}
 
 function wrapUnavailable(kind, options, detail) {
   const fallback = createMockAsr(options)
@@ -36,73 +27,115 @@ function wrapUnavailable(kind, options, detail) {
   }
 }
 
+function transcribeSherpaCli(runtime, kind, modelDir, wavPath) {
+  const model = inspectSherpaModel(modelDir, kind)
+  if (!model.ok) return ''
+  const binary = runtime.binary ?? 'sherpa-onnx-offline'
+  const args = ['--tokens=' + model.tokens]
+  if (kind === 'sensevoice') args.push('--sense-voice-model=' + model.model)
+  else if (model.encoder && model.decoder) {
+    args.push('--paraformer-encoder=' + model.encoder, '--paraformer-decoder=' + model.decoder)
+  } else if (model.model) {
+    args.push('--paraformer=' + model.model)
+  }
+  args.push(wavPath)
+  const result = spawnSync(binary, args, { encoding: 'utf8' })
+  const text = String(result.stdout || '')
+  const match = text.match(/"text"\s*:\s*"([^"]*)"/) || text.match(/^\s*(.+)$/m)
+  return (match?.[1] ?? text).replace(/^\s+|\s+$/g, '')
+}
+
+function createSherpaCliAsr(kind, options, runtime) {
+  const modelDir = options.modelDir ?? ''
+  const chunks = []
+  let partial = ''
+  return {
+    kind,
+    available: true,
+    provider: kind,
+    modelDir,
+    runtime: runtime.kind,
+    startUtterance() { chunks.length = 0; partial = '' },
+    writePcm(frame) { chunks.push(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)) },
+    accept() { return { partial, final: '', events: [] } },
+    finish() {
+      const pcm = Buffer.concat(chunks)
+      const dir = mkdtempSync(join(tmpdir(), 'dsh-sherpa-'))
+      const wav = join(dir, 'utt.wav')
+      try {
+        writeFileSync(wav, pcmToWav(pcm))
+        const workerKind = kind.includes('sensevoice') ? 'sensevoice' : 'paraformer'
+        const text = transcribeSherpaCli(runtime, workerKind, modelDir, wav)
+        chunks.length = 0
+        return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    reset() { chunks.length = 0; partial = '' },
+    enqueue() {},
+    snapshot() { return { bytes: chunks.reduce((n, c) => n + c.length, 0) } },
+  }
+}
+
 function createSherpaWorkerAsr(kind, options) {
   const modelDir = options.modelDir ?? ''
-  if (modelDir === '' || !existsSync(modelDir)) {
-    return wrapUnavailable(kind, options, 'model directory missing')
-  }
-  if (!pythonImport('sherpa_onnx')) {
-    return wrapUnavailable(kind, options, 'Python package sherpa_onnx is not installed')
-  }
-  let child
-  let partial = ''
-  let finalText = ''
-  let pending = ''
   const workerKind = kind.includes('sensevoice') ? 'sensevoice' : 'paraformer'
+  const model = inspectSherpaModel(modelDir, workerKind)
+  if (!model.ok) return wrapUnavailable(kind, options, model.detail)
+  const runtime = probeSherpaRuntime()
+  if (!runtime.available) return wrapUnavailable(kind, options, runtime.detail)
+  if (runtime.kind === 'cli') return createSherpaCliAsr(kind, options, runtime)
 
-  function ensure() {
-    if (child) return
-    child = spawn('python3', [join(WORKERS, 'sherpa_stream.py')], { stdio: ['pipe', 'pipe', 'pipe'] })
-    child.stdout.on('data', (chunk) => {
-      pending += String(chunk)
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) {
-        if (line.trim() === '') continue
-        try {
-          const payload = JSON.parse(line)
-          if (typeof payload.partial === 'string') partial = payload.partial
-          if (typeof payload.final === 'string') finalText = payload.final
-        } catch { /* ignore malformed worker lines */ }
-      }
-    })
-    child.stdin.write('START ' + workerKind + ' ' + modelDir + '\n')
-  }
+  const chunks = []
+  let partial = ''
 
   return {
     kind,
     available: true,
     provider: kind,
     modelDir,
+    runtime: 'python',
     startUtterance() {
+      chunks.length = 0
       partial = ''
-      finalText = ''
-      ensure()
     },
     writePcm(frame) {
-      ensure()
-      const bytes = Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)
-      child.stdin.write('PCM ' + bytes.length + '\n')
-      child.stdin.write(bytes)
+      chunks.push(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength))
     },
     accept() {
       return { partial, final: '', events: partial === '' ? [] : [{ type: 'partial', text: partial }] }
     },
     finish() {
-      try { child?.stdin?.write('END\n') } catch { /* worker may have exited */ }
-      const text = finalText || partial
-      partial = ''
-      return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
+      const dir = mkdtempSync(join(tmpdir(), 'dsh-sherpa-'))
+      const wav = join(dir, 'utt.wav')
+      try {
+        writeFileSync(wav, pcmToWav(Buffer.concat(chunks)))
+        const result = spawnSync('python3', [join(WORKERS, 'sherpa_stream.py'), '--once', workerKind, modelDir, wav], {
+          encoding: 'utf8',
+        })
+        let text = ''
+        for (const line of String(result.stdout || '').split('\n')) {
+          if (line.trim() === '') continue
+          try {
+            const payload = JSON.parse(line)
+            if (typeof payload.final === 'string') text = payload.final
+            if (typeof payload.error === 'string' && text === '') text = ''
+          } catch { /* ignore malformed worker lines */ }
+        }
+        chunks.length = 0
+        partial = ''
+        return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     },
     reset() {
-      try { child?.stdin?.write('QUIT\n') } catch { /* ignore */ }
-      child?.kill('SIGTERM')
-      child = undefined
+      chunks.length = 0
       partial = ''
-      finalText = ''
     },
     enqueue() {},
-    snapshot() { return { partial, finalText, running: child !== undefined } },
+    snapshot() { return { bytes: chunks.reduce((n, c) => n + c.length, 0) } },
   }
 }
 
@@ -114,12 +147,27 @@ export function createSenseVoiceAsr(options = {}) {
   return createSherpaWorkerAsr('sherpa-onnx-sensevoice', options)
 }
 
+function whisperArgs(binary, modelPath, wavPath) {
+  if (binary.includes('mlx')) return ['--model', modelPath, wavPath]
+  if (binary === 'whisper' || binary.endsWith('/whisper')) {
+    return [wavPath, '--model', modelPath, '--output_format', 'txt', '--output_dir', '-']
+  }
+  return ['-m', modelPath, '-f', wavPath, '-nt', '-np']
+}
+
+function cleanWhisperText(stdout) {
+  return String(stdout || '')
+    .split('\n')
+    .map((line) => line.replace(/^\[[^\]]+\]\s*/, '').trim())
+    .filter((line) => line !== '' && !line.startsWith('whisper_') && !line.startsWith('system_info'))
+    .join(' ')
+    .trim()
+}
+
 export function createWhisperAsr(options = {}) {
-  const binary = options.binary && options.binary.trim() !== ''
-    ? options.binary
-    : (binaryExists('mlx_whisper') ? 'mlx_whisper' : (binaryExists('whisper-cli') ? 'whisper-cli' : 'whisper'))
-  if (!binaryExists(binary)) {
-    return wrapUnavailable('whisper', options, 'mlx_whisper / whisper-cli / whisper is not installed')
+  const probe = probeWhisperRuntime({ binary: options.binary, model: options.model })
+  if (!probe.available) {
+    return wrapUnavailable('whisper', options, probe.detail)
   }
   const chunks = []
   let partial = ''
@@ -127,17 +175,24 @@ export function createWhisperAsr(options = {}) {
     kind: 'whisper',
     available: true,
     provider: 'whisper',
-    binary,
+    binary: probe.binary,
+    model: probe.model,
     startUtterance() { chunks.length = 0; partial = '' },
     writePcm(frame) { chunks.push(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)) },
     accept() { return { partial, final: '', events: [] } },
     finish() {
       const pcm = Buffer.concat(chunks)
-      const wav = pcmToWav(pcm)
-      const result = spawnSync(binary, ['--output-txt', '-'], { input: wav, encoding: 'utf8' })
-      const text = String(result.stdout || '').trim()
-      chunks.length = 0
-      return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
+      const dir = mkdtempSync(join(tmpdir(), 'dsh-whisper-'))
+      const wav = join(dir, 'utt.wav')
+      try {
+        writeFileSync(wav, pcmToWav(pcm))
+        const result = spawnSync(probe.binary, whisperArgs(probe.binary, probe.model, wav), { encoding: 'utf8' })
+        const text = cleanWhisperText(result.stdout)
+        chunks.length = 0
+        return { partial: '', final: text, events: text === '' ? [] : [{ type: 'final', text }] }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     },
     reset() { chunks.length = 0; partial = '' },
     enqueue() {},
@@ -183,3 +238,5 @@ export function createOpenaiAsr(options = {}) {
     snapshot() { return { bytes: chunks.reduce((n, c) => n + c.length, 0) } },
   }
 }
+
+export { inspectWhisperModel, probeSherpaRuntime, probeWhisperRuntime }

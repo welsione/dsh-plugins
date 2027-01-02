@@ -16,6 +16,10 @@
 - `voice-mac run` loads `voice-config.json` and resolves `DSH_HOME` the same way as `dsh-bot`.
 - macOS audio requires the native AVAudioEngine helper and fails loudly when it is missing.
 - ASR receives PCM frames; production ASR/TTS adapters no longer report mock wrappers as available.
+- Native macOS capture downmixes 3-channel voice-processing input before resampling and fails loudly if conversion silences a live microphone.
+- Whisper availability requires a loadable ggml/MLX model path; Sherpa adapters report the exact missing runtime or model file.
+- Fast brain keeps an explicit served model id and fails closed on unknown ids instead of rewriting them to `local`.
+- `npm pack` excludes `voice-mac/native/macos-audio/.build`.
 
 ### Fixed
 

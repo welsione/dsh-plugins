@@ -52,6 +52,7 @@ export function createMacosAudioIo(options = {}) {
   let frames = 0
   let queuedMs = 0
   let stderr = ''
+  let captureError = ''
 
   const io = {
     kind: 'macos',
@@ -62,7 +63,13 @@ export function createMacosAudioIo(options = {}) {
       if (child == null || child.stdout == null) {
         throw new VoiceError('AUDIO_START_FAILED', 'macos-audio helper failed to spawn')
       }
-      child.stderr?.on('data', (chunk) => { stderr += String(chunk) })
+      child.stderr?.on('data', (chunk) => {
+        stderr += String(chunk)
+        if (/conversion produced silence|resampled capture is silent/i.test(stderr)) {
+          captureError = stderr.trim()
+          started = false
+        }
+      })
       let pending = Buffer.alloc(0)
       const frameBytes = FRAME_SAMPLES * 2
       child.stdout.on('data', (chunk) => {
@@ -94,11 +101,19 @@ export function createMacosAudioIo(options = {}) {
           if (!started) {
             clearTimeout(timer)
             reject(new VoiceError('AUDIO_START_FAILED', 'macos-audio exited ' + code + ': ' + stderr.trim()))
+            return
+          }
+          if (code === 3 || /silent|silence/i.test(stderr)) {
+            captureError = stderr.trim() || 'macos-audio capture is silent'
+            started = false
           }
         })
       })
       if (child.exitCode != null) {
         throw new VoiceError('AUDIO_START_FAILED', 'macos-audio exited during start: ' + stderr.trim())
+      }
+      if (captureError !== '') {
+        throw new VoiceError('AUDIO_CAPTURE_SILENT', captureError)
       }
       started = true
     },
@@ -136,6 +151,9 @@ export function createMacosAudioIo(options = {}) {
     },
     capturedFrames() {
       return frames
+    },
+    captureError() {
+      return captureError
     },
   }
 

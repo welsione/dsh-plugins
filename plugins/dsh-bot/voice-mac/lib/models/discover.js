@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pickServedModelId } from '../brains/fast.js'
+import { inspectSherpaModel, inspectWhisperModel, probeSherpaRuntime } from '../asr/runtime.js'
 import { DEFAULT_LLM_PROFILES } from './profiles.js'
 
 export const WELL_KNOWN_ENDPOINTS = Object.freeze([
@@ -110,12 +111,14 @@ export function probeRuntimes() {
   return {
     say: process.platform === 'darwin' && commandOk('say', ['-v', '?']),
     python3: commandOk('python3', ['--version']),
-    sherpaOnnx: pythonImport('sherpa_onnx'),
+    sherpaOnnx: probeSherpaRuntime().available,
+    sherpaRuntime: probeSherpaRuntime(),
     kokoro: pythonImport('kokoro') || pythonImport('kokoro_onnx'),
     breeze: pythonImport('mlx') && (pythonImport('breeze_tts') || existsSync(process.env.BREEZE_TTS_ENDPOINT || '')),
     whisper: commandOk(process.env.WHISPER_BIN || 'mlx_whisper', ['--help'])
       || commandOk('whisper-cli', ['--help'])
       || commandOk('whisper', ['--help']),
+    whisperBin: commandOk('mlx_whisper', ['--help']) ? 'mlx_whisper' : (commandOk('whisper-cli', ['--help']) ? 'whisper-cli' : (commandOk('whisper', ['--help']) ? 'whisper' : '')),
     macosAudio: existsSync(nativeAudioPath()),
   }
 }
@@ -164,7 +167,7 @@ function scanDir(root, runtime) {
     if (!stat.isDirectory() && !stat.isFile()) continue
     for (const hint of DIR_HINTS) {
       if (hint.match.test(name) || hint.match.test(path)) {
-        const ready = runtimeReady(hint.provider, runtime)
+        const ready = runtimeReady(hint.provider, runtime, path)
         found.push({
           id: name,
           path,
@@ -179,16 +182,29 @@ function scanDir(root, runtime) {
   return found
 }
 
-function runtimeReady(provider, runtime) {
-  if (provider === 'sherpa-onnx-paraformer' || provider === 'sherpa-onnx-sensevoice' || provider === 'sherpa-onnx-tts') {
+function runtimeReady(provider, runtime, modelPath) {
+  if (provider === 'sherpa-onnx-paraformer' || provider === 'sherpa-onnx-sensevoice') {
+    const kind = provider === 'sherpa-onnx-sensevoice' ? 'sensevoice' : 'paraformer'
+    const model = inspectSherpaModel(modelPath, kind)
+    if (!model.ok) return { available: false, detail: model.detail }
+    const sherpa = runtime.sherpaRuntime ?? probeSherpaRuntime()
+    return sherpa.available
+      ? { available: true, detail: sherpa.detail + '; ' + model.detail }
+      : { available: false, detail: model.detail + ' but ' + sherpa.detail }
+  }
+  if (provider === 'sherpa-onnx-tts') {
     return runtime.sherpaOnnx
       ? { available: true, detail: 'sherpa_onnx runtime and model directory found' }
       : { available: false, detail: 'model directory found but Python package sherpa_onnx is not installed' }
   }
   if (provider === 'whisper') {
-    return runtime.whisper
-      ? { available: true, detail: 'whisper runtime and model found' }
-      : { available: false, detail: 'model found but mlx_whisper / whisper-cli / whisper is not installed' }
+    if (!runtime.whisper) {
+      return { available: false, detail: 'model found but mlx_whisper / whisper-cli / whisper is not installed' }
+    }
+    const inspected = inspectWhisperModel(modelPath, { binary: runtime.whisperBin })
+    return inspected.ok
+      ? { available: true, detail: inspected.detail }
+      : { available: false, detail: inspected.detail }
   }
   if (provider === 'kokoro') {
     return runtime.kokoro
@@ -208,13 +224,22 @@ function runtimeReady(provider, runtime) {
 
 function suggestConfig(discovered) {
   const llmRow = discovered.llm.find((item) => item.available)
-  const asrRow = discovered.asr.find((item) => item.available)
+  const asrRow = discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-paraformer')
+    ?? discovered.asr.find((item) => item.available && item.provider === 'sherpa-onnx-sensevoice')
+    ?? discovered.asr.find((item) => item.available)
   const ttsRow = discovered.tts.find((item) => item.available && item.provider === 'macos-say')
     ?? discovered.tts.find((item) => item.available)
+  const paraformer = discovered.asr.find((item) => item.provider === 'sherpa-onnx-paraformer')
+  const sensevoice = discovered.asr.find((item) => item.provider === 'sherpa-onnx-sensevoice')
+  const whisper = discovered.asr.find((item) => item.provider === 'whisper' && item.available)
+    ?? discovered.asr.find((item) => item.provider === 'whisper')
   return {
     fastBrainProfile: llmRow?.id ?? 'mock',
     fastBrainModel: llmRow?.modelId ?? 'local',
     asrAdapter: asrRow?.provider ?? 'mock',
+    sherpaParaformerDir: paraformer?.path ?? '',
+    sherpaSensevoiceDir: sensevoice?.path ?? '',
+    whisperModel: whisper?.path ?? '',
     ttsAdapter: ttsRow?.provider ?? (process.platform === 'darwin' ? 'macos-say' : 'mock'),
     llmProfiles: DEFAULT_LLM_PROFILES,
   }

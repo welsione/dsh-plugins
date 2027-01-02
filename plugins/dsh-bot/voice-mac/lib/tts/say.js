@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { VoiceError } from '../errors.js'
 import { wavToPcm } from '../pcm.js'
 import { createMockTts } from './mock.js'
-import { chunkUtterance } from './chunker.js'
+import { chunkUtteranceForSay } from './chunker.js'
 
 /**
  * @param {{ voice?: string, msPerChar?: number }} [options]
@@ -71,7 +71,7 @@ export function createSayTts(options = {}) {
       cancelled = false
       spokenChars = 0
       fullText = String(text ?? '')
-      for (const chunk of chunkUtterance(fullText)) {
+      for (const chunk of chunkUtteranceForSay(fullText)) {
         if (cancelled) return
         const pcm = await render(chunk)
         if (cancelled) return
